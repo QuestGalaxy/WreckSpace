@@ -5,6 +5,7 @@ import "@fontsource/russo-one/latin-ext-400.css";
 import "@fontsource/orbitron/latin-900.css";
 import "./home.css";
 import { Vector3 as V } from "three";
+import { refit } from "./refit";
 import { fleet, Craft, chosen } from "./fleet";
 import { terrain } from "./massif";
 import { biome, zone, View, time } from "./render";
@@ -85,6 +86,16 @@ export class Home {
       this.launch(this.craft);
       void enterScreen();
     };
+    el("refitBtn").onclick = () =>
+      refit(
+        this.account,
+        this.selection,
+        this.selection < 3 ||
+          (this.selection === 3
+            ? rank(this.pilot) >= 2
+            : !!(this.pilot.owned & (1 << this.selection))),
+        this.commit,
+      );
     el("fleet").onclick = () => this.mode(true);
     el("back").onclick = () => {
       this.preview = { ...this.pilot };
@@ -176,7 +187,8 @@ export class Home {
       " / 10 · " +
       (index < 3 ? "Standard" : index === 3 ? "Rare" : role);
     el("paint").textContent =
-      "Paint · " + ["Original", "Mint", "Flame", "Rose", "Snow"][this.preview.paint];
+      "Paint · " +
+      ["Original", "Mint", "Flame", "Rose", "Snow"][this.preview.paint];
     el("cockpit").textContent =
       "Glass · " + ["Blue", "Honey", "Rose"][this.preview.cockpit];
     el("wings").textContent =

@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const dir = "artifacts/v17/" + (process.env.PASS || "live") + "/";
+const dir = "artifacts/v19/" + (process.env.PASS || "live") + "/";
 fs.mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ channel: "chrome", args: ["--enable-gpu"] });
 const p = await b.newPage({

@@ -154,8 +154,14 @@ export type StorySave = {
   allies: number;
   nodes?: number[];
   patrolCounts?: number[];
+  patrolScores?: number[];
+  streaks?: number[];
   heavy?: boolean;
+  gun?: number;
   long?: number;
+  times?: number[];
+  builds?: number[][];
+  offers?: number[][];
   legs?: number[];
   pair: number[];
 };

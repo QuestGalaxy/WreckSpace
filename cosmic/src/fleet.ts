@@ -4,12 +4,12 @@ import { Body, fighter, type M } from "./vox";
 import { solid } from "./render";
 export const fleet = [
   ["Red Falcon", "Rapid fire", "Fire rate +12%"],
-  ["Ice Lance", "Thruster", "Boost duration +25%"],
-  ["Night Ray", "Collector", "Magnet range +20%"],
-  ["Comet", "Nova drive", "Boost cooldown −1s"],
+  ["Viper", "Thruster", "Boost duration +25%"],
+  ["Phantom", "Cloak", "Boost to vanish · Critical hit"],
+  ["Nova", "Nova drive", "Splash damage · Boost −1s"],
   ["Firebird", "Rare", "Rapid fire +27%"],
-  ["Coral", "Rare", "Magnet +50%"],
-  ["Basalt", "Epic", "Impact damage −50%"],
+  ["Wasp", "Rare", "Twin drones · Magnet +50%"],
+  ["Titan", "Epic", "Armor · Heavy hits"],
   ["Icebreaker", "Epic", "Wide mining"],
   ["Echo", "Legendary", "Chain reaction"],
   ["Supernova", "Legendary", "Triple shot +35%"],

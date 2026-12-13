@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import fs from "node:fs";
 import assert from "node:assert/strict";
-const dir = "artifacts/v17/" + (process.env.PASS || "try") + "/";
+const dir = "artifacts/v22/" + (process.env.PASS || "try") + "/";
 fs.mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ channel: "chrome", args: ["--enable-gpu"] });
 const p = await b.newPage({
@@ -23,7 +23,7 @@ p.on("console", (e) => {
   if (e.type() === "error") console.log(e.text());
 });
 const tap = (s) => p.locator(s).first().tap({ timeout: 3500 }),
-  snap = (n) => p.screenshot({ path: dir + n + ".png" }),
+  snap = (n) => process.env.NO_CAPTURE ? undefined : p.screenshot({ path: dir + n + ".png" }),
   wait = (t) => p.waitForTimeout(t);
 const point = async (s, id, offset = 0) => {
   let r = await p.locator(s).boundingBox();
@@ -57,8 +57,10 @@ try {
   let last = "",
     down = false,
     seen = new Set(),
+    index = 0,
+    nextSwap = 0,
     dirSign = 1;
-  for (let start = Date.now(); Date.now() - start < 48000;) {
+  for (let start = Date.now(); Date.now() - start < 68000;) {
     const [mode, a, msg, name, special] = await p.evaluate(() => {
       const f = document.querySelector("#fiction");
       return [
@@ -74,6 +76,39 @@ try {
       console.log(name, mode, a, msg);
     }
     if (mode === "end" || mode === "lost") break;
+    if (
+      mode === "fight" &&
+      process.env.SWAP &&
+      Date.now() >= nextSwap &&
+      index < 7 &&
+      a === "fire"
+    ) {
+      if (down) {
+        await touch("touchEnd", []);
+        down = false;
+      }
+      if (index) await tap("#weapon");
+      await wait(100);
+      const title = await p.locator("#weapon").innerText();
+      assert.ok(
+        title.startsWith(
+          ["Pulse", "Heavy", "Scatter", "Thunder", "Frost", "Nova", "Gravity"][
+            index
+          ],
+        ),
+      );
+      console.log("Equipped", title);
+      index++;
+      nextSwap = Date.now() + 2200;
+    }
+    if (name.includes("left") && !seen.has(name)) {
+      seen.add(name);
+      await snap("escort-" + name.split(" ")[0]);
+    }
+    if (index && nextSwap - Date.now() < 1200 && !seen.has(index)) {
+      seen.add(index);
+      await snap("gun" + index);
+    }
     if (mode === "fight" && !down) {
       await touch("touchStart", [finger]);
       down = true;
@@ -126,6 +161,7 @@ try {
     }),
   );
   assert.equal(await p.locator("#fiction").getAttribute("data-mode"), "end");
+  if (process.env.SWAP) assert.equal(index, 7);
   assert.deepEqual(err, []);
 } finally {
   await p.close();

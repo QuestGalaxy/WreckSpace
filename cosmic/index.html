@@ -84,8 +84,7 @@
 
         <div id="cycle">
           <button id="prev" aria-label="Previous ship">‹</button
-          ><span>SELECT SHIP</span
-          ><button id="next" aria-label="Next ship">›</button>
+          ><button id="refitBtn">UPGRADES</button><button id="next" aria-label="Next ship">›</button>
         </div>
       </div>
       <div id="splash" aria-hidden="true">
@@ -102,6 +101,7 @@
       <form method="dialog"><button aria-label="Close">×</button></form>
       <h2>Routes</h2>
       <button id="explore">Free flight ✦</button>
+      <button id="adventureRoute">Honeycore <span>Adventure · Practice</span></button>
       <a href="/#titan" id="titanRoute"
         >Honey Titan <span>Honeycore · Duel</span></a
       ><a href="/prime.html">Prime <span>5 sectors</span></a>
@@ -110,6 +110,7 @@
       <a href="/honeycore.html">Honeycore <span>Free mining</span></a>
     </dialog>
     <dialog id="atlas" aria-label="Galaxy map and missions"></dialog>
+    <dialog id="refit" aria-label="Ship upgrades"></dialog>
     <dialog id="novel" aria-label="Last Signal"></dialog>
     <main>
       <div hidden id="fiction">
@@ -249,6 +250,7 @@
     <dialog id="menu" aria-label="Flight settings">
       <small>WRECKSPACE</small>
       <h2>Flight paused</h2>
+      <label id="loadout">Weapon<select id="armament"></select></label>
       <label>Music<input id="music" type="checkbox" /></label>
       <label>Effects<input id="sound" type="checkbox" /></label
       ><label
@@ -268,6 +270,8 @@
         </select></label
       ><label>Left-handed<input id="lefty" type="checkbox" /></label
       ><label>Floating stick<input id="dynamic" type="checkbox" /></label>
+      <label>Large controls<input id="largePads" type="checkbox" /></label>
+      <p hidden id="buildInfo"></p>
       <p hidden id="installHelp"></p>
       <button class="secondary" id="reset">Restart run</button
       ><button class="secondary" id="rescue">Back to route</button>

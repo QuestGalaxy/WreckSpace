@@ -884,3 +884,268 @@ test("a perfect dodge primes only one counter and it expires in flight",()=>{
  g.elapsed+=2.6
  assert.equal(fx.hit(g,g.pos),false)
 })
+
+import {guns, Wing, volley, arrives, Reactions} from "./src/combat"
+import {lockSurface} from "./src/rift"
+import {Skyway} from "./src/skyway"
+
+test("V19 all cube loadouts reach distant and moving locks, even after switching",()=>{
+ const goal=new V(0,2,-75)
+ for(let id=0;id<guns.length;id++){
+  const g=new Game()
+  volley(g,goal,id)
+  assert.equal(g.shots.length,id===2?5:1)
+  g.gun=(id+1)%guns.length
+  for(const shot of g.shots){
+   let hit=false
+   for(let i=0;i<175&&!hit;i++){
+    goal.x=Math.sin(i*.05)*5
+    hit=arrives(shot,goal,1/60)
+   }
+   assert.ok(hit)
+   assert.equal(shot.gun,id)
+   assert.ok(shot.life>0)
+  }
+ }
+})
+test("V19 frost shatters on three hits and loses stacks when thawed",()=>{
+ const fx=new Reactions(),p=new V()
+ assert.equal(fx.hit(4,p),0)
+ fx.tick(1.5)
+ assert.equal(fx.hit(4,p),0)
+ assert.equal(fx.hit(4,p),0)
+ assert.equal(fx.hit(4,p),3)
+ assert.equal(fx.frost,0)
+})
+test("V19 Thunder arcs, gravity groups enemies, Nova clears a swarm",()=>{
+ const wing=new Wing(),g=new Game(),fx=g.reactions
+ wing.deploy(1,0);wing.step(g,.1,fx)
+ const last=wing.units[2],hp=last.hp
+ wing.hit(g,fx,3,1)
+ assert.equal(fx.arcs.length,2)
+ assert.ok(last.hp<hp)
+ wing.hit(g,fx,6,.1)
+ const dist=last.p.distanceTo(fx.point)
+ wing.step(g,.04,fx)
+ assert.ok(last.p.distanceTo(fx.point)<dist)
+ wing.hit(g,fx,5,10)
+ assert.equal(wing.units.length,0)
+ assert.equal(wing.loot,24)
+ wing.hit(g,fx,5,10)
+ assert.equal(wing.loot,24)
+})
+test("V19 all seven enemy roles appear and telegraph damage",()=>{
+ const roles=new Set<number>()
+ for(let i=0;i<10;i++)for(let phase=0;phase<3;phase++){
+   const g=new Game(),wing=new Wing()
+   wing.deploy(i,phase)
+   const role=wing.target.role
+   roles.add(role)
+   let warned=false
+   for(let j=0;j<150;j++){
+    wing.step(g,1/60,g.reactions)
+    if(wing.warning)warned=true
+    if(!warned)assert.equal(g.hp,100)
+   }
+   assert.ok(warned&&g.hp<100)
+   if(role===5)assert.equal(wing.units.length,3)
+   if(role===2){
+    const hp=wing.target.hp
+    wing.hit(g,g.reactions,0,1)
+    assert.ok(wing.target.hp>hp-1)
+    wing.hit(g,g.reactions,1,4)
+    assert.ok(wing.target.hp<hp-4)
+   }
+ }
+ assert.equal(roles.size,7)
+})
+test("V19 surface locks follow carved voxels and physical clusters expire",()=>{
+ const g=new Game(),b=new Body(),fx=new Fragments()
+ b.box(-6,-6,-6,13,13,13,"amber")
+ const p=new V()
+ assert.ok(lockSurface(b,p))
+ const before=p.z
+ fx.impact(g,b,p,"amber",.5)
+ assert.ok(lockSurface(b,p)&&p.z<before)
+ assert.ok(fx.clusters.length&&fx.cracks.length)
+ for(let i=0;i<140;i++)fx.tick(1/60)
+ assert.equal(fx.clusters.length+fx.cracks.length,0)
+})
+test("V19 off-axis caches pay once and never gate the route",()=>{
+ const g=new Game(),sky=new Skyway()
+ sky.reset(0)
+ assert.equal(sky.collect(43,g),false)
+ g.pos.x=4.7;g.hp=86
+ assert.equal(sky.collect(43,g),true)
+ assert.equal(sky.collect(43,g),false)
+ assert.equal(sky.bonus,50)
+ assert.equal(g.hp,96)
+ sky.reset(1)
+ assert.equal(sky.bonus,0)
+})
+test("V19 Honeycore route clears with every loadout",()=>{
+ for(let id=0;id<7;id++){
+ const g=new Game(),course=new Course(1,0,"amber",g)
+ g.gun=id
+ try{
+ for(let node=0;node<9;node++){
+ course.node=node;course.spawn(g)
+ const a=course.objective.action
+ input.fire=a==="fire"
+ if(a==="mag")g.activateMagnet()
+ if(a==="boost")g.dash=.5
+ let done=false
+ for(let j=0;j<900&&!done;j++)done=course.step(g,1/60,id===1)
+ assert.ok(done,"loadout "+id+" target "+node)
+ assert.equal(g.hold.sell(),36)
+ }
+ }finally{input.fire=false}
+ }
+})
+
+import { draft, tune, record, type Hangar } from "./src/expedition";
+
+test("V22 each gate offers three distinct unowned traits", () => {
+  for (let i = 0; i < 8; i++) {
+    const picks = draft([i]);
+    assert.equal(new Set(picks).size, 3);
+    assert.ok(!picks.includes(i));
+  }
+});
+test("V22 refits have independent hull budgets and stop at level three", () => {
+  const h: Hangar = {};
+  let cash = 1600;
+  for (let i = 0; i < 4; i++) cash = tune(h, 2, 1, cash);
+  assert.equal(cash, 100);
+  assert.equal(tune(h, 2, 1, 9999), 9999);
+  assert.equal(tune(h, 1, 1, 210), 210);
+  assert.equal(tune(h, 1, 1, 250), 0);
+  assert.deepEqual(h.mods?.[2], [0, 3, 0, 0]);
+  assert.deepEqual(h.mods?.[1], [0, 1, 0, 0]);
+});
+test("V22 best five flights stay sorted and the first win pays once per UTC day", () => {
+  const h: Hangar = {};
+  for (let i = 0; i < 8; i++)
+    assert.equal(record(h, i, 1, i, 100), i ? 0 : 180);
+  assert.equal(record(h, 7, 3, 9, 86400000), 180);
+  assert.deepEqual(h.records?.map(r => r.points), [9, 7, 6, 5, 4]);
+});
+test("V22 roll and Phantom cloak expire, regen cannot revive", () => {
+  const g = new Game();
+  g.model = 2;
+  g.kit.boost(g,-1);
+  assert.ok(g.kit.roll && g.kit.cloak);
+  g.kit.picks = [6, 0];
+  g.hp = 25;
+  g.kit.tick(g,2);
+  assert.equal(g.hp,29);
+  assert.equal(g.kit.rate,1.4);
+  assert.equal(g.kit.roll + g.kit.cloak,0);
+  g.hp = 0;
+  g.kit.tick(g,1);
+  assert.equal(g.hp,0);
+});
+test("V22 drones have a separate cooldown and cryo stacks with black hole", () => {
+  const g = new Game(), p = new V(0,0,-18);
+  g.kit.picks=[5,3,7];
+  volley(g,p,0);
+  assert.equal(g.shots.length,3);
+  volley(g,p,0);
+  assert.equal(g.shots.length,4);
+  for(let i=0;i<6;i++)g.kit.impact(g,p,false);
+  assert.ok(g.reactions.cold > 0 && g.reactions.field > 0);
+  assert.deepEqual(g.reactions.point,p);
+});
+test("V22 relays absorb splash, medics repair, corsairs steal and hunters flank", () => {
+  const g=new Game(), w=new Wing();
+  w.deploy(1,2,true);
+  assert.equal(w.target.role,8);
+  const elite=w.units[1];
+  g.kit.picks=[1,4];
+  w.hit(g,g.reactions,5,9);
+  assert.equal(elite.hp,elite.max);
+  w.deploy(1,1,true);
+  w.loot=10;
+  w.target.hp-=3;
+  for(let i=0;i<32;i++)w.step(g,1/60,g.reactions);
+  assert.ok(w.target.hp>w.target.max-3 && w.loot<10);
+  w.deploy(1,0,true);
+  w.step(g,1/60,g.reactions);
+  const hunter=w.units.find(u=>u.role===10)!;
+  const z=hunter.p.z;
+  w.step(g,1.3,g.reactions);
+  assert.ok(hunter.p.z<z);
+});
+test("V22 close pass pays once per asteroid and clears at next spawn", () => {
+  const g=new Game(), s=new Skyway();
+  s.reset(1);
+  g.pos.x=-5;
+  assert.ok(s.flyby(99,g));
+  assert.ok(!s.flyby(99,g));
+  assert.equal(s.skim,35);
+  s.reset(2);
+  assert.equal(s.skim,0);
+});
+test("V22 high energy collisions chip the shell and separate clusters", () => {
+  const f=new Fragments(), b=new Body();
+  for(const s of [-1,1]) f.clusters.push({
+    pos:new V(.35*s,0,0), v:new V(-4*s,0,0), age:0,rot:b.q.clone(),scale:.5,
+    vox:[{offset:new V(),m:"deep"},{offset:new V(.5,0,0),m:"rock"}]
+  });
+  f.tick(1/60);
+  assert.equal(f.pieces.length,1);
+  assert.ok(f.clusters[1].v.x>0);
+});
+
+import { convoyShields } from "./src/patrol";
+test("V23 manual gold fork, safe lane and assisted lane have distinct payouts", () => {
+  for(const mode of ["gold","center","assist"]) {
+    const g=new Game(), p=new Patrol(1,0,"amber",g);
+    p.count=1;
+    p.reset(g);
+    p.assist=mode==="assist";
+    p.step(g,1/60);
+    const lane=mode==="gold"?p.gold:p.mark;
+    g.pos.set(lane.x,lane.y,p.origin.z);
+    p.progress=.99;
+    p.step(g,1/60);
+    assert.equal(p.count,2);
+    assert.equal(p.award,mode==="gold"?125:mode==="center"?75:25);
+    p.step(g,1/60);
+    assert.equal(p.award,0);
+  }
+});
+test("V23 missed rings preserve the target and reset only the multiplier",()=>{
+  const g=new Game(),p=new Patrol(1,0,"amber",g);
+  p.count=4;p.combo=4;p.progress=1.04;
+  p.step(g,1/60);
+  assert.equal(p.count,4);
+  assert.equal(p.combo,0);
+  assert.equal(p.award,0);
+  assert.match(p.feedback,/Retry/);
+});
+test("V23 crate timing and capped multiplier reward a late pull only once",()=>{
+  for(const start of [.2,.51]){
+    const g=new Game(),p=new Patrol(1,2,"amber",g);
+    p.combo=7;p.progress=start;
+    g.activateMagnet();
+    for(let i=0;i<360&&!p.count;i++)p.step(g,1/60);
+    assert.equal(p.count,1);
+    assert.equal(p.award,start>.45?150:100);
+    p.step(g,1/60);
+    assert.equal(p.award,0);
+  }
+});
+test("V23 a captain remains damaged after the original approach timer",()=>{
+  const g=new Game(),p=new Patrol(1,1,"amber",g);
+  p.count=7;p.reset(g);p.life=7;
+  for(let i=0;i<540;i++)p.step(g,1/60);
+  assert.equal(p.life,7);
+  assert.equal(p.count,7);
+  assert.match(p.hint,/Core open|Boost/);
+});
+test("V23 a delivered convoy earns one extra shield at exactly 2000 points",()=>{
+  assert.equal(convoyShields(false,2150),0);
+  assert.equal(convoyShields(true,1999),1);
+  assert.equal(convoyShields(true,2000),2);
+});

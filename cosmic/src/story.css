@@ -548,3 +548,10 @@ body.saga main #tip {
   display: none;
 }
 main #classicWeapon{top:calc(max(15vh,54px) + max(46px,12vh));min-height:44px}
+#novel .mods22 button{flex:1;min-width:0;align-self:stretch;background:linear-gradient(160deg,#284993,#201955);border:1px solid #72d7ffa1}
+#novel .mods22 button:nth-child(2){background:linear-gradient(160deg,#633990,#221552);border-color:#dfa5fa99}
+#novel .mods22 button:nth-child(3){background:linear-gradient(160deg,#126880,#171b55);border-color:#63f4e999}
+#novel .mods22 button:focus-visible{outline:2px solid #ffe579}
+#novel .tally23{color:#9affef;font-size:.91em;margin:.7em auto;font-variant-numeric:tabular-nums}
+#fiction #routeReadout{font-variant-numeric:tabular-nums}
+#missionCard progress#bossLife{background:#101037;box-shadow:0 0 0 1px #b3dfff35}

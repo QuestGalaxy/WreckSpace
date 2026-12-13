@@ -1,3 +1,5 @@
+import { record, traits } from "./expedition";
+import { guns } from "./combat";
 import { Story, selectChapter } from "./story";
 import { freshStory, type StorySave } from "./chapters";
 import { settle } from "./career";
@@ -81,6 +83,10 @@ const view = new View(),
 canvas.setAttribute("aria-label", "WreckSpace • 3D space flight");
 document.body.prepend(canvas);
 let ship = new Craft(chosen(), pilot);
+function equipShip(g: Game) {
+  g.model = ship.model;
+  g.kit.levels = opts.hangar?.mods?.[ship.model] ?? [0, 0, 0, 0];
+}
 scene.add(ship);
 el("toHome").onclick = () => {
   history.replaceState(null, "", "/");
@@ -90,7 +96,7 @@ if (lobby) game.load();
 const home = lobby
   ? new Home(view, ship, opts, game.bodies, pilot, updateAccount, (model) => {
       ship = model;
-      game.model = ship.model;
+      equipShip(game);
       if (home?.trial) {
         game.voyage.jump(game, 1);
         game.voyage.trial = true;
@@ -107,14 +113,14 @@ if (sessionStorage.getItem("trialReturn")) {
   sessionStorage.removeItem("trialReturn");
   home?.mode(true);
 }
-game.model = ship.model;
+equipShip(game);
 const scenery = raid ? undefined : decorate(view);
 game.arcade.levels = opts.levels;
 function playChapter(n: number) {
   if (n < 0 || n > log.cleared || n >= 10) return;
   if (home?.active) el("fly").click();
   game = new Game();
-  game.model = ship.model;
+  equipShip(game);
   game.arcade.levels = opts.levels;
   story = new Story(
     n,
@@ -128,15 +134,17 @@ function playChapter(n: number) {
   );
   el("rescue").textContent = "Return home";
   el("reset").textContent = "Return to checkpoint";
+  story.logRun = (points) =>
+    record((opts.hangar ??= {}), n, game.model, points);
   story.start(game);
   last = performance.now();
   acc = 0;
 }
 el("story").onclick = () => selectChapter(log, playChapter);
 el("classicWeapon").onclick = () => {
-  game.heavy = !game.heavy;
-  el("classicWeapon").textContent =
-    (game.heavy ? "Heavy" : "Rapid") + " cube ⇄";
+  game.gun = (game.gun + 1) % guns.length;
+  game.arcade.notify(guns[game.gun].hint, 1.4);
+  el("classicWeapon").textContent = guns[game.gun].name + " ⇄";
   note(290, 740, 0.14);
 };
 function practiceTitan() {
@@ -145,7 +153,7 @@ function practiceTitan() {
 
   el("fly").click();
   game = new Game();
-  game.model = ship.model;
+  equipShip(game);
   game.arcade.levels = opts.levels;
   const practice = freshStory();
   practice.cleared = 1;
@@ -168,7 +176,35 @@ el("titanRoute").onclick = (e) => {
   e.preventDefault();
   practiceTitan();
 };
-if (home && location.hash === "#titan") {
+function practiceRoute() {
+  (el("routeMenu") as HTMLDialogElement).close();
+  history.replaceState(null, "", "/#adventure");
+  el("reset").textContent = "Restart adventure";
+  el("rescue").textContent = "Home";
+  el("fly").click();
+  game = new Game();
+  equipShip(game);
+  const s = freshStory();
+  s.cleared = 1;
+  s.long = 2;
+  s.pair = [0, 1];
+  story = new Story(
+    1,
+    s,
+    () => {},
+    () => {},
+  );
+  story.demo = true;
+  story.start(game);
+  last = performance.now();
+  acc = 0;
+}
+el("adventureRoute").onclick = practiceRoute;
+if (home && location.hash === "#adventure") {
+  const b = el("story");
+  b.textContent = "◆ Honeycore";
+  b.onclick = practiceRoute;
+} else if (home && location.hash === "#titan") {
   const btn = el("story");
   btn.textContent = "◆ Honey Titan";
   btn.onclick = practiceTitan;
@@ -363,6 +399,17 @@ function pause() {
   if (game.titans instanceof Prime) game.titans.power = 0;
   game.firing = false;
   sound(false);
+  const selector = el("armament") as HTMLSelectElement;
+  selector.parentElement!.hidden =
+    !!game.titans ||
+    (story?.patrol !== undefined && story.stage !== 1) ||
+    (game.voyage.free && !story);
+  selector.value = String(game.gun);
+  const mods = el("buildInfo");
+  mods.hidden = !game.kit.picks.length;
+  menu.classList.toggle("withMods", !mods.hidden);
+  mods.textContent =
+    "Run · " + game.kit.picks.map((i) => traits[i][0]).join(" + ");
   menu.showModal();
 }
 function resume() {
@@ -374,6 +421,10 @@ function resume() {
 function restart() {
   if (story) {
     resume();
+    if (story.demo && story.s.long) {
+      location.reload();
+      return;
+    }
     if (story.demo) {
       story.arena(game, true);
       return;
@@ -386,7 +437,7 @@ function restart() {
     return;
   }
   game = flight();
-  game.model = ship.model;
+  equipShip(game);
   el("active").replaceChildren();
   game.arcade.levels = opts.levels;
   sold = false;
@@ -394,6 +445,18 @@ function restart() {
   sale.close();
   resume();
 }
+const arsenal = el("armament") as HTMLSelectElement;
+guns.forEach((spec, i) =>
+  arsenal.add(new Option(spec.name + " · " + spec.hint, String(i))),
+);
+arsenal.onchange = () => {
+  game.gun = arsenal.selectedIndex;
+  if (story) {
+    story.s.gun = game.gun;
+    story.s.heavy = game.heavy;
+    save();
+  }
+};
 el("resume").onclick = resume;
 menu.oncancel = (e) => {
   e.preventDefault();
@@ -454,7 +517,7 @@ fps.onchange = () => {
   opts.fps = +fps.value;
   save();
 };
-for (const k of ["lefty", "dynamic"]) {
+for (const k of ["lefty", "dynamic", "largePads"]) {
   const b = el(k) as HTMLInputElement;
   b.checked = opts[k];
   document.body.classList.toggle(k, b.checked);
@@ -511,6 +574,14 @@ canvas.addEventListener("webglcontextlost", (e) => {
 bind(
   (id) => {
     if (home?.active || atlas.box.open || dialogOpen()) return;
+    if (/^Digit[1-7]$/.test(id) && !game.titans && !paused) {
+      game.gun = Number(id.slice(-1)) - 1;
+      if (story) {
+        story.s.gun = game.gun;
+        story.s.heavy = game.heavy;
+        save();
+      }
+    }
     if (id === "KeyV") el(story ? "weapon" : "classicWeapon").click();
     if (story && id === "KeyF") story.special = true;
     if (story && id === "KeyC") story.slot = 1 - story.slot;
@@ -556,8 +627,11 @@ bind(
     }
     if (id === "boost" && !game.boost) {
       game.impactFX.startDash(game.elapsed);
+      game.kit.boost(game, input.x || -game.bank);
       game.dash = game.model === 1 ? 2 : 1.6;
-      game.boost = 6 - opts.levels[0] * 0.75 - Number(game.model === 3);
+      game.boost =
+        (6 - opts.levels[0] * 0.75 - Number(game.model === 3)) /
+        game.kit.thrust;
       note(98, 850, 0.6);
     }
     if (id === "mag" && !game.mag) {
@@ -747,7 +821,7 @@ function hud(g: Game) {
     el("journey").querySelector("span")!.textContent =
       "Sunset Port · " + dist + " m   |   Cargo " + g.hold.value + " credits";
     el("journey").querySelector("progress")!.value = 425 - dist;
-    el("classicWeapon").textContent = (g.heavy ? "Heavy" : "Rapid") + " cube ⇄";
+    el("classicWeapon").textContent = guns[g.gun].name + " ⇄";
     el("tip").hidden = false;
     el("tip").textContent =
       g.arcade.timer > 0
@@ -839,6 +913,11 @@ function render(g: Game, alpha: number) {
   ship.position.copy(p);
   ship.quaternion.copy(q);
   ship.rotateZ(g.bank);
+  if (!opts.reduce && g.kit.roll > 0) {
+    const f = 1 - g.kit.roll / 0.64;
+    ship.rotateZ(-g.kit.direction * Math.PI * 2 * f * f * (3 - 2 * f));
+    ship.position.y += Math.sin(f * Math.PI) * 0.6;
+  }
   ship.rotateX(0.215 - g.tilt * 0.14 + (opts.reduce ? 0 : g.kick * 0.035));
   if (!opts.reduce) {
     ship.rotateY(-g.turn * 0.16);
@@ -850,7 +929,12 @@ function render(g: Game, alpha: number) {
       ).applyQuaternion(q),
     );
   }
-  const follow = g.follow;
+  const follow =
+    g.follow +
+    (opts.reduce
+      ? 0
+      : Math.min(0.13, Math.max(0, g.speed - 5) * 0.006) +
+        Math.min(1, g.dash * 3) * 0.07);
 
   camera.position.copy(p).addScaledVector(g.offset, follow);
   camera.quaternion.copy(q);
@@ -877,15 +961,21 @@ function render(g: Game, alpha: number) {
         g.voyage.warp * 13 -
         g.focus * 1.45 +
         3.6 * Math.exp(-5 * (1.85 - g.fractureTime)));
+  if (!opts.reduce) {
+    const hitAge = g.elapsed - g.impactFX.last;
+    const impulse =
+      Math.sin(Math.min(1, hitAge / 0.17) * Math.PI) * Math.exp(-hitAge * 11);
+    camera.fov += impulse * (g.impactFX.heavy ? 1.35 : 0.34);
+    camera.fov += Math.min(1, g.dash * 3) * 2;
+  }
   camera.updateProjectionMatrix();
   camera.rotateX(-Math.atan(0.1 * Math.tan((camera.fov * Math.PI) / 360)));
   if (!opts.reduce)
     camera.rotateZ(g.rumble * Math.sin(t * 108) * 0.045 + g.bank * 0.035);
-  ship.visible = follow > 0.43;
+  ship.visible = follow > 0.43 && !g.kit.cloak;
   if (story?.flying) {
     const field = story.flying.bodies;
-    if (story.route || story.help) field.push(story.survivor);
-    view.sync(field);
+    view.sync(story.route || story.help ? [...field, story.survivor] : field);
   } else if (story?.patrol) view.sync(story.patrol.bodies);
   else if (story?.boss) view.sync(g.bodies);
   else if (g.titans) {
@@ -989,6 +1079,20 @@ function render(g: Game, alpha: number) {
       );
     }
   }
+  g.kit.draw(g, view, opts.reduce ? 0 : t);
+  if (g.kit.cloak)
+    for (let j = 0; j < 18; j++) {
+      const a = (j * Math.PI) / 9;
+      cubes.addOne(
+        g.kit.temp
+          .set(Math.sin(a) * 1.9, Math.cos(a) * 0.45, 0.2)
+          .applyQuaternion(q)
+          .add(p),
+        "aqua",
+        0.12,
+        a,
+      );
+    }
   effects(g, view, t, alpha, opts.reduce);
   for (const b of g.bodies) {
     if (b.p.distanceToSquared(p) > 65 ** 2) continue;
@@ -1117,6 +1221,19 @@ function render(g: Game, alpha: number) {
       g.voyage.draw(g, view, opts.reduce);
     story?.draw(g, view, opts.reduce);
   }
+  const sparks = view.sparks;
+  const age = g.elapsed - g.impactFX.last;
+  sparks.visible = !opts.reduce && age >= 0 && age < 0.96 && !g.titans;
+  if (sparks.visible) {
+    sparks.geometry.setDrawRange(
+      0,
+      quality >= 2 ? 54 : g.fractureTime > 0 ? 288 : 100,
+    );
+    const u = sparks.material.uniforms;
+    u.origin.value.copy(g.impactFX.center);
+    u.age.value = age;
+    u.power.value = g.fractureTime > 0 ? 1.32 : g.impactFX.heavy ? 0.77 : 0.46;
+  }
   view.quality = quality;
   view.lens.material.uniforms.velocity.value = opts.reduce
     ? 0
@@ -1132,7 +1249,7 @@ let last = performance.now(),
 function loop(now: number) {
   requestAnimationFrame(loop);
   const ms = now - last;
-  if (opts.fps === 30 && ms < 32) return;
+  if (ms < (opts.fps === 30 ? 31.8 : 15.3)) return;
   last = now;
   if (paused || game.dock || innerWidth < innerHeight || document.hidden)
     return;
@@ -1144,13 +1261,22 @@ function loop(now: number) {
   }
   if (dialogOpen()) return;
   if (started && story) {
-    score(story.i, story.mode === "fight");
+    score(
+      story.i,
+      story.mode === "fight" ||
+        story.patrol?.stage === 1 ||
+        story.flying?.objective.kind === "pirate",
+      story.phase,
+      !!story.wing.target,
+    );
     if (!story.boss) hum(game.speed);
   }
   acc += dt;
   if (!story?.boss && !story?.flying && !story?.patrol) game.load();
   while (acc >= 1 / 60) {
     if (started && !game.dock) {
+      game.kit.sensitivity = opts.sense;
+      game.kit.tick(game, 1 / 60);
       if (story) story.step(game, 1 / 60, opts.sense, opts.vibe);
       else game.step(1 / 60, opts.sense, opts.vibe);
       if (!story && !game.titans) {
@@ -1180,7 +1306,11 @@ function loop(now: number) {
       game.loaded.size +
       " sectors • Q" +
       quality;
-    if (frames[90] > (opts.fps === 30 ? 39 : 21) && quality < 3) {
+    if (
+      (frames[90] > (opts.fps === 30 ? 39 : 21) ||
+        frames[171] > (opts.fps === 30 ? 52 : 30)) &&
+      quality < 3
+    ) {
       stable = 0;
       quality++;
       resize();

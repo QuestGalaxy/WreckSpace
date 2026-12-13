@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { gameURL, evidence } from "./evidence.mjs";
-fs.mkdirSync("artifacts/v17/", {recursive: true});
+fs.mkdirSync("artifacts/v22/", {recursive: true});
 const b = await chromium.launchPersistentContext("", {
   isMobile: true,
   hasTouch: true,
@@ -41,7 +41,7 @@ try {
   );
   await p.locator("#pause").tap();
   await p.waitForSelector("#menu");
-  await p.screenshot({ path: "artifacts/v17/pause.png" });
+  await p.screenshot({ path: "artifacts/v22/pause.png" });
   if (await p.evaluate(() => !!document.fullscreenElement))
     await p.locator("#full").tap();
   await p.waitForTimeout(450);

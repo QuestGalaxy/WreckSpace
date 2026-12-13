@@ -1,3 +1,5 @@
+import { FlightKit } from "./expedition";
+import { guns, fireSound, Reactions } from "./combat";
 import { Impact } from "./impact";
 import { Voyage } from "./voyage";
 import { Titans } from "./titans";
@@ -38,13 +40,21 @@ export class Game {
   pitch = 0;
   bank = 0;
   speed = 0;
+  kit = new FlightKit();
   model = 0;
   elapsed = 0;
   boost = 0;
   mag = 0;
   dash = 0;
   pull = 0;
-  heavy = false;
+  gun = 0;
+  reactions = new Reactions();
+  get heavy() {
+    return this.gun === 1;
+  }
+  set heavy(b: boolean) {
+    this.gun = b ? 1 : 0;
+  }
   hp = 100;
   hurt = 0;
   dock = false;
@@ -60,7 +70,7 @@ export class Game {
   echoes: { b: Body; at: V; delay: number }[] = [];
   activateMagnet() {
     if (this.mag) return;
-    this.pull = 4;
+    this.pull = 4 * this.kit.special;
     this.mag = 9;
     if (this.powers.active.has("vortex")) this.powers.vortex = 4;
     note(790, 230, 0.45);
@@ -71,6 +81,8 @@ export class Game {
   cameraY = 0;
   shots: {
     kind?: number;
+    gun?: number;
+    wing?: number;
     goal?: V;
     p: V;
     dir: V;
@@ -224,14 +236,44 @@ export class Game {
       : h && h.point.clone().sub(start).dot(d) > 0
         ? h.point.clone().addScaledVector(d, 0.16)
         : origin.clone().addScaledVector(d, 43);
-    if (this.heavy) this.charge *= 2.45;
+    const id = this.gun;
+    if (id) this.charge *= guns[id].interval / 0.157;
+    this.charge /= this.kit.rate;
+    if (id === 2)
+      for (const j of [-2, -1, 1, 2]) {
+        const p = start.clone();
+        this.shots.push({
+          gun: id,
+          p,
+          dir: goal
+            .clone()
+            .sub(p)
+            .normalize()
+            .add(
+              new V(j * 0.053, Math.sin(j * 4) * 0.062, 0).applyQuaternion(
+                this.rot,
+              ),
+            )
+            .normalize(),
+          life: 1.12,
+          wide: true,
+          side: this.side,
+        });
+      }
     const mega =
       this.heavy ||
+      id === 5 ||
       (++this.powers.volleys % 4 === 0 && this.powers.active.has("mega"));
-    if (this.powers.active.has("triple") || this.model === 9) {
+    if (
+      this.powers.active.has("triple") ||
+      this.model === 9 ||
+      this.kit.wingmen(this)
+    ) {
       for (const sign of [-1, 1]) {
         const axis = new V(sign, 0, 0).applyQuaternion(this.rot);
-        const p = start.clone().addScaledVector(axis, 0.48);
+        const p = start
+          .clone()
+          .addScaledVector(axis, this.kit.wingmen(this) ? 2.5 : 0.48);
         this.shots.push({
           p,
           dir: goal.clone().addScaledVector(axis, 2.6).sub(p).normalize(),
@@ -243,6 +285,7 @@ export class Game {
     }
     this.shots.push({
       mega,
+      gun: id,
       p: start,
       dir: goal.sub(start).normalize(),
       life: 1.12,
@@ -250,7 +293,8 @@ export class Game {
       side: this.side,
     });
     this.kick = 1;
-    note(this.side === 1 ? 520 : 445, 86, 0.112, 0.078, "triangle");
+    if (id) fireSound(id);
+    else note(this.side === 1 ? 520 : 445, 86, 0.112, 0.078, "triangle");
     note(170, 47, 0.085, 0.062);
   }
   advanceShots(dt: number) {
@@ -273,22 +317,34 @@ export class Game {
       });
       if (h.body.fixed) continue;
       this.arcade.hit();
+      const id = shot.gun ?? 0,
+        extra = this.reactions.hit(id, h.point);
+      if (id === 6) {
+        this.powers.vortex = 1.55;
+        this.pull = Math.max(1.55, this.pull);
+      }
       const burst = this.impactFX.hit(this, h.point, shot.mega);
       this.impact(
         h,
         shot.wide,
-        burst
-          ? shot.mega
-            ? 4.4
-            : 2.65
-          : shot.mega
-            ? 3.75
-            : this.model === 7 && shot.wide
-              ? 2.8
-              : undefined,
+        id === 5
+          ? 5.3
+          : extra
+            ? 4.35
+            : id === 6
+              ? 3.15
+              : burst
+                ? shot.mega
+                  ? 4.4
+                  : 2.65
+                : shot.mega
+                  ? 3.75
+                  : this.model === 7 && shot.wide
+                    ? 2.8
+                    : undefined,
       );
       if (
-        (this.powers.active.has("chain") || this.model === 8) &&
+        (id === 3 || this.powers.active.has("chain") || this.model === 8) &&
         this.echoes.length < 4
       ) {
         for (const sign of [-1, 1])
@@ -493,6 +549,7 @@ export class Game {
   }
   step(dt: number, sense: number, vibe: boolean) {
     this.elapsed += dt;
+    this.reactions.tick(dt);
     this.powers.tick(this.elapsed, dt);
     this.contact = Math.max(0, this.contact - dt);
     this.focus += (Number(this.firing) - this.focus) * (1 - Math.exp(-8 * dt));
@@ -558,7 +615,8 @@ export class Game {
     )
       this.voyage.auto = this.voyage.lock = false;
     this.voyage.steer(this, dt);
-    const precision = input.fire || keys.has("Space") ? 0.46 : 1;
+    const precision =
+      (input.fire || keys.has("Space") ? 0.46 : 1) * this.kit.thrust;
     const manual = (a: number) =>
       Math.sign(a) * Math.pow(clamp((Math.abs(a) - 0.06) / 0.94, 0, 1), 1.34);
     this.turn += (manual(x) * precision - this.turn) * 0.32;
@@ -610,7 +668,7 @@ export class Game {
       .addScaledVector(d, this.speed * dt)
       .addScaledVector(
         new V(1, 0, 0).applyQuaternion(this.rot),
-        this.slip * dt,
+        this.slip * dt * this.kit.thrust,
       );
     if (this.voyage.free)
       next.y +=
@@ -653,20 +711,18 @@ export class Game {
       this.arcade.notify("Auto paused • Clear the path");
     } else if (blocked) {
       if (!this.hurt) {
-        this.hp -= this.model === 6 ? 10 : 20;
+        const impactDamage = (this.model === 6 ? 10 : 20) * this.kit.armor;
+        this.hp -= impactDamage;
         this.hurt = 1.35;
         note(155, 34, 0.42, 0.13, "triangle");
         if (vibe) navigator.vibrate?.(28);
-        this.arcade.notify(this.model === 6 ? "Shield −10" : "Shield −20");
+        this.arcade.notify("Shield −" + Math.round(impactDamage));
         if (this.hp <= 0) {
           this.hp = 100;
           this.pos.copy(this.safe);
           this.prev.copy(this.safe);
           this.hurt = 2.8;
-          this.arcade.notify(
-            "Shield restored · Cargo and position saved",
-            2.6,
-          );
+          this.arcade.notify("Shield restored · Cargo and position saved", 2.6);
         } else this.pos.copy(this.safe);
       }
       this.speed = 0;

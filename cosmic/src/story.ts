@@ -1,5 +1,8 @@
-import { Course, weapons } from "./course";
-import { Patrol } from "./patrol";
+import { build } from "./world";
+import { draft, traits } from "./expedition";
+import { guns, volley, arrives, Wing, types } from "./combat";
+import { Course } from "./course";
+import { Patrol, convoyTarget, convoyShields } from "./patrol";
 import { Fragments, titan, poseTitan } from "./rift";
 import { Euler as rotation, Vector3 as V } from "three";
 import { type Game, clamp } from "./game";
@@ -62,11 +65,11 @@ const dialog = () => el("novel") as HTMLDialogElement;
 export function selectChapter(s: StorySave, launch: (i: number) => void) {
   const box = dialog();
   let i = s.selected;
-  let long = s.long ?? 0;
+  let long = s.long ?? 2;
   function display() {
     const [sector, name, boss, , , , , color] = chapters[i];
     const list = unlock.flatMap((level, j) => (level <= s.cleared ? [j] : []));
-    box.innerHTML = `<div class="book"><header><small>LAST SIGNAL　 /　 ${s.cleared} / 10</small><button id="duration" aria-pressed="${!!(long & (1 << i))}">${long & (1 << i) ? "✦ Long route · 6–10 min" : "Short route · Switch ↻"}</button><button id="closeBook" aria-label="Close">×</button></header>
+    box.innerHTML = `<div class="book"><header><small>LAST SIGNAL　 /　 ${s.cleared} / 10</small><button id="duration" aria-pressed="${!!(long & (1 << i))}">${long & (1 << i) ? "✦ Adventure · ~4 min" : "Short route · Switch ↻"}</button><button id="closeBook" aria-label="Close">×</button></header>
  <section class="spread"><div class="chapters">${chapters.map(([z, n], j) => `<button data-ch="${j}" aria-pressed="${i === j}" ${j > s.cleared ? "disabled" : ""}><b>${j < s.cleared ? "✓" : title(j)}</b><span>${n}<small>${systems[z][0]}</small></span></button>`).join("")}</div>
  <article data-color="${color}"><small>${title(i)}　·　${systems[sector][0]}</small><h1>${name}</h1><p>${i === s.cleared && s.steps[i] === 3 ? "Gates open. Choose a power and face " + boss + "." : long & (1 << i) ? "Guard the convoy, collect crates and open three gates to face " + boss + "." : "Break rocks, defeat pirates and activate signals. Open three gates to face " + boss + "."}</p><strong>◆　${i < s.cleared ? "Replay" : (s.nodes?.[i] ?? s.steps[i] * 3) + "/9 targets · Win +" + (300 + i * 100) + " credits"}</strong><div class="rack">${s.pair
    .slice(0, list.length > 1 ? 2 : 1)
@@ -122,12 +125,26 @@ type Mode =
   | "end"
   | "lost";
 export class Story {
+  logRun?: (points: number) => number;
+  points = 0;
+  patrolScore = 0;
+  get fleetShields() {
+    return convoyShields(this.s.legs?.[this.i] === 3, this.patrolScore);
+  }
+  daily = 0;
+  runTime = 0;
+  port?: Body;
   course?: Course;
   get flying() {
     return this.mode === "mission" && !this.patrol ? this.course : undefined;
   }
+  wing = new Wing();
+  get gun() {
+    const id = this.s.gun ?? Number(!!this.s.heavy);
+    return guns[id] ? id : 0;
+  }
   get heavy() {
-    return !!this.s.heavy;
+    return this.gun === 1;
   }
   survivor = fighter();
   patrol?: Patrol;
@@ -202,14 +219,28 @@ export class Story {
     this.s.nodes ??= this.s.steps.map((n) => n * 3);
     this.s.patrolCounts ??= Array(10).fill(0);
     this.s.selected = this.i;
+    this.s.times ??= [];
+    this.s.patrolScores ??= [];
+    this.s.streaks ??= [];
+    if (this.i < this.s.cleared) {
+      this.s.patrolScores[this.i] = this.s.streaks[this.i] = 0;
+    }
+    this.patrolScore = this.s.patrolScores[this.i] ?? 0;
+    this.runTime = this.i < this.s.cleared ? 0 : (this.s.times[this.i] ?? 0);
+    g.gun = this.gun;
+    const builds = (this.s.builds ??= []);
+    this.s.offers ??= [];
+    if (this.i < this.s.cleared) {
+      builds[this.i] = [];
+      this.s.offers[this.i] = [];
+    }
+    g.kit.picks = builds[this.i] ??= [];
+
     el("weapon").onclick = () => {
-      this.s.heavy = !this.heavy;
+      g.gun = this.s.gun = (this.gun + 1) % guns.length;
+      this.s.heavy = this.heavy;
       this.save(0, 0);
-      this.course?.say(
-        this.heavy
-          ? "Heavy cube · Slow and powerful"
-          : "Rapid cube · Fast and light",
-      );
+      this.course?.say(guns[this.gun].hint);
       note(320, 790, 0.18);
     };
 
@@ -238,7 +269,7 @@ export class Story {
       else this.arena(g, true);
       return;
     }
-    const z = this.i === 0 && this.stage === 0 ? 3 : this.chapter[0];
+    const z = this.stage === 0 ? 3 : this.chapter[0];
     g.voyage.jump(g, z);
     if (
       this.stage > 0 ||
@@ -282,17 +313,42 @@ export class Story {
     this.beginLeg(g);
   }
   beginLeg(g: Game) {
+    if (this.stage < 3 && g.kit.picks.length < this.stage) {
+      const d = dialog();
+      const offers = this.s.offers!;
+      if (!offers[this.i]?.length) offers[this.i] = draft(g.kit.picks);
+      this.save(0, 0);
+      clear();
+      d.innerHTML = `<div class="decision"><small>GATE ${g.kit.picks.length + 1}　/　${this.chapter[1]}</small><h1>Upgrade your run</h1><p>${g.kit.picks.length ? "Active · " + g.kit.picks.map((i) => traits[i][0]).join(" + ") : "Pick one · Lasts through the boss fight"}</p><div class="perks mods22">${offers[this.i].map((i) => `<button data-mod="${i}"><b>${traits[i][2]}</b>${traits[i][0]}<span>${traits[i][1]}</span></button>`).join("")}</div></div>`;
+      d.oncancel = (e) => e.preventDefault();
+      d.onclick = (e) => {
+        const b = (e.target as Element).closest<HTMLElement>("[data-mod]");
+        if (!b) return;
+        const id = Number(b.dataset.mod);
+        if (!offers[this.i].includes(id)) return;
+        g.kit.picks.push(id);
+        offers[this.i] = [];
+        this.save(0, 0);
+        d.close();
+        note(430, 1190, 0.36);
+        this.beginLeg(g);
+      };
+      d.showModal();
+      return;
+    }
     const legs = (this.s.legs ??= Array(10).fill(0));
     if (
       (this.s.long ?? 0) & (1 << this.i) &&
       this.stage < 3 &&
       legs[this.i] <= this.stage
     ) {
+      g.speed = 0;
       this.patrol = new Patrol(this.i, this.stage, this.color, g);
       this.patrol.count = Math.min(
         this.patrol.goal - 1,
         this.s.patrolCounts![this.i],
       );
+      this.patrol.combo = this.s.streaks![this.i] ?? 0;
       this.patrol.reset(g);
       this.age = 0;
       g.hp = 100;
@@ -301,6 +357,10 @@ export class Story {
   }
   align(g: Game) {
     if (this.mode !== "mission") return;
+    if (this.patrol) {
+      this.patrol.assist = !this.patrol.assist;
+      return;
+    }
     g.pos.x = g.pos.y = 0;
     g.prev.copy(g.pos);
   }
@@ -309,11 +369,12 @@ export class Story {
     this.stage = Math.floor(next / 3);
     const fresh = this.i === this.s.cleared && next > this.s.nodes![this.i];
     if (fresh) {
+      this.s.times![this.i] = this.runTime;
       this.s.steps[this.i] = this.stage;
       this.s.nodes![this.i] = next;
       this.s.patrolCounts![this.i] = 0;
     }
-    const amount = g.hold.sell();
+    const amount = g.hold.sell() + c.skyway.bonus + c.skyway.skim;
     this.save(fresh ? amount : 0, 0);
     this.age = 0;
     if (next === 9) {
@@ -337,7 +398,7 @@ export class Story {
   choose() {
     this.set("choose");
     const d = dialog();
-    d.innerHTML = `<div class="decision"><small>${(this.help ? "CREW RESCUED · +1 SHIELD" : "SIGNAL FOUND") + (this.s.legs?.[this.i] === 3 ? " · CONVOY +1 SHIELD" : "")}</small><h1>${this.chapter[2]} · Choose power</h1><p>Survive three phases. Dodge red zones and tap the yellow control to break each seal.</p><div class="perks">${[
+    d.innerHTML = `<div class="decision"><small>${(this.help ? "CREW RESCUED · +1 SHIELD" : "SIGNAL FOUND") + (this.fleetShields ? " · CONVOY +" + this.fleetShields + " SHIELD" : "")}</small><h1>${this.chapter[2]} · Choose power</h1><p>Survive three phases. Dodge red zones and tap the yellow control to break each seal.</p><div class="perks">${[
       0, 1, 2,
     ]
       .map((k) => {
@@ -370,9 +431,7 @@ export class Story {
       this.volleys =
         0;
     this.shield =
-      Number(this.s.legs?.[this.i] === 3) +
-      (this.perk === 1 ? 2 : 0) +
-      Number(this.help);
+      this.fleetShields + (this.perk === 1 ? 2 : 0) + Number(this.help);
     this.life = this.max;
     this.energy = 100;
     this.special = false;
@@ -402,11 +461,30 @@ export class Story {
         0;
     g.follow = 1;
     this.cross = this.slow = this.lastCut = 0;
+    this.wing = new Wing();
+    g.kit.cloak = g.kit.roll = 0;
+    g.reactions.cold = g.reactions.field = 0;
     this.debris = new Fragments();
     this.parts = this.i === 1 ? titan() : guardian(this.i);
     if (this.i !== 1) for (const part of this.parts) part.s *= 1.21;
     const land = terrain([0, 0, 1, 2, 1, 0, 2, 1, 2, 2][this.i]);
+    if (this.i === 1) {
+      // Keep the arena clear of the foreground islands during the duel.
+      for (const [i, island] of land.entries()) {
+        if (i < 4) {
+          island.p.x *= 1.52;
+          island.p.y *= 1.3;
+        } else if (i < 18) island.p.z -= 13;
+        else island.p.x -= 6;
+      }
+    }
     g.bodies = [...land, ...this.parts];
+    if (!this.demo || this.s.long) {
+      this.port ??= build(3, () => {})[0];
+      this.port.p.z = -56;
+      this.port.preparing = true;
+      g.bodies.push(this.port);
+    }
     this.ally = fighter();
     this.ally.s *= 0.62;
     if (this.help || this.i === 9) g.bodies.push(this.ally);
@@ -477,6 +555,11 @@ export class Story {
   }
   strike(g: Game, n: number) {
     if (this.mode !== "fight") return;
+    if (this.wing.target) {
+      this.wing.hit(g, g.reactions, 0, n);
+      if (!this.wing.target) this.energy = Math.min(100, this.energy + 12);
+      return;
+    }
     if (this.gate) {
       if (this.action !== "fire") return;
       if (--this.gate > 0) return;
@@ -484,7 +567,10 @@ export class Story {
       return;
     }
     const crit = g.impactFX.hit(g, this.focus, n >= 3);
-    this.life = Math.max(0, this.life - n - (crit ? 2 : 0));
+    this.life = Math.max(
+      0,
+      this.life - n - (crit ? 2 : 0) - g.kit.impact(g, this.focus, crit),
+    );
 
     this.energy = Math.min(100, this.energy + 1.5);
 
@@ -497,7 +583,7 @@ export class Story {
         this.parts[this.phase],
         p,
         this.color,
-        1 - this.life / this.max,
+        1 - this.life / this.max + Math.min(1.6, n * 0.13),
         this.life <= 0,
       );
     }
@@ -518,6 +604,16 @@ export class Story {
     g.shots = [];
     this.attack = this.warning = 0;
     if (this.phase === 2) {
+      this.points = Math.round(
+        1000 +
+          this.i * 125 +
+          g.hp * 5 +
+          this.wing.loot +
+          this.patrolScore +
+          (this.help ? 100 : 0) +
+          (this.s.legs?.[this.i] === 3 ? 1200 : 0) +
+          Math.max(0, 600 - this.runTime * 2),
+      );
       this.set("break");
       return;
     }
@@ -534,7 +630,7 @@ export class Story {
     g.rumble = 0.22;
     g.fractureTime = 1.85;
     g.flashes.push({ p, m: this.color, big: true, life: 0.7 });
-    for (let k = 0; k < 175; k++)
+    for (let k = 0; k < 175 && g.dust.length < 410; k++)
       g.dust.push({
         p: p.clone(),
         m: k % 3 ? this.color : this.chapter[8],
@@ -552,7 +648,9 @@ export class Story {
     if (this.done) return;
     this.done = true;
     this.reward = this.demo ? 0 : complete(this.s, this.i);
-    this.save(this.reward, this.reward ? 100 : 0);
+    this.daily = this.demo ? 0 : (this.logRun?.(this.points) ?? 0);
+    if (this.reward) this.reward += this.wing.loot;
+    this.save(this.reward + this.daily, this.reward ? 100 : 0);
     this.results(true);
   }
   results(won: boolean) {
@@ -560,14 +658,27 @@ export class Story {
     const d = dialog(),
       last = this.i === 9;
     const gift = unlock.indexOf(this.i + 1);
-    d.innerHTML = `<div class="decision"><small>${won ? routes[this.i] : "CHECKPOINT · " + title(this.i)}</small><h1>${won ? (last ? "Last Signal · Finale" : "Beacon restored") : "Shield depleted"}</h1><p>${won ? (this.help ? "Your crew is safe. " : this.i === 1 ? "The convoy handled the final evacuation. " : "") + this.chapter[6] : "Your crew and power are saved. Dodge the red trail or tap boost to escape."}</p><strong>${won && this.reward ? "⬡ +" + this.reward + "　✦ +100 XP" + (gift > 0 ? "　◆ " + abilities[gift] + " unlocked" : "") : won ? (this.demo ? "Honeycore • Practice" : "Replay complete") : this.chapter[2]}</strong><footer><button id="exitBook">Home</button><button class="sun" id="advance">${!won ? "Try again" : this.demo ? "Replay" : last ? "Chapters" : "Next chapter ›"}</button></footer></div>`;
+    d.innerHTML = `<div class="decision"><small>${won ? routes[this.i] + (this.demo ? "" : "　·　" + this.points + " PTS" + (this.daily ? "　·　DAILY +180" : "")) : "CHECKPOINT · " + title(this.i)}</small><h1>${won ? (last ? "Last Signal · Finale" : "Beacon restored") : "Shield depleted"}</h1><p>${won ? (this.help ? "Your crew is safe. " : this.i === 1 ? "The convoy handled the final evacuation. " : "") + this.chapter[6] : "Your crew and power are saved. Dodge the red trail or tap boost to escape."}</p><strong>${won && this.reward ? "⬡ +" + this.reward + "　✦ +100 XP" + (gift > 0 ? "　◆ " + abilities[gift] + " unlocked" : "") : won ? (this.demo ? (this.patrolScore ? "Practice run" : "Practice · " + this.points + " pts") : "Replay complete") : this.chapter[2]}</strong><footer><button id="exitBook">Home</button><button class="sun" id="advance">${!won ? "Try again" : this.demo ? "Replay" : last ? "Chapters" : "Next chapter ›"}</button></footer></div>`;
+    if (won && this.patrolScore) {
+      const breakdown = document.createElement("div");
+      breakdown.className = "tally23";
+      breakdown.textContent =
+        "Flight " +
+        (this.points - this.patrolScore) +
+        "　+　Adventure " +
+        this.patrolScore +
+        "　=　" +
+        this.points +
+        " pts";
+      d.querySelector("footer")!.before(breakdown);
+    }
     d.oncancel = (e) => e.preventDefault();
     d.onclick = (e) => {
       const b = (e.target as Element).closest("button");
       if (!b) return;
       d.close();
       if (this.demo && won && b.id === "advance") {
-        location.hash = "titan";
+        location.hash = this.s.long ? "adventure" : "titan";
         location.reload();
         return;
       }
@@ -597,11 +708,14 @@ export class Story {
       return;
     }
     if (dialog().open) return;
+    if (this.mode === "mission" || this.mode === "fight") this.runTime += dt;
     if (this.slow > 0) {
       this.slow -= dt;
       dt *= 0.32;
     }
-    this.debris.tick(dt);
+    this.wing.flash = Math.max(0, this.wing.flash - dt);
+    this.debris.tick(dt, g.pull || g.kit.has(2) ? g.pos : undefined);
+    if (this.boss) g.reactions.tick(dt);
     this.age += dt;
     if (this.mode === "intro" || this.mode === "reveal") {
       if (this.age > (this.mode === "reveal" ? 3.8 : this.i === 0 ? 10 : 5.6))
@@ -613,20 +727,38 @@ export class Story {
       return;
     }
     if (this.patrol) {
-      const before = this.patrol.count;
+      const before = this.patrol.count,
+        streak = this.patrol.combo;
       const finished = this.patrol.step(g, dt);
-      if (this.patrol.count !== before) {
+      if (this.patrol.count !== before || this.patrol.combo !== streak) {
+        const prior = this.patrolScore;
+        this.patrolScore += this.patrol.award;
+        if (prior < convoyTarget && this.patrolScore >= convoyTarget) {
+          this.patrol.feedback = "2,000 pts · Bonus shield on delivery";
+          note(740, 1530, 0.35);
+        }
+        this.s.patrolScores![this.i] = this.patrolScore;
+        this.s.streaks![this.i] = finished ? 0 : this.patrol.combo;
+        if (finished) this.s.legs![this.i] = this.stage + 1;
+        this.s.times![this.i] = this.runTime;
         this.s.patrolCounts![this.i] = finished ? 0 : this.patrol.count;
         this.save(0, 0);
       }
       if (finished) {
-        this.s.legs![this.i] = this.stage + 1;
-        this.save(0, 0);
+        const message = this.patrol.feedback;
         this.patrol = undefined;
         this.age = 0;
         g.shots = [];
         g.firing = false;
         this.course?.spawn(g);
+        this.course?.say(
+          this.stage === 2
+            ? "Convoy safe · +" +
+                this.fleetShields +
+                " boss shield" +
+                (this.fleetShields > 1 ? "s" : "")
+            : message + (this.demo ? "" : " · Saved"),
+        );
       }
       return;
     }
@@ -667,8 +799,24 @@ export class Story {
     g.moveDust(dt);
     g.flashes = g.flashes.filter((a) => (a.life -= dt) > 0);
     if (this.mode === "break") {
+      for (const k of [0.18, 0.47, 0.82, 1.17]) {
+        if (this.age >= k && this.age - dt < k) {
+          const b = this.parts[2];
+          const p = b.p
+            .clone()
+            .add(new V(Math.sin(k * 14) * 2, Math.cos(k * 10) * 2, 2));
+          this.debris.impact(g, b, p, k < 0.6 ? "orange" : this.color, 1, true);
+          this.burst(g, p);
+        }
+      }
       this.pose(g);
-      if (this.age > (this.i === 9 ? 5 : 2.8)) this.finish();
+      if (this.age > 1.3 && (!this.demo || this.s.long)) {
+        if (this.port) this.port.preparing = false;
+        g.prev.copy(g.pos);
+        g.pos.lerp(g.kit.temp.set(0, 0, -47), 0.014);
+        g.speed = 15;
+      }
+      if (this.age > (this.demo && !this.s.long ? 2.8 : 5.8)) this.finish();
       return;
     }
     const x = input.x + Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
@@ -677,7 +825,8 @@ export class Story {
     g.bank += (-x * 0.46 - g.bank) * 0.12;
     if (this.perk === 5 && g.dash && !this.dashed) this.strike(g, 3);
     this.dashed = !!g.dash;
-    const pace = g.dash ? 12 : 7;
+    const pace =
+      (g.dash ? 12 : 7) * g.kit.thrust * sense * (g.model === 1 ? 1.18 : 1);
     g.pos.x = clamp(g.pos.x + x * pace * dt + input.dx * 10, -7, 7);
     g.pos.y = clamp(g.pos.y - y * pace * dt - input.dy * 9, -3.4, 4.4);
     input.dx = input.dy = 0;
@@ -689,7 +838,10 @@ export class Story {
       this.pose(g);
       return;
     }
-    const delta = dt * (this.freeze ? 0.15 : this.perk === 2 ? 0.7 : 1);
+    const delta =
+      dt *
+      (this.freeze ? 0.15 : this.perk === 2 ? 0.7 : 1) *
+      (g.reactions.cold ? 0.55 : 1);
     const previous = this.clock;
     this.clock += delta;
     if (
@@ -715,6 +867,31 @@ export class Story {
 
     this.pose(g);
 
+    if (
+      !this.gate &&
+      !this.warning &&
+      this.wing.wave !== this.phase &&
+      this.life <= this.max * 0.78 &&
+      this.life > 3
+    ) {
+      this.wing.deploy(this.i, this.phase, true);
+      this.attack = 0;
+      note(170, 570, 0.34, 0.08);
+    }
+    if (this.wing.target) {
+      const hp = g.hp;
+      this.wing.step(g, dt, g.reactions);
+      if (g.hp < hp && this.shield) {
+        this.shield--;
+        g.hp = hp;
+        g.hurt = 0;
+      }
+      if (!g.hp) {
+        this.results(false);
+        return;
+      }
+      this.focus.copy(this.wing.target.p);
+    }
     hum(2 + Math.abs(x));
     if (
       this.gate &&
@@ -729,7 +906,7 @@ export class Story {
         const a = this.s.pair[this.slot];
         this.energy -= 50;
         if (a === 0) {
-          this.shield = Math.min(3, this.shield + 1);
+          this.shield = Math.max(this.shield, Math.min(3, this.shield + 1));
           g.hp = Math.min(100, g.hp + 8);
         }
         if (a === 2) this.freeze = 4;
@@ -747,25 +924,31 @@ export class Story {
         (1 +
           g.arcade.levels[2] * 0.06 +
           (g.model === 0 ? 0.12 : g.model === 4 ? 0.27 : 0));
-      if (this.heavy) g.charge *= 2.9;
+      g.charge *= guns[this.gun].interval / (0.14 * g.kit.rate);
       this.launch(g);
     }
     for (const shot of g.shots) {
-      shot.life -= dt;
-      const v = this.focus.clone().sub(shot.p);
-      if (v.length() < 0.92) {
-        shot.life = 0;
-        const phase = this.phase;
-        this.strike(g, shot.goal ? shot.goal.x : 1);
-        if (this.phase !== phase || this.mode !== "fight") break;
+      if (!arrives(shot, this.focus, dt)) continue;
+      shot.life = 0;
+      const id = shot.gun ?? 0,
+        n = shot.goal?.x ?? 1,
+        phase = this.phase;
+      if (this.wing.target) {
+        this.wing.hit(g, g.reactions, id, n);
+        if (this.wing.target) this.focus.copy(this.wing.target.p);
+        else {
+          this.pose(g);
+          this.energy = Math.min(100, this.energy + 12);
+        }
       } else {
-        shot.dir.copy(v.normalize());
-        shot.p.addScaledVector(shot.dir, dt * 42);
+        this.strike(g, n + (this.gate ? 0 : g.reactions.hit(id, this.focus)));
       }
+      if (this.phase !== phase || this.mode !== "fight") break;
     }
     g.shots = g.shots.filter((a) => a.life > 0);
     if (this.mode !== "fight") return;
     if (this.i === 1 && this.phase === 2 && this.gate) return;
+    if (this.wing.target) return;
     this.attack += delta;
     const period =
       this.i === 1
@@ -799,10 +982,13 @@ export class Story {
         Math.hypot(hx, hy) < 2.4,
         hx < 1.4 || hy < 1.1,
       ][this.style];
-      if (hit && !g.dash) {
+      if (hit && !g.dash && !g.kit.cloak) {
         if (this.shield) this.shield--;
         else {
-          g.hp = Math.max(0, g.hp - (g.model === 6 ? 12 : 17 + this.i));
+          g.hp = Math.max(
+            0,
+            g.hp - (g.model === 6 ? 12 : 17 + this.i) * g.kit.armor,
+          );
           g.hurt = 1.35;
           g.rumble = 0.16;
           fracture(false);
@@ -816,42 +1002,51 @@ export class Story {
     }
   }
   launch(g: Game, a?: number) {
+    if (a === undefined) {
+      this.volleys++;
+      const bonus =
+        this.perk === 3 && this.volleys % 4 === 0
+          ? 2
+          : this.perk === 4 && this.volleys % 5 === 0
+            ? 2
+            : 0;
+      volley(g, this.focus, this.gun, this.perk === 0 || g.model === 9, bonus);
+      return;
+    }
     g.side *= -1;
     g.kick = 1;
-    const split = a === undefined && (this.perk === 0 || g.model === 9);
-    const mega =
-      this.heavy ||
-      a !== undefined ||
-      (this.perk === 3 && ++this.volleys % 4 === 0);
-    const damage =
-      a !== undefined
-        ? [5, 12, 6, 7, 10, 18][a]
-        : mega
-          ? 3
-          : this.perk === 4 && ++this.volleys % 5 === 0
-            ? 3
-            : 1;
-    for (const j of split ? [-1, 0, 1] : [0]) {
-      const p = g.pos
-        .clone()
-        .add(new V(g.side * 1.14 + j * 0.85, 0.3 + j * 0.28, 0));
-      g.shots.push({
-        p,
-        kind: a === undefined ? undefined : [2, 3, 0, 1, 4, 3][a],
-        dir: this.focus.clone().sub(p).normalize(),
-        wide: false,
-        life: 1.6,
-        side: g.side,
-        mega,
-        goal: new V(j ? 0.48 : damage, 0, 0),
-      });
-    }
+    const damage = [5, 12, 6, 7, 10, 18][a];
+
+    const p = g.pos.clone().add(new V(g.side * 1.14, 0.3, 0));
+    g.shots.push({
+      p,
+      kind: [2, 3, 0, 1, 4, 3][a],
+      dir: this.focus.clone().sub(p).normalize(),
+      wide: false,
+      life: 1.6,
+      side: g.side,
+      mega: true,
+      goal: new V(damage * g.kit.special, 0, 0),
+    });
     note(485, 74, 0.105, 0.06, "triangle");
   }
   draw(g: Game, view: View, reduced: boolean) {
     const { camera, cubes, lights } = view,
       t = reduced ? 0 : this.clock;
     this.debris.draw(view, reduced);
+    if (
+      this.mode === "break" &&
+      (!this.demo || this.s.long) &&
+      this.age > 1.3
+    ) {
+      const p = g.kit.temp;
+      for (let j = 0; j < 7; j++)
+        for (const sign of [-1, 1]) {
+          p.set(sign * 4.6, -1.05, -40 - j * 2.1);
+          lights.addOne(p, "aqua", 2.4, 0, 0.65);
+        }
+    }
+    this.wing.draw(view, g.reactions, reduced);
     const film = document.body.classList.contains("film");
     if (this.mode === "intro") {
       if (!reduced) {
@@ -889,7 +1084,12 @@ export class Story {
     if (this.boss) {
       zone.value = [0, 1, 2, 1, 2, 0, 3, 2, 1, 3][this.i];
       biome.value = [2, 1, 2, 4, 5, 2, 1, 5, 3, 1][this.i];
-      ember.value.set(this.focus.x, this.focus.y, this.focus.z, 1);
+      ember.value.set(
+        this.focus.x,
+        this.focus.y,
+        this.focus.z,
+        this.wing.target ? 0.19 : 0.56,
+      );
       camera.position.x *= 0.43;
       if (this.i === 1) {
         if (this.cross === 0)
@@ -950,6 +1150,17 @@ export class Story {
           }
       }
       camera.position.y = 2.45 + g.pos.y * 0.76;
+      if (
+        this.mode === "break" &&
+        this.age > 1.3 &&
+        (!this.demo || this.s.long)
+      ) {
+        zone.value = 3;
+        biome.value = 0;
+        ember.value.w = 0;
+        camera.position.y = 2.6;
+        if (!reduced) camera.lookAt(0, 0, -52);
+      }
       if (this.mode === "reveal" && !reduced) {
         const k = Math.max(0, 1 - this.age / 3.8);
         camera.position.set(
@@ -967,13 +1178,18 @@ export class Story {
             .add(new V(j === 2 ? 0 : j === 0 ? -6 : 6, 1, 3));
           lights.addOne(p, this.color, 9, 0, 0.42);
         }
-      lights.addOne(this.focus, this.color, 6, 0, 0.88);
+      lights.addOne(this.focus, this.color, 5, 0, 0.54);
       for (let k = 0; k < 28; k++) {
         const a = t * 1.45 + (k * Math.PI) / 14,
           p = this.focus
             .clone()
-            .add(new V(Math.cos(a) * 1.85, Math.sin(a) * 1.85, 1.8));
-        cubes.addOne(p, this.gate ? "pink" : "hot", 0.23, a);
+            .add(new V(Math.cos(a) * 1.62, Math.sin(a) * 1.62, 1.25));
+        cubes.addOne(
+          p,
+          this.gate ? "pink" : this.wing.target ? "red" : "hot",
+          0.15,
+          a,
+        );
       }
       if (this.i === 2 && this.phase < 2) {
         for (const side of [-1, 1])
@@ -1035,7 +1251,9 @@ export class Story {
       this.mode === "intro"
         ? name
         : this.mode === "break"
-          ? routes[this.i]
+          ? this.age > 1.3 && (!this.demo || this.s.long)
+            ? "Returning to port"
+            : routes[this.i]
           : boss;
     el("voice").textContent =
       this.mode === "intro"
@@ -1051,11 +1269,12 @@ export class Story {
       ? boss + "　" + (this.phase + 1) + "/3"
       : name + "　" + Math.min(3, this.stage + 1) + "/3";
     const bar = el("bossLife") as HTMLProgressElement;
+    if (!this.patrol) bar.removeAttribute("aria-valuetext");
     bar.value = this.boss ? this.life / this.max : this.stage / 3;
     el("skillBar").hidden = !this.boss || film;
     el("guide").hidden = true;
-    el("weapon").hidden = film || !!this.patrol;
-    el("weapon").textContent = weapons[Number(this.heavy)] + "  ⇄";
+    el("weapon").hidden = film || (!!this.patrol && this.stage !== 1);
+    el("weapon").textContent = guns[this.gun].name + " ⇄";
     el("detour").hidden = !!this.flying?.wait || this.help || this.boss || film;
 
     el("detour").textContent = this.route
@@ -1068,7 +1287,9 @@ export class Story {
     el("swap").hidden = this.s.pair[0] === this.s.pair[1];
     const a = this.action;
     el("fiction").dataset.mode = this.mode;
-    el("fiction").dataset.action = a;
+    el("fiction").dataset.action = this.patrol
+      ? ["steer", "fire", "mag"][this.stage]
+      : a;
     el("radioLine").hidden = this.mode !== "mission" || this.age > 4.3;
     el("radioLine").textContent = this.route
       ? "Distress call • Pick us up for an extra shield."
@@ -1105,15 +1326,39 @@ export class Story {
     if (this.patrol) {
       const p = this.patrol;
       el("missionLabel").textContent = p.title + " · " + p.count + "/" + p.goal;
-      bar.value = p.count / p.goal;
-      el("detour").hidden = el("guide").hidden = true;
-      el("radioLine").textContent = p.radio;
+      bar.value = p.fraction;
+      bar.setAttribute(
+        "aria-valuetext",
+        p.count + " of " + p.goal + " complete · " + p.readout,
+      );
+      el("region").textContent =
+        ["01　CONVOY", "02　PIRATES", "03　CARGO"][p.stage] +
+        "　›　" +
+        boss.toUpperCase();
+      el("detour").hidden = true;
+      el("guide").hidden = p.stage !== 0;
+      el("guide").textContent = p.assist ? "Auto route ✓" : "◎ Auto route";
+      el("radioLine").textContent =
+        p.stage === 2
+          ? "Pilot • Finish with 2,000 pts for an extra boss shield."
+          : p.radio;
       el("tip").textContent = p.hint;
     }
     const c = this.flying;
     el("routeReadout").hidden = true;
     const status = el("earned");
     status.hidden = !c || !c.notice || film;
+    if (this.patrol) {
+      const p = this.patrol;
+      const info = el("routeReadout");
+      info.hidden = false;
+      info.textContent = p.readout;
+      if (p.hit > 0 && p.feedback) {
+        el("radioLine").hidden = true;
+        status.hidden = false;
+        if (status.textContent !== p.feedback) status.textContent = p.feedback;
+      }
+    }
     if (c) {
       if (status.textContent !== c.message) status.textContent = c.message;
       el("radioLine").hidden = !(
@@ -1156,7 +1401,7 @@ export class Story {
       el("routeReadout").textContent = c.wait
         ? "✓  " + g.hold.items.length + "/3 cubes"
         : o.action === "fire"
-          ? "◆  " + c.hp + " / " + c.max
+          ? "◆  " + Math.ceil(c.hp) + " / " + c.max
           : c.armed
             ? "✓ Ready"
             : "Gate " + (1 + Math.floor(c.node / 3)) + "/3";
@@ -1164,6 +1409,17 @@ export class Story {
       if (c.burst > 0 && !c.notice && !c.wait)
         el("routeReadout").textContent += "  ϟ " + Math.ceil(c.burst) + "s";
       if (this.route) el("routeReadout").hidden = true;
+      else if (
+        !c.skyway.bonus &&
+        c.skyway.cacheZ > c.distance &&
+        c.skyway.cacheZ - c.distance < 30 &&
+        !c.warning &&
+        !c.notice
+      ) {
+        el("earned").hidden = false;
+        el("earned").textContent =
+          c.skyway.side > 0 ? "Bonus · Fly right  ›" : "‹  Fly left · Bonus";
+      }
 
       el("bar").style.width = c.distance / 5.4 + "%";
     }
@@ -1182,14 +1438,52 @@ export class Story {
             : bonuses[this.perk]);
       }
     }
-    if (this.patrol)
-      el("load").textContent = "Stage " + (this.stage + 1) + "/3";
+    if (this.patrol) {
+      el("load").textContent = this.patrolScore + " pts";
+      el("bar").style.width =
+        Math.min(100, (this.patrolScore / convoyTarget) * 100) + "%";
+    }
     const normalRate = this.perk === 2 ? 0.7 : 1;
+    if (
+      this.boss &&
+      !film &&
+      !this.gate &&
+      !this.warning &&
+      !this.wing.target &&
+      this.wing.flash > 0
+    ) {
+      el("earned").hidden = false;
+      el("earned").textContent = "Escorts cleared · +12 energy";
+    }
+    if (this.wing.target) {
+      const u = this.wing.target;
+      bar.value = Math.max(0, u.hp / u.max);
+      el("missionLabel").textContent =
+        types[u.role] + " · " + this.wing.units.length + " left";
+      el("tip").textContent = this.wing.warning
+        ? "Dodge · Leave the red circle"
+        : u.role === 8
+          ? "Break the relay · Shields linked"
+          : u.role === 9
+            ? "Stop the corsair stealing your bounty"
+            : u.role === 7
+              ? "Destroy the repair ship"
+              : u.role === 10
+                ? "Rear ambush · Fire"
+                : u.role === 2
+                  ? "Armor · Try Heavy Cube"
+                  : this.wing.units.length > 1
+                    ? "Hold fire · Thunder chains between ships"
+                    : "Destroy the escort · +12 energy";
+    }
+    const cold = g.reactions.cold;
     const frozen = Math.min(this.freeze, this.warning / 0.15);
     const remaining =
-      c?.warning ||
+      this.patrol?.warning ||
+      (this.wing.warning || c?.warning || 0) / (g.reactions.cold ? 0.55 : 1) ||
       (this.boss
-        ? frozen + Math.max(0, this.warning - frozen * 0.15) / normalRate
+        ? (frozen + Math.max(0, this.warning - frozen * 0.15) / normalRate) /
+          (cold ? 0.55 : 1)
         : 0);
     const clock = el("evadeClock");
     clock.hidden = film || !remaining || !!g.dash;
@@ -1205,8 +1499,12 @@ export class Story {
       : this.route
         ? "mag"
         : this.patrol
-          ? ["stick", "fire", "mag"][this.patrol.stage]
-          : c?.warning || this.warning
+          ? this.patrol.warning
+            ? "stick"
+            : this.patrol.drop || this.patrol.assist
+              ? ""
+              : ["stick", "fire", "mag"][this.patrol.stage]
+          : this.wing.warning || c?.warning || this.warning
             ? "stick"
             : a;
     for (const key of ["fire", "mag", "boost", "stick"])
@@ -1216,7 +1514,10 @@ export class Story {
       );
     el("tip").classList.toggle(
       "redAlert",
-      !!this.warning || !!this.patrol?.warning || !!this.flying?.warning,
+      !!this.wing.warning ||
+        !!this.warning ||
+        !!this.patrol?.warning ||
+        !!this.flying?.warning,
     );
     el("radioLine").dataset.actor = el("radioLine").textContent?.startsWith(
       "Mira",

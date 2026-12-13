@@ -3,8 +3,8 @@ import decode from "jsqr";
 import { PNG } from "pngjs";
 import fs from "node:fs";
 import assert from "node:assert/strict";
-fs.mkdirSync("artifacts/v17/", {recursive: true});
-const root = "artifacts/v17/",
+fs.mkdirSync("artifacts/v22/", {recursive: true});
+const root = "artifacts/v22/",
   url = new URL(process.argv[2] || fs.readFileSync(root + "url.txt", "utf8"));
 assert.equal(url.protocol, "https:");
 for (const path of [
@@ -50,3 +50,8 @@ await QR.toFile(root+"titan.png",duel,{width:700,margin:4})
 const raw=PNG.sync.read(fs.readFileSync(root+"titan.png"))
 assert.equal(decode(raw.data,raw.width,raw.height).data,duel)
 console.log('QR verified',duel)
+const adventure = new URL("#adventure", url).href;
+await QR.toFile(root+"adventure.png",adventure,{width:700,margin:4});
+const adventureImage = PNG.sync.read(fs.readFileSync(root+"adventure.png"));
+assert.equal(decode(adventureImage.data,adventureImage.width,adventureImage.height).data,adventure);
+console.log("QR verified",adventure);

@@ -942,3 +942,42 @@ body #atlas[open] {
   max-width: calc(100vw - 2 * var(--edge));
   max-height: var(--usable);
 }
+body #menu #loadout {
+  grid-column: 1/-1;
+  gap: 1em;
+  min-height: 40px;
+}
+body #menu #loadout[hidden] {
+  display: none;
+}
+#armament {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  color: #a3fffa;
+  background: #152457;
+  border: 1px solid #45dcd7;
+  border-radius: 9px;
+  font: inherit;
+  padding: 6px;
+}
+#fiction #weapon,
+main #classicWeapon {
+  border-left: 4px solid #82efff;
+}
+body.largePads #stick{width:min(16vw,31vh)}
+body.largePads #fire{width:min(13vw,26vh)}
+body.largePads #mag,body.largePads #boost{width:min(6.7vw,13.5vh);right:calc(var(--r) + min(14vw,28vh))}
+body.largePads.lefty #mag,body.largePads.lefty #boost{right:auto;left:calc(var(--l) + min(14vw,28vh))}
+#menu #buildInfo{grid-column:1/-1;color:#affff1;margin:.2em}
+@media(max-height:345px){.saga #radioLine{display:none}body #menu button,body #menu label{padding-inline:.42em}}
+body.saga #menu #reset{grid-column:auto}
+body #menu #toHome,body #menu #resume{position:static}
+body #menu #buildInfo{font-size:.9em;order:2}
+@media(max-height:360px){
+ body #menu[open]{padding:4px;gap:2px}
+ body #menu #loadout{min-height:35px}
+}
+body.saga #menu #resume{grid-column:1/-1}
+body #menu #buildInfo:not([hidden]){grid-column:span 1;order:0;align-self:center;overflow-wrap:anywhere}
+body #menu.withMods #loadout{grid-column:span 2;order:0}

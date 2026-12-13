@@ -1,3 +1,4 @@
+import { guns } from "./combat";
 import { colors } from "./prime";
 import { Vector3 as V } from "three";
 import { blast, fissure, type View } from "./render";
@@ -11,25 +12,51 @@ export function effects(
   reduced: boolean,
 ) {
   const { cubes, lights } = view;
+  g.reactions.draw(view, reduced);
   g.impactFX.draw(g, view, reduced);
   const spread = g.powers.active.has("triple");
   for (const a of g.shots) {
     const p = a.p.clone().addScaledVector(a.dir, (alpha - 1) * 0.7);
     const m =
-      a.kind !== undefined
-        ? colors[a.kind]
-        : a.mega
-          ? "amber"
-          : g.arcade.rapid
-            ? "pink"
-            : "aqua";
+      a.gun !== undefined && a.gun > 0
+        ? guns[a.gun].color
+        : a.kind !== undefined
+          ? colors[a.kind]
+          : a.mega
+            ? "amber"
+            : g.arcade.rapid
+              ? "pink"
+              : "aqua";
     cubes.addOne(
       p,
       m,
-      a.mega ? 0.84 : spread ? 0.33 : 0.44,
+      a.gun === 5
+        ? 1.22
+        : a.gun === 6
+          ? 0.88
+          : a.mega
+            ? 0.84
+            : spread || a.gun === 2
+              ? 0.33
+              : 0.48,
       t * 7 + a.side,
       1.22,
     );
+    if (a.gun === 5 || a.gun === 6) {
+      for (let j = 0; j < 5; j++) {
+        const angle = (reduced ? 0 : t * 9) + j * 1.257;
+        cubes.addOne(
+          p
+            .clone()
+            .add(
+              new V(Math.cos(angle), Math.sin(angle), 0).multiplyScalar(0.86),
+            ),
+          a.gun === 5 ? "hot" : "pink",
+          0.21,
+          angle,
+        );
+      }
+    }
     lights.addOne(p, m, spread ? 1.48 : 2.1, 0, spread ? 0.51 : 0.78);
     for (let j = 1; j <= (spread ? 1 : 3); j++) {
       const q = p.clone().addScaledVector(a.dir, -j * 0.61);

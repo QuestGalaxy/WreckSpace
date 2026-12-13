@@ -1,3 +1,4 @@
+import { sparks } from "./sparks";
 import { Lens } from "./lens";
 import * as T from "three";
 import { Body, dirs, palette, M } from "./vox";
@@ -69,6 +70,8 @@ const sky = new T.ShaderMaterial({
  base+=vec3(.0,.66,.56)*exp(-abs(h+.27+.06*sin(8.*u.x+neb*3.))*15.)*(.32+noise(u*vec2(67.,4.)));
  }else if(biome>.5){
  base*=vec3(.69,.93,1.15);
+ float veil=h-.33+.062*sin(6.*u.x+time*.16)+.035*sin(11.*u.x+neb*2.);
+ base+=vec3(.04,.48,.37)*exp(-abs(veil)*19.)*(.32+noise(vec2(65.*u.x+time*.42,h*4.)));
  vec2 tile=floor(u*65.)/65.;
  float bank=tile.y+.37-.26*abs(tile.x)-.078*noise(tile*13.);
  float band=1.-smoothstep(.0,.125,abs(bank));
@@ -80,7 +83,7 @@ const sky = new T.ShaderMaterial({
  vec2 p=u*(i==0?48.:117.);float n=hash(floor(p));vec2 f=abs(fract(p)-.5);
  if(n>.87)base+=(1.-port*.67)*(.6+.4*sin(n*500.+time*1.3))*vec3(.82,.88,1.)*(exp(-length(f)*22.)*2.+step(.988,n)*(.4*exp(-length(f)*4.)+exp(-min(f.x,f.y)*55.-max(f.x,f.y)*4.)));
  }
- if(biome>.5){
+ if(biome>1.5){
    vec2 rel=(u-vec2(zone>2.5?-.42:.39,.20))/.123;
    float rad=length(rel);
    vec3 moonTint=biome>4.5?vec3(.22,.82,1.):biome>3.5?vec3(1.,.54,.28):vec3(.34,.67,1.);
@@ -122,7 +125,7 @@ export const material = new T.ShaderMaterial({
  vec2 a=min(st,1.-st);float edge=min(a.x,a.y);
  float aa=max(fwidth(edge),.005);
  float line=(1.-smoothstep(.0,.04+aa*.4,edge))*min(1.,.065/aa);
- c+=line*(.024+st.y*.094)-.08*(1.-smoothstep(.0,.012,edge));
+ c+=line*(.037+st.y*.125)-.08*(1.-smoothstep(.0,.012,edge));
  if(col.w>.5)c+=pow(max(0.,dot(normalize(E+L),N)),24.)*.66;
  if(col.w>2.5){
  c=col.rgb*(.88+.32*N.y+.22*N.x)*shade+vec3(.24,.07,.16)*smoothstep(2.,3.,zone)+rim*.17;
@@ -163,6 +166,7 @@ export const material = new T.ShaderMaterial({
      c*=.75+.24*shade;
    }
    c+=accent*(.1+bounced*.52)*exp(-abs(radial-5.)*.23);
+   c+=vec3(1.,.38,.07)*max(0.,dot(N,normalize(ember.xyz-w+vec3(.001))))*exp(-length(ember.xyz-w)*.18)*ember.w*.48;
    c+=accent*ember.w*exp(-length(ember.xyz-w)*.49)*(.29+.19*N.z);
    c+=rim*vec3(.21,.075,.12);
    if(biome>2.5&&biome<3.5&&radial<4.55)c*=.18;
@@ -185,7 +189,12 @@ export const material = new T.ShaderMaterial({
      c+=accent*nearVein*(.48+.82*bounced);
      if(biome<1.5){
        float ore=step(.8,col.r)*step(col.b,.22)*step(.25,col.g);
-       c+=ore*vec3(.27,.085,.005)*shade;
+       float coreRim=exp(-abs(w.x)*.135-abs(w.y-2.75)*.19);
+       float cavity=1.-smoothstep(.44,.94,shade);
+       c*=mix(vec3(1.),vec3(.68,.58,.81),cavity*(1.-ore));
+       c+=ore*vec3(.33,.068,.009)*shade;
+       c+=vec3(1.,.32,.012)*coreRim*(.16+1.15*bounced+ore*.35);
+       c+=vec3(.12,.18,.36)*rim*max(0.,N.y+.33);
        c+=vec3(1.,.55,.04)*exp(-.19*abs(w.x)-.4*abs(w.y-2.6))*.4;
        c+=vec3(.04,.18,.025)*step(.58,col.g)*step(col.b,.18);
      }
@@ -263,7 +272,14 @@ export const material = new T.ShaderMaterial({
  float bounce=max(0.,dot(N,normalize(dist+vec3(0.,0.,2.))));
  float rim=pow(1.-abs(dot(E,N)),3.);
  c*=mix(vec3(.73,.69,.86),vec3(1.1,1.04,1.1),smoothstep(.33,1.,shade));
- c+=rim*vec3(.17,.19,.31)*shade+vec3(1.,.35,.05)*warmth*(bounce+.25);
+ c+=rim*vec3(.15,.16,.27)*shade+vec3(1.,.28,.03)*warmth*(bounce+.17)*ember.w;
+ if(col.r>.74&&col.b<.28&&col.g>.24){
+   float sheen=pow(max(0.,dot(reflect(-E,N),normalize(vec3(.2,.76,.65)))),14.);
+   c.g=min(c.g,.37+.40*col.g+.15*N.y+.05*shade+.16*line+.16*sheen);
+   c.b=min(c.b,.034+.16*line+.32*sheen+.07*N.y);
+   c+=vec3(.1,.07,.05)*sheen;
+ }
+ if(col.g>.62&&col.r<.74&&col.b<.32)c*=vec3(.8,1.16,.84);
  vec3 f=w-blast.xyz;
  float branch=abs(f.y+.46*f.x+.32*sin(f.x*2.)+.21*cos(f.z*3.));
  c+=vec3(1.,.43,.03)*blast.w*exp(-length(f)*.32)*exp(-branch*7.);
@@ -386,8 +402,10 @@ const aura = new T.ShaderMaterial({
   fragmentShader: `varying vec2 st;varying vec3 c;void main(){float d=length(st);gl_FragColor=vec4(c,max(0.,exp(-d*8.)-.02)+.45*exp(-d*d*170.));}`,
 });
 const gem = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: true,
   vertexShader: `varying vec2 st;varying vec3 c;void main(){st=uv;c=instanceColor*(.9+.31*(mat3(instanceMatrix)*normal).y/length(instanceMatrix[0].xyz));gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec2 st;varying vec3 c;void main(){vec2 a=abs(st-.5);gl_FragColor=vec4(c+.65*smoothstep(.4,.5,max(a.x,a.y))+.15*step(st.x,st.y)+.15*pow(1.-abs(st.x-st.y),8.),1.);}`,
+  fragmentShader: `varying vec2 st;varying vec3 c;void main(){vec2 a=abs(st-.5);gl_FragColor=vec4(c+.65*smoothstep(.4,.5,max(a.x,a.y))+.15*step(st.x,st.y)+.15*pow(1.-abs(st.x-st.y),8.),.83+.17*smoothstep(.32,.5,max(a.x,a.y)));}`,
 });
 const rubble = new T.ShaderMaterial({
   vertexShader: `varying vec2 st;varying vec3 c;
@@ -436,6 +454,11 @@ export class Batch extends T.InstancedMesh {
     );
   }
   flush() {
+    if (!this.count) return;
+    this.instanceMatrix.clearUpdateRanges();
+    this.instanceMatrix.addUpdateRange(0, this.count * 16);
+    this.instanceColor!.clearUpdateRanges();
+    this.instanceColor!.addUpdateRange(0, this.count * 3);
     this.instanceMatrix.needsUpdate = true;
     this.instanceColor!.needsUpdate = true;
   }
@@ -479,6 +502,7 @@ export class View {
     this.scene.overrideMaterial = null;
     sunDepth.value = this.depth.depthTexture;
   }
+  sparks = sparks();
   lens = new Lens();
   quality = 0;
   scene = new T.Scene();
@@ -491,7 +515,7 @@ export class View {
   meshes = new Map<Body, Map<number, T.Mesh>>();
   constructor() {
     this.renderer.info.autoReset = false;
-    this.scene.add(this.bg, this.cubes, this.lights, this.stones);
+    this.scene.add(this.sparks, this.bg, this.cubes, this.lights, this.stones);
     this.bg.renderOrder = -9;
   }
   sync(bodies: Body[], deadline = Infinity) {

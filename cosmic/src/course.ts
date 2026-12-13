@@ -1,14 +1,16 @@
+import { Skyway, outcrop } from "./skyway";
+import { guns, arrives, volley } from "./combat";
 import { Vector3 as V, Euler } from "three";
 import { Body, fighter, rng, tree, type M } from "./vox";
 import { clamp, type Game } from "./game";
 import { input, keys } from "./input";
 import { note, fracture } from "./audio";
 import type { View } from "./render";
-import { Fragments } from "./rift";
+import { lockSurface, Fragments } from "./rift";
 import { chapters } from "./chapters";
 
 export type Action = "fire" | "mag" | "boost";
-export const weapons = ["Rapid cube", "Heavy cube"];
+
 export function targetFor(id: number, node: number) {
   const part = node % 3,
     section = Math.floor(node / 3);
@@ -68,6 +70,7 @@ function asteroid(id: number, node: number) {
 }
 export class Course {
   field: Body[] = [];
+  skyway = new Skyway();
   target = new Body();
   focus = new V();
   danger = new V();
@@ -117,7 +120,7 @@ export class Course {
                   : "rock",
             );
         }
-      if (k % 3 === 0) tree(b, 0, 0, 0, 3);
+      outcrop(b, k, this.id, this.color);
       this.field.push(b);
     }
     this.node = node;
@@ -125,6 +128,7 @@ export class Course {
     this.spawn(g);
   }
   spawn(g: Game) {
+    this.skyway.reset(this.node);
     const kind = this.objective.kind;
     this.age = this.attack = this.warning = this.wait = 0;
     this.armed = false;
@@ -138,7 +142,22 @@ export class Course {
           : 9;
     if (kind === "pirate") {
       this.target = fighter();
-      this.target.s = 0.23;
+      if (this.node === 7) {
+        for (const side of [-1, 1]) {
+          this.target.box(
+            side * 10 - 3,
+            -2,
+            -8,
+            6,
+            5,
+            16,
+            chapters[this.id][8],
+          );
+          this.target.box(side * 10 - 2, 3, -6, 4, 2, 11, chapters[this.id][7]);
+        }
+        this.hp = this.max += 12;
+      }
+      this.target.s = this.node === 7 ? 0.32 : 0.23;
       this.target.q.setFromAxisAngle(new V(0, 1, 0), Math.PI);
       for (const c of this.target.cells.values())
         if (c.m === "white") c.m = "night";
@@ -179,6 +198,8 @@ export class Course {
           1.25 + (this.hp / this.max) * 1.5,
         ),
       );
+    if (kind === "rock" || kind === "fire")
+      lockSurface(this.target, this.focus);
   }
   get pattern() {
     return Math.floor(this.node / 3);
@@ -205,9 +226,10 @@ export class Course {
   step(g: Game, dt: number, heavy: boolean) {
     this.notice = Math.max(0, this.notice - dt);
     this.burst = Math.max(0, this.burst - dt);
-    this.fragments.tick(dt);
+    this.fragments.tick(dt, g.pull || g.kit.has(2) ? g.pos : undefined);
     this.age += dt;
     g.elapsed += dt;
+    g.reactions.tick(dt);
     for (const k of [
       "dash",
       "boost",
@@ -224,9 +246,35 @@ export class Course {
     const x = input.x + Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
       y = input.y + Number(keys.has("KeyS")) - Number(keys.has("KeyW"));
     g.bank += (-0.45 * x - g.bank) * 0.14;
-    g.pos.x = clamp(g.pos.x + x * dt * 7 + input.dx * 9, -6, 6);
-    g.pos.y = clamp(g.pos.y - y * dt * 7 - input.dy * 9, -3, 3);
+    g.pos.x = clamp(
+      g.pos.x +
+        x *
+          dt *
+          7 *
+          g.kit.thrust *
+          g.kit.sensitivity *
+          (g.model === 1 ? 1.18 : 1) +
+        input.dx * 9,
+      -6,
+      6,
+    );
+    g.pos.y = clamp(
+      g.pos.y -
+        y *
+          dt *
+          7 *
+          g.kit.thrust *
+          g.kit.sensitivity *
+          (g.model === 1 ? 1.18 : 1) -
+        input.dy * 9,
+      -3,
+      3,
+    );
     input.dx = input.dy = 0;
+    if (this.skyway.flyby(this.distance, g))
+      this.say("Close pass · +35 on clear");
+    if (this.skyway.collect(this.distance, g))
+      this.say("Gold cache · +50 on clear");
     g.collect(dt);
     g.flashes = g.flashes.filter((a) => (a.life -= dt) > 0);
     if (this.wait) {
@@ -255,7 +303,7 @@ export class Course {
     this.pose(g);
     const near = this.distance >= (this.node + 1) * 60 - 8;
     if (this.objective.kind === "pirate" && this.age > 0.4) {
-      this.attack += dt;
+      this.attack += dt * (g.reactions.cold ? 0.55 : 1);
       if (this.attack > 0.7 && !this.warning) {
         this.warning = 1.6;
         this.danger.copy(g.pos);
@@ -263,17 +311,25 @@ export class Course {
       }
       if (this.warning) {
         this.danger.z = g.pos.z;
-        this.warning = Math.max(0, this.warning - dt);
+        this.warning = Math.max(
+          0,
+          this.warning - dt * (g.reactions.cold ? 0.55 : 1),
+        );
         if (!this.warning) {
           this.attack = 0;
-          if (this.threatened(g.pos) && !g.dash) {
+          if (this.threatened(g.pos) && !g.dash && !g.kit.cloak) {
             g.hurt = 1.36;
-            g.hp -= 18;
+            g.hp -= 18 * g.kit.armor;
             fracture(false);
             if (g.hp <= 0) {
               g.hp = 100;
               this.say("Shield restored · Progress saved");
-            } else this.say("−18 shield · Leave the red zone");
+            } else
+              this.say(
+                "−" +
+                  Math.round(18 * g.kit.armor) +
+                  " shield · Leave the red zone",
+              );
           } else if (g.impactFX.evade(g)) {
             this.burst = Math.max(4, this.burst);
             this.say("Perfect dodge · Next hit critical");
@@ -285,52 +341,42 @@ export class Course {
       action === "fire" && (input.fire || keys.has("Space") || g.fireQueued);
     g.fireQueued = false;
     if (g.firing && !g.charge) {
-      g.side *= -1;
-      g.kick = heavy ? 0.9 : 0.39;
-      g.charge = (heavy ? 0.48 : 0.14) * (this.burst ? 0.64 : 1);
-      const p = g.pos.clone().add(new V(g.side, 0.15, 0));
-      g.shots.push({
-        p,
-        side: g.side,
-        mega: heavy,
-        wide: false,
-        dir: this.focus.clone().sub(p).normalize(),
-        life: 2,
-      });
-      note(heavy ? 205 : 410, 70, 0.1, 0.05);
+      const id = heavy ? 1 : g.gun;
+      g.charge = (guns[id].interval * (this.burst ? 0.64 : 1)) / g.kit.rate;
+      volley(g, this.focus, id);
     }
     for (const shot of g.shots) {
-      shot.dir.copy(this.focus).sub(shot.p);
-      if (shot.dir.length() < 1.35) {
+      if (arrives(shot, this.focus, dt)) {
         shot.life = 0;
         const crit = g.impactFX.hit(g, this.focus, shot.mega);
-        this.hp = Math.max(0, this.hp - (shot.mega ? 4 : 1) - (crit ? 2 : 0));
+        const id = shot.gun ?? 0;
+        this.hp = Math.max(
+          0,
+          this.hp -
+            (shot.goal?.x ?? 1) -
+            g.reactions.hit(id, this.focus) -
+            g.kit.impact(g, this.focus, crit) -
+            (crit ? 2 : 0),
+        );
+        if (id === 6) this.burst = Math.max(this.burst, 1.1);
         g.flashes.push({
           p: this.focus.clone(),
-          m: "amber",
+          m: guns[id].color,
           life: 0.19,
           big: false,
         });
-        if (
-          this.objective.kind !== "pirate" &&
-          (shot.mega || crit || this.hp % 2 === 0) &&
-          this.hp > 0
-        )
+        if ((shot.mega || crit || this.hp % 2 === 0) && this.hp > 0)
           this.fragments.impact(
             g,
             this.target,
             this.focus,
-            "amber",
+            guns[id].color,
             1 - this.hp / this.max,
           );
         if (!this.hp) break;
-      } else
-        shot.p.addScaledVector(
-          shot.dir.normalize(),
-          dt * (shot.mega ? 38 : 51),
-        );
+      }
     }
-    g.shots = g.shots.filter((s) => s.life);
+    g.shots = g.shots.filter((s) => s.life > 0);
     if (action === "fire" ? this.hp <= 0 : near && this.armed) {
       this.wait = 1.15;
       this.warning = 0;
@@ -358,14 +404,30 @@ export class Course {
   draw(g: Game, v: View, reduced: boolean) {
     const t = reduced ? 0 : g.elapsed;
     this.fragments.draw(v, reduced);
+    this.skyway.draw(v, g, this.distance, this.color, t, reduced);
     this.field.forEach((b, k) => {
       const z = -124 + ((this.distance + k * 23) % 136),
         s = k % 2 ? 1 : -1;
       b.p.set(
         s * (13 + ((k * 7) % 20)),
-        Math.sin(k * 3.75) * 12 - 3,
+        Math.sin(k * 3.75) * 12 - 3 + Math.sin(t * 0.75 + k) * 0.65,
         g.pos.z + z,
       );
+      if (k % 5 === 0 && z < 0 && z > -72) {
+        const water = this.skyway.point;
+        for (let j = 0; j < 17; j++) {
+          const y = (j + t * 6) % 17;
+          water.set(b.p.x - s * b.s * 3, b.p.y - y * b.s, b.p.z + 4 * b.s);
+          v.cubes.addOne(
+            water,
+            this.id === 3 ? "orange" : "aqua",
+            b.s * (1 - y * 0.035),
+            0.04,
+            0.92,
+            b.s * 1.05,
+          );
+        }
+      }
     });
     for (let j = 0; j < 3; j++) {
       const depth = (j + 1) * 180 - this.distance;

@@ -104,7 +104,7 @@ function tone(
   a.stop(n + t + 0.005);
 }
 // Schedule on the audio clock. Never replay missed beats after a stall.
-export function score(zone: number, battle = false) {
+export function score(zone: number, battle = false, phase = 0, swarm = false) {
   if (!active || !bgm || ctx?.state !== "running") return;
   const now = ctx.currentTime;
   if (sector !== zone) {
@@ -112,7 +112,8 @@ export function score(zone: number, battle = false) {
     beat = 0;
   }
   if (next < now) next = now + 0.02;
-  const step = 30 / (battle ? 124 : 92 + (zone % 5) * 4);
+  const step =
+    30 / (battle ? 116 + phase * 9 + (swarm ? 5 : 0) : 92 + (zone % 5) * 4);
   while (next < now + 0.24) {
     const root =
       [146.83, 110, 164.81, 130.81, 174.61, 98, 123.47][zone % 7] ?? 130.81;
@@ -145,6 +146,26 @@ export function score(zone: number, battle = false) {
       tone(music, next, 116, 44, 0.21, 0.085);
       tone(music, next, bass / 2, bass / 2, step * 2.4, 0.061, "triangle");
     }
+    if (battle && beat % 4 === 3)
+      tone(
+        music,
+        next,
+        pitch(phase === 2 ? 19 : 7),
+        pitch(0),
+        step * 0.65,
+        0.03,
+        "triangle",
+      );
+    if (battle && phase > 0 && beat % 4 === 1)
+      tone(
+        music,
+        next,
+        pitch(melody - 12),
+        pitch(melody - 12),
+        step * 1.5,
+        0.035,
+        "triangle",
+      );
     if (beat % 8 === 5)
       tone(music, next, pitch(26), pitch(26), step * 2, 0.012);
     next += step;

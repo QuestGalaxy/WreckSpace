@@ -328,3 +328,17 @@
     display: none;
   }
 }
+#cycle #refitBtn{width:auto;padding:0 1.3em;font:clamp(12px,3.3vh,18px) 'Russo One',sans-serif;color:#92ffff;border:1px solid #52e9ff99;border-radius:1.5em;background:#0a175dd9}
+#refit{width:min(86vw,720px);max-height:91dvh;overflow:auto;padding:4vh 3vw;color:#ecfdff;background:linear-gradient(135deg,#172c70,#100d3b 75%);border:1px solid #61ddff88;border-radius:22px;font-size:clamp(12px,3.2vh,17px)}
+#refit header,#refit div{display:flex;align-items:center;justify-content:space-between;gap:1em}
+#refit header strong{font-size:1.35em}
+#refit header span,#refit section strong{color:#ffe681}
+#refit section{display:grid;grid-template-columns:repeat(4,1fr);gap:1vw}
+#refit button{font-size:inherit;min-height:42px;padding:.6em;border:1px solid #63d7ff80;border-radius:12px;background:#183e88;color:white}
+#refit button:disabled{opacity:.58}
+#refit small{display:block;color:#bdeefe;margin:.65em 0;font-size:.87em}
+#refit p,#refit div{color:#a8eaff;margin:.75em 0}
+#refit h3{font-size:1em;margin:.9em 0 .4em}
+#cycle #refitBtn{aspect-ratio:auto;height:max(44px,10vh)}
+#refit small{letter-spacing:normal;font-weight:500}
+#routeMenu #adventureRoute{width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 1em;background:linear-gradient(120deg,#4525a9,#2655c1);border:1px solid #868bff;color:white;border-radius:12px;min-height:max(11vh,44px)}

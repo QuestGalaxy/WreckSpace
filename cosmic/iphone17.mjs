@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { webkit } from "playwright";
 import assert from "node:assert/strict";
 const b = await webkit.launch(),
-  dir = "artifacts/v17/";
+  dir = "artifacts/v22/";
 fs.mkdirSync(dir, { recursive: true });
 try {
   const p = await b.newPage({
@@ -58,6 +58,15 @@ try {
   await snap("home");
   await tap("#fleet");
   await snap("hangar");
+  await tap("#refitBtn");
+  await snap("upgrade");
+  await tap("[data-fit='1']");
+  assert.equal(
+    await p.evaluate(() => JSON.parse(localStorage.cosmic).hangar.mods[0][1]),
+    1,
+  );
+  await snap("refit");
+  await tap("#refit form button");
   await tap("#back");
   await wait(450);
   await tap("#logbook");

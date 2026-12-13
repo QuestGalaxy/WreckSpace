@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import {chromium,webkit} from "playwright"
 import assert from "node:assert/strict"
-fs.mkdirSync("artifacts/v17/", {recursive: true});
-const base='artifacts/v17/'
+fs.mkdirSync("artifacts/v22/", {recursive: true});
+const base='artifacts/v22/'
 const b=process.env.WK?await webkit.launch():await chromium.launch({channel:"chrome",args:["--enable-gpu"]})
 try{
 const p=await b.newPage({viewport:{width:667,height:375},isMobile:true,hasTouch:true})

@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070d43" />
+    <title>WreckSpace · Cosmic Arcade</title>
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/game.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <section id="home" hidden>
+      <div id="turn"></div>
+      <div id="balance">
+        <b>⬡</b><span id="homeCash"></span
+        ><button id="expand" aria-label="Full screen">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14" />
+          </svg>
+        </button>
+      </div>
+      <div id="front">
+        <button id="logbook">✦ Galaxy</button>
+        <div class="brand">
+          <div>WRECK</div>
+          <div>SPACE</div>
+        </div>
+        <div id="launchpad">
+          <button id="fly" class="gold">
+            <svg viewBox="0 0 24 24">
+              <path fill="currentColor" d="M6 3L21 12L6 21Z" />
+            </svg>
+            PLAY · Classic
+          </button>
+          <button id="story">✦ Story</button
+          ><button id="routes">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8" />
+              <ellipse
+                cx="12"
+                cy="12"
+                rx="12"
+                ry="3"
+                transform="rotate(-32 12 12)"
+              />
+            </svg>
+            Routes
+          </button>
+        </div>
+        <button id="fleet">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2L22 20L12 16L2 20Z M12 8V15" /></svg
+          ><span><small>HANGAR</small><strong id="shipName"></strong></span
+          ><b>›</b>
+        </button>
+      </div>
+      <div id="garage" hidden>
+        <div id="dockTools">
+          <button id="back">‹ 　 Home</button
+          ><button id="trial">Test flight</button
+          ><button id="workshop">Workshop ↗</button>
+        </div>
+        <div id="spec" aria-live="polite">
+          <small>FLEET 　 / 　 <span id="serial"></span></small>
+          <h2 id="model"></h2>
+          <p><b id="className"></b><br /><span id="buff"></span></p>
+          <div id="tuning">
+            <button id="paint"></button><button id="wings"></button
+            ><button id="cockpit"></button><button id="engine"></button>
+          </div>
+          <button id="confirm" class="gold"></button>
+        </div>
+
+        <div id="cycle">
+          <button id="prev" aria-label="Previous ship">‹</button
+          ><span>SELECT SHIP</span
+          ><button id="next" aria-label="Next ship">›</button>
+        </div>
+      </div>
+      <div id="splash" aria-hidden="true">
+        <div class="stars"></div>
+        <small>COSMIC ARCADE</small>
+        <div class="brand">
+          <div>WRECK</div>
+          <div>SPACE</div>
+        </div>
+        <i></i>
+      </div>
+    </section>
+    <dialog id="routeMenu">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2>Routes</h2>
+      <button id="explore">Free flight ✦</button>
+      <a href="/#titan" id="titanRoute"
+        >Honey Titan <span>Honeycore · Duel</span></a
+      ><a href="/prime.html">Prime <span>5 sectors</span></a>
+      <a href="/titans.html">Titans <span>3 battles</span></a>
+      <a href="/flight.html">Classic <span>Full run</span></a>
+      <a href="/honeycore.html">Honeycore <span>Free mining</span></a>
+    </dialog>
+    <dialog id="atlas" aria-label="Galaxy map and missions"></dialog>
+    <dialog id="novel" aria-label="Last Signal"></dialog>
+    <main>
+      <div hidden id="fiction">
+        <button id="weapon" hidden aria-label="Switch weapon"></button
+        ><span id="earned" role="status" hidden></span
+        ><span id="routeReadout" hidden></span>
+        <span hidden id="evadeClock"></span><div id="radioLine"></div>
+        <div id="missionCard">
+          <strong id="missionLabel"></strong>
+          <progress
+            id="bossLife"
+            max="1"
+            value="0"
+            aria-labelledby="missionLabel"
+          ></progress>
+        </div>
+        <div id="sceneText">
+          <small>W R E C K S P A C E　 /　 LAST SIGNAL</small>
+          <h1 id="sceneTitle"></h1>
+          <p id="voice"></p>
+        </div>
+        <button id="skipScene">Skip ›</button><button id="guide">◎ Route</button
+        ><button id="detour">Rescue</button>
+        <div id="skillBar">
+          <button id="skill"></button
+          ><button id="swap" aria-label="Switch cube">⇄</button>
+        </div>
+      </div>
+      <button hidden id="navMap" aria-label="Galaxy map"></button>
+      <button hidden id="cruise"></button>
+      <div hidden id="flightTools">
+        <button id="auto">Auto</button><button id="lock">Lock</button
+        ><button id="base">Base</button
+        ><button id="up" aria-label="Ascend">↑</button
+        ><button id="down" aria-label="Descend">↓</button>
+      </div>
+      <canvas
+        id="radar"
+        aria-label="Nearby objects"
+        hidden
+        width="160"
+        height="160"
+      ></canvas
+      ><button hidden id="endTrial">End trial</button>
+      <div id="top">
+        <div class="stats">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2Q7 5 3 5Q2 17 12 22Q22 17 21 5Q17 5 12 2Z" /></svg
+          ><i><b id="shield"></b></i><span id="hp">100</span>
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 1 22 6V18L12 23 2 18V6Z M2 6 12 12 22 6 M12 12V23"
+            /></svg
+          ><span id="load">0/80</span><i class="cargo"><b id="bar"></b></i>
+        </div>
+        <div id="name">
+          <span id="region"></span>
+          <div id="compass"></div>
+        </div>
+        <div id="wallet">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 1 22 6V18L12 23 2 18V6Z" stroke="#ffdf23" /></svg
+          ><span id="cash"></span
+          ><button id="pause" aria-label="Pause">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="11" />
+              <path d="M10 8v8m4-8v8" stroke-width="2.1" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <a id="switchRoute" href="/honeycore.html">Honeycore</a>
+      <a id="primeRoute" href="/prime.html" hidden>◆ Prime</a>
+      <button id="round" aria-label="Switch ammo" hidden></button>
+      <a id="expedition" href="/titans.html">✦ Titans</a>
+      <div id="boss" hidden>
+        <strong id="tName"></strong
+        ><progress
+          id="health"
+          aria-label="Giant asteroid integrity"
+          value="1"
+          max="1"
+        ></progress>
+      </div>
+      <div id="aim"></div>
+      <button id="mods" hidden>
+        <svg viewBox="0 0 24 24"><path d="m4 15 8-8 8 8M4 21l8-8 8 8" /></svg>
+        Choose power
+      </button>
+      <div id="active"></div>
+      <button id="arrow" aria-label="Back to route" hidden>➤</button>
+      <button class="pad" id="stick" aria-label="Steer">
+        <svg viewBox="0 0 100 100">
+          <path
+            fill="white"
+            stroke="none"
+            d="M47 10h6L50 6 M47 90h6L50 94 M10 47v6L6 50 M90 47v6L94 50"
+          /></svg
+        ><span id="knob"></span>
+      </button>
+      <button class="pad" id="fire" aria-label="Mine">
+        <svg viewBox="0 0 44 44">
+          <circle cx="22" cy="22" r="15" />
+          <circle cx="22" cy="22" r="1.6" fill="white" />
+          <path d="M22 1v10m0 22v10M1 22h10m22 0h10" />
+        </svg>
+      </button>
+      <button class="pad" id="boost" aria-label="Boost">
+        <svg viewBox="0 0 24 24">
+          <path d="m4 5 7 7-7 7m8-14 7 7-7 7" stroke-width="2.5" />
+        </svg>
+      </button>
+      <button class="pad" id="mag" aria-label="Magnet">
+        <svg viewBox="0 0 24 24">
+          <path d="M16 1 4 14H11L8 23 20 9H13Z" fill="white" stroke="none" />
+        </svg>
+      </button>
+      <div hidden id="journey">
+        <span></span
+        ><progress
+          aria-label="Flight to Sunset Port"
+          max="425"
+          value="0"
+        ></progress>
+      </div>
+      <button id="classicWeapon" hidden>Rapid cube ⇄</button>
+      <div id="combo"></div>
+      <div id="tip">Tap to fly</div>
+      <pre id="debug" hidden></pre>
+    </main>
+    <dialog id="draft" aria-labelledby="choose">
+      <small>FLIGHT UPGRADE</small>
+      <h1 id="choose">Choose a power</h1>
+      <div id="cards"></div>
+      <form method="dialog"><button id="later">Decide later</button></form>
+    </dialog>
+    <dialog id="menu" aria-label="Flight settings">
+      <small>WRECKSPACE</small>
+      <h2>Flight paused</h2>
+      <label>Music<input id="music" type="checkbox" /></label>
+      <label>Effects<input id="sound" type="checkbox" /></label
+      ><label
+        >Sensitivity<input id="sense" type="range" min=".4" max="1.6" step=".1"
+      /></label>
+      <label>Reduce motion<input id="reduce" type="checkbox" /></label
+      ><label>Vibration<input id="vibe" type="checkbox" /></label>
+      <button id="toHome">Home</button><button id="resume">Resume</button>
+      <div class="device">
+        <button id="full">Full screen</button
+        ><button id="install">Install game</button>
+      </div>
+      <label
+        >Frame rate<select id="fps">
+          <option>60</option>
+          <option>30</option>
+        </select></label
+      ><label>Left-handed<input id="lefty" type="checkbox" /></label
+      ><label>Floating stick<input id="dynamic" type="checkbox" /></label>
+      <p hidden id="installHelp"></p>
+      <button class="secondary" id="reset">Restart run</button
+      ><button class="secondary" id="rescue">Back to route</button>
+    </dialog>
+    <dialog id="sale">
+      <small>SUNSET PORT</small>
+      <section id="receipt">
+        <h2>Welcome to the hangar</h2>
+        <p id="summary"></p>
+        <button id="sell">Sell and fly again</button>
+        <button class="secondary" id="hangar">Sell and upgrade</button>
+      </section>
+      <section id="store" hidden>
+        <h2 id="funds"></h2>
+        <div id="parts"></div>
+        <button id="launch">New flight</button>
+      </section>
+    </dialog>
+    <aside>Rotate your phone to landscape</aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

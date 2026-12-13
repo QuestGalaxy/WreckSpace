@@ -1,0 +1,641 @@
+#atlas {
+  width: min(94vw, 190vh);
+  height: 91vh;
+  max-width: 96vw;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #7fafff8c;
+  border-radius: 4vh;
+  background: linear-gradient(145deg, #141c57, #110c36);
+  text-align: left;
+  box-shadow: 0 3vh 12vh #000b;
+  font-size: clamp(12px, 3.5vh, 24px);
+}
+#atlas header,
+#atlas nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+#atlas header {
+  height: 16%;
+  background: #0b1237;
+  padding-inline: 2%;
+  border-bottom: 1px solid #acd6ff40;
+}
+#atlas button {
+  font-size: 0.96em;
+  min-height: max(39px, 10vh);
+  min-width: 0;
+  width: auto;
+  border-radius: 0.8em;
+  padding: 0 0.83em;
+  margin: 0;
+  color: white;
+  background: #303c79;
+  font-weight: 750;
+}
+#atlas nav button {
+  background: transparent;
+  color: #b2c2e5;
+}
+#atlas nav button[aria-pressed="true"] {
+  background: #2a3f7c;
+  color: #79fffe;
+}
+#credits {
+  margin-left: auto;
+  color: #ffdb65;
+  font-weight: 800;
+}
+#atlas #exitAtlas {
+  font-size: 1.5em;
+  width: max(40px, 10vh);
+  padding: 0;
+  border-radius: 100%;
+}
+#panel {
+  height: 84%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.galaxy {
+  height: 100%;
+  position: relative;
+  width: 65%;
+  float: left;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 30% 55%, #174a9880, transparent 62%),
+    radial-gradient(ellipse at 60% 55%, #8624888c, transparent 48%), #060a29;
+}
+.galaxy:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(#b8dcff 1px, transparent 1px) 0 0/11vh 13vh,
+    radial-gradient(#8ec1ff 0.6px, transparent 1px) 0 0/7vh 6vh;
+  opacity: 0.54;
+}
+.galaxy svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #86e9ff94;
+  stroke-width: 0.48;
+  stroke-dasharray: 1 1;
+}
+#atlas .node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.33em;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px #03031e;
+  border: 0;
+}
+.node i {
+  position: relative;
+  display: block;
+  width: 12vh;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 24% 21%, #fff9, transparent 29%),
+    radial-gradient(circle at 40% 28%, transparent 25%, #060639d6 80%),
+    repeating-linear-gradient(162deg, var(--a) 0 1.6vh, var(--b) 1.6vh 2.6vh);
+  box-shadow:
+    inset 0.35vh 0.45vh 1vh #fff9,
+    0 0 4vh var(--a);
+  --a: #44caff;
+  --b: #536bff;
+}
+#node1 i {
+  --a: #ff9238;
+  --b: #ffc451;
+}
+#node2 i {
+  --a: #0bddcc;
+  --b: #7680ff;
+}
+#node3 i {
+  --a: #f9518d;
+  --b: #ffbe6a;
+}
+#node4 i {
+  --a: #89e74a;
+  --b: #279d91;
+}
+#node5 i {
+  --a: #b23ffa;
+  background: #080421;
+  box-shadow:
+    inset 0 0 2vh #b72cff,
+    0 0 1vh white,
+    0 0 4vh #ea31ff;
+}
+#node1 i:after,
+#node5 i:after {
+  content: "";
+  position: absolute;
+  inset: 35% -34%;
+  border: solid 0.65vh #ffda9b;
+  border-radius: 100%;
+  transform: rotate(-25deg);
+  box-shadow: 0 0 1vh #ff9f59;
+}
+.node[aria-pressed="true"] i {
+  outline: 2px solid #fff;
+  outline-offset: 1vh;
+}
+#atlas .node[aria-pressed="true"] {
+  color: #ffdf6c;
+}
+#atlas .node span {
+  background: #080c31c9;
+  border-radius: 2em;
+  padding: 0.25em 0.54em;
+}
+#atlas article {
+  padding: 4vh 3vh;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  align-items: flex-start;
+}
+#atlas small {
+  letter-spacing: 0.09em;
+  color: #7bf5ff;
+  font-weight: 750;
+}
+#atlas h2,
+#atlas h3 {
+  font:
+    400 1.55em "Russo One",
+    system-ui;
+  margin: 0.45em 0 0.25em;
+}
+#atlas h3 {
+  font-size: 1.23em;
+}
+#atlas strong {
+  font-size: 0.88em;
+  color: #ffcf70;
+}
+#atlas p {
+  line-height: 1.4;
+  color: #d3def7;
+  margin: 0.7em 0;
+}
+#atlas article button,
+#atlas [data-claim] {
+  background: linear-gradient(#fff083, #ffb11a);
+  color: #251036;
+  margin-top: auto;
+  width: 100%;
+  box-shadow: 0 0.5vh #ba520c;
+}
+#atlas button:disabled {
+  background: #273253;
+  color: #adc4df;
+  box-shadow: none;
+}
+.missions,
+.upgrades,
+.record {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2vh;
+  padding: 2.5vh;
+}
+.contract,
+.upgrades article,
+.record article,
+.record .list {
+  background: linear-gradient(135deg, #233470, #1b1c50);
+  border: 1px solid #8ba9ff4d;
+  border-radius: 2.5vh;
+  padding: 2.6vh;
+}
+#atlas .contract button {
+  width: 100%;
+}
+#atlas progress {
+  display: block;
+  width: 100%;
+  height: 1.6vh;
+  margin-bottom: 2vh;
+  accent-color: #41f3ec;
+}
+.upgrades {
+  grid-template-columns: repeat(3, 1fr);
+  height: 82%;
+}
+.upgrades article {
+  justify-content: space-between;
+}
+.rates {
+  text-align: center;
+  color: #ffdd85;
+  font-size: 0.9em;
+}
+.record {
+  height: 100%;
+}
+#atlas .record h2 {
+  color: #ffc84a;
+  font-size: 4em;
+}
+#atlas .list p {
+  margin: 0.4em 0;
+}
+#atlas .list small {
+  display: block;
+  color: #abc6ea;
+}
+#atlas p.won {
+  color: #ffdd6a;
+}
+#home #logbook,
+#navMap,
+#cruise {
+  position: absolute;
+  border: 1px solid #78cfff8c;
+  background: #081540d9;
+  color: #a8faff;
+  font-weight: 700;
+  min-height: max(40px, 10vh);
+  padding: 0 1em;
+  border-radius: 2em;
+}
+#home #logbook {
+  top: max(4vh, env(safe-area-inset-top));
+  left: var(--gap);
+  letter-spacing: 0.04em;
+  font-size: 0.94em;
+}
+#navMap,
+#cruise {
+  left: var(--l);
+  top: max(15vh, 54px);
+  font-size: 0.9em;
+}
+#cruise {
+  top: calc(max(15vh, 54px) + max(42px, 11vh));
+}
+#navMap {
+  max-width: 32vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#navMap.ready {
+  color: #ffec80;
+  border-color: gold;
+}
+#atlas button:focus-visible,
+#home button:focus-visible {
+  outline: 2px solid white;
+}
+@media (max-aspect-ratio: 17/10) {
+  #atlas nav button {
+    padding: 0 0.39em;
+  }
+  #atlas {
+    font-size: clamp(11px, 3.1vh, 22px);
+  }
+  .galaxy {
+    width: 61%;
+  }
+  #atlas article {
+    padding: 3vh 2vh;
+  }
+}
+#home #workshop {
+  position: absolute;
+  left: calc(var(--gap) + 34vh);
+  top: 6%;
+  padding: 0 0.85em;
+  color: #81fdff;
+}
+#home #garage #spec {
+  top: 22%;
+  width: 40vw;
+}
+#garage #spec h2 {
+  font-size: min(4.65vw, 8.3vh);
+}
+#garage #spec p {
+  font-size: 3.2vh;
+  line-height: 1.28;
+  margin: 1vh 0 2vh;
+}
+#garage #spec br {
+  display: none;
+}
+#garage #spec b:after {
+  content: " · ";
+}
+#home #garage #confirm {
+  height: 11vh;
+  font-size: min(4vh, 2.35vw);
+  margin-top: 3vh;
+  min-height: 40px;
+}
+#home #confirm:disabled {
+  color: #d2dbff;
+  background: #303452;
+  border-color: #98a3cf;
+  box-shadow: none;
+}
+#tuning {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.55vh;
+  width: min(40vw, 74vh);
+}
+#home #tuning button {
+  min-height: max(37px, 10vh);
+  font: 600 3.05vh system-ui;
+  padding: 0 0.22em;
+  box-shadow: none;
+  background: linear-gradient(150deg, #234882f5, #171841e3);
+}
+#home #garage #back,
+#home #workshop {
+  min-height: max(38px, 10vh);
+}
+#home #front .brand {
+  top: 20%;
+}
+#home #logbook {
+  top: 2.4vh;
+}
+#routeMenu #explore {
+  margin: 0;
+  width: 100%;
+  min-height: 40px;
+}
+#atlas button {
+  touch-action: pan-y;
+}
+dialog:modal,
+dialog::backdrop {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+}
+#home #trial {
+  color: #8cfffa;
+  border-color: #57e7ff;
+}
+#atlas .chart {
+  position: absolute;
+  z-index: 2;
+  top: 2%;
+  left: 2%;
+  background: #253272;
+  font-size: 0.87em;
+  color: #8efcff;
+  min-height: 42px;
+}
+#node6 i {
+  --a: #ff521f;
+  --b: #aa193d;
+}
+#node7 i {
+  --a: #9bfbff;
+  --b: #158dff;
+}
+#node8 i {
+  --a: #8fe440;
+  --b: #00b399;
+}
+#node9 i {
+  --a: #c045ff;
+  --b: #2c0e52;
+}
+#node10 i {
+  --a: #ff52b6;
+  --b: #4760eb;
+}
+#node11 i {
+  --a: #1fffff;
+  --b: #7067ff;
+}
+#node12 i {
+  --a: #ffed68;
+  --b: #ff8a16;
+}
+#atlas nav button {
+  padding-inline: 0.65em;
+}
+#flightTools:not([hidden]) {
+  position: absolute;
+  display: flex;
+  bottom: max(1.2vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 3px;
+}
+#flightTools button,
+#endTrial {
+  font-size: 0.9em;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid #b5edff77;
+  background: #0c1459bf;
+  font-weight: 700;
+  box-shadow: inset 0 2px 10px #598eff52;
+}
+#flightTools button[aria-pressed="true"] {
+  color: #001332;
+  background: #81fff6;
+}
+#endTrial {
+  position: absolute;
+  left: var(--l);
+  top: 19%;
+  padding: 0 1em;
+}
+#radar {
+  inset: 30% var(--r) auto auto;
+  width: min(16vh, 9vw);
+  border-radius: 100%;
+  border: 1px solid #89faff88;
+  background: repeating-radial-gradient(#09183e99 0 22%, #70cbdd99 23% 24%);
+  pointer-events: none;
+}
+.lefty #stick {
+  right: var(--r);
+  left: auto;
+}
+.lefty #fire {
+  left: var(--l);
+  right: auto;
+}
+.lefty #mag,
+.lefty #boost {
+  left: calc(var(--l) + min(13vw, 26vh));
+  right: auto;
+}
+#menu select {
+  font: inherit;
+  background: #202963;
+  color: white;
+  border: 1px solid #83d8ff;
+  border-radius: 9px;
+  min-width: 62px;
+  padding: 4px;
+}
+#menu {
+  overflow-y: auto;
+  touch-action: pan-y;
+  max-height: 94vh;
+}
+#menu label {
+  touch-action: pan-y;
+}
+#home #garage #confirm {
+  font-size: min(3.6vh, 2vw);
+  max-width: 24vw;
+  padding-inline: 1em;
+}
+@media (max-height: 365px) {
+  #atlas nav button {
+    font-size: 0.94em;
+    padding-inline: 0.43em;
+  }
+  #atlas .chart {
+    min-height: 34px;
+  }
+}
+body.exploring #tip {
+  bottom: max(17vh, 58px);
+  top: auto;
+}
+#menu[open] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: min(94vw, 50em);
+  padding: 1.6vh 2vw;
+  align-items: center;
+}
+#menu small,
+#menu h2,
+#menu #installHelp {
+  grid-column: 1/-1;
+  margin: 0;
+}
+#menu h2 {
+  font-size: 1.3em;
+}
+#menu label,
+#menu button,
+#menu #resume,
+#menu #toHome {
+  width: 100%;
+  margin: 0;
+  min-height: max(39px, 10.2vh);
+  font-size: 0.93em;
+}
+#menu label {
+  padding-inline: 0.48em;
+  background: #ffffff0a;
+  border-radius: 9px;
+}
+#menu .device {
+  display: contents;
+}
+#menu input[type="range"] {
+  width: 45%;
+}
+#menu label {
+  order: 1;
+}
+#menu button,
+#menu #installHelp {
+  order: 2;
+}
+#menu #toHome,
+#menu #resume {
+  order: 3;
+}
+@media (max-height: 350px) {
+  #menu small {
+    display: none;
+  }
+  #menu[open] {
+    gap: 3px;
+    padding: 4px 9px;
+  }
+  #menu button,
+  #menu label,
+  #menu #resume,
+  #menu #toHome {
+    min-height: 38px;
+  }
+}
+#menu #resume {
+  grid-column: 1/-1;
+}
+#dockTools {
+  display: flex;
+  position: absolute;
+  top: 5%;
+  left: var(--gap);
+  gap: 1.7vh;
+  max-width: 65vw;
+}
+#home #garage #dockTools button {
+  position: static;
+  font-size: min(3.3vh, 1.9vw);
+  padding: 0 0.95em;
+  white-space: nowrap;
+  min-height: 44px;
+  height: 10.6vh;
+}
+#home #garage #confirm {
+  margin-top: 2.2vh;
+}
+#home #garage #spec h2 {
+  font-size: min(4.15vw, 7.6vh);
+}
+#home #garage #spec small {
+  letter-spacing: 0.17em;
+}
+#home #garage #spec p {
+  min-height: 1.3em;
+}
+#home #garage #spec {
+  width: 43vw;
+}
+#home #garage #spec #tuning {
+  width: min(42vw, 74vh);
+}
+@media (min-height: 441px) {
+  #menu input[type="range"] {
+    width: 44%;
+  }
+}
+@media (max-aspect-ratio: 17/10) {
+  #dockTools {
+    left: 3vw;
+  }
+  #home #garage #dockTools button {
+    padding: 0 0.6em;
+  }
+  #home #garage #confirm {
+    max-width: 40vw;
+  }
+}

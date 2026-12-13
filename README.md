@@ -1,4 +1,30 @@
-# WreckSpace
+# WreckSpace · Cosmic Arcade
+
+[Play in your browser](https://wreckspace-arcade.vercel.app/) · [Fight the Honey Titan](https://wreckspace-arcade.vercel.app/#titan) · [Source and controls](cosmic/) · [ISC license](LICENSE)
+
+Fly through floating islands, break open voxel asteroids and bring your cargo back to Sunset Port. Play a Classic run, chart your own course in Free Flight or follow Mira’s signal across ten story chapters. Each chapter ends with a three-phase boss fight.
+
+![The Honey Titan launching a rockfall attack in the mobile game](docs/honey-titan.png)
+
+## Run the current game
+
+Use Node.js 24 and npm. The game lives in the `cosmic/` directory.
+
+```sh
+git clone https://github.com/QuestGalaxy/WreckSpace.git
+cd WreckSpace/cosmic
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. For the installable build, run `npm run build` and serve `cosmic/dist/` at the root of an HTTPS site. See the [developer guide](cosmic/README.md) for testing, phone previews and third-party notices.
+
+## Original prototype
+
+The files at the repository root contain the earlier JavaScript prototype. It has its own dependencies, controls and [architecture notes](ARCHITECTURE.md).
+
+<details>
+<summary>Original prototype features and setup</summary>
 
 **WreckSpace** is a high-fidelity 3D space shooter prototype built with **Three.js**. It features immersive space flight mechanics, dynamic combat systems, and a polished sci-fi user interface.
 
@@ -48,8 +74,8 @@
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/yourusername/wreckspace.git
-    cd wreckspace
+    git clone https://github.com/QuestGalaxy/WreckSpace.git
+    cd WreckSpace
     ```
 
 2.  **Install dependencies:**
@@ -75,3 +101,5 @@
 ---
 
 *Built with ❤️ for space sim enthusiasts.*
+
+</details>

@@ -1,0 +1,330 @@
+.lobby main,
+.lobby #home [hidden] {
+  display: none;
+}
+#home {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(90deg, #050632be, transparent 55%),
+    linear-gradient(transparent 66%, #0a083b66);
+  --gap: max(6vw, env(safe-area-inset-left));
+  --side: max(4vw, env(safe-area-inset-right));
+  font-family: "Russo One", system-ui;
+  touch-action: none;
+}
+#turn {
+  position: absolute;
+  inset: 0 0 0 43%;
+}
+.brand {
+  font:
+    900 min(9.55vw, 20vh)/0.825 Orbitron,
+    sans-serif;
+  letter-spacing: -0.074em;
+  transform: skew(-11deg) rotate(-5deg);
+  filter: drop-shadow(0 0.05em 0 #3556ad) drop-shadow(0 0.05em 0 #161354)
+    drop-shadow(0 0.06em 0.07em #030529a0);
+  width: max-content;
+}
+.brand div {
+  padding: 0 0.1em 0.05em;
+  background: linear-gradient(white 5%, #faffff 49%, #92e4ff 51%, #deffff 88%);
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.009em #fff;
+}
+.brand div + div {
+  background-image: linear-gradient(
+    #fff09d 5%,
+    #ffd941 48%,
+    #ff9819 51%,
+    #ff7022
+  );
+  -webkit-text-stroke: 0.01em #ffdc73;
+  filter: drop-shadow(0 0.05em #ac2811);
+}
+#front .brand {
+  position: absolute;
+  top: 17%;
+  left: var(--gap);
+}
+#balance,
+#fleet,
+#cycle,
+#launchpad {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+#balance {
+  top: max(5vh, env(safe-area-inset-top));
+  right: var(--side);
+  gap: 0.55em;
+  z-index: 1;
+  font-size: 4vh;
+  text-shadow: 0 2px 5px #131040;
+}
+#balance b {
+  font: 700 5.5vh system-ui;
+  color: #ffe034;
+}
+#home button,
+#routeMenu a {
+  border: 1px solid #b1e4ff88;
+  border-radius: 2.3vh;
+  background: linear-gradient(160deg, #252969da, #101241ef);
+  box-shadow:
+    inset 0 2px #ffffff17,
+    0 0.8vh 0 #080b35c9;
+  display: flex;
+  gap: 0.58em;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 2px 0 #0002;
+}
+#home button:active {
+  translate: 0 3px;
+  box-shadow: none;
+}
+#home #expand,
+#cycle button {
+  border-radius: 50%;
+  width: max(10vh, 44px);
+  aspect-ratio: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+#launchpad {
+  left: var(--gap);
+  bottom: 16%;
+  gap: 2vh;
+}
+#launchpad button,
+#home #confirm {
+  height: 14vh;
+  font-size: min(4.6vh, 2.35vw);
+  padding: 0 1.1em;
+}
+#home .gold {
+  background: linear-gradient(#ffed79, #ffcb22 55%, #ffb51c);
+  border: 2px solid #fff29a;
+  box-shadow:
+    0 0.95vh #dc5a10,
+    0 1.7vh #180a4f,
+    inset 0 0.6vh #ffffff61;
+  color: #321348;
+  letter-spacing: 0.06em;
+}
+#home #fly {
+  width: 24vw;
+  font-size: min(6.3vh, 3vw);
+  gap: 0.4em;
+}
+#home #fly svg {
+  width: 0.88em;
+}
+#home #fleet {
+  right: var(--side);
+  bottom: 9%;
+  padding: 1.9vh 3.2vh;
+  gap: 2.4vh;
+  text-align: left;
+  font-size: 4vh;
+}
+#fleet svg {
+  color: #59faff;
+  width: 6vh;
+}
+#home small,
+#cycle span {
+  display: block;
+  letter-spacing: 0.2em;
+  font-size: 2.65vh;
+  color: #84faff;
+  margin-bottom: 0.3em;
+}
+#fleet strong {
+  font-weight: 400;
+}
+#home #back {
+  position: absolute;
+  left: var(--gap);
+  top: 6%;
+  padding: 0 1em;
+  font-size: 3.65vh;
+}
+#spec {
+  position: absolute;
+  left: var(--gap);
+  top: 30%;
+  width: 44vw;
+}
+#spec h2 {
+  font: inherit;
+  font-size: min(5.8vw, 10vh);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  margin: 0.18em 0;
+}
+#spec p {
+  font: 500 3.75vh/1.5 system-ui;
+  margin: 3vh 0 6vh;
+}
+#spec b {
+  color: #ffd558;
+}
+#cycle {
+  bottom: 8%;
+  right: var(--side);
+  gap: 2vw;
+  font-size: 6vh;
+}
+#cycle span {
+  margin: 0;
+  color: white;
+}
+#routeMenu {
+  width: min(75vw, 92vh);
+}
+#routeMenu form {
+  float: right;
+}
+#routeMenu form button {
+  width: 44px;
+  margin: 0;
+  padding: 0;
+}
+#routeMenu a {
+  justify-content: space-between;
+  padding: 0 1em;
+  min-height: max(11vh, 44px);
+  margin: 1.2vh 0;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 800;
+}
+#routeMenu span {
+  font-size: 0.85em;
+  color: #8dfdff;
+}
+#splash {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    ellipse at 50% 43%,
+    #27389c,
+    #080b39 65%,
+    #050625
+  );
+  animation: fadeIntro 1.55s both;
+  pointer-events: none;
+}
+#splash .brand {
+  animation: arrive 1.15s cubic-bezier(0.2, 0.84, 0.2, 1) both;
+}
+#splash i {
+  position: absolute;
+  bottom: 18%;
+  width: 23vw;
+  height: 0.75vh;
+  background: #3deffe;
+  box-shadow: 0 0 12px #33defb;
+  animation: chargeIntro 1.22s ease-out;
+  transform-origin: left;
+}
+@keyframes fadeIntro {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes arrive {
+  0% {
+    scale: 0.54;
+    opacity: 0;
+  }
+  70% {
+    scale: 1.07;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes chargeIntro {
+  from {
+    scale: 0 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash {
+    display: none;
+  }
+}
+#splash i {
+  left: 38.5vw;
+  border-radius: 8px;
+}
+#home #balance {
+  background: #11133d9c;
+  padding: 0 0 0 0.85em;
+  border-radius: 4em;
+}
+#home #balance b {
+  line-height: 1;
+}
+#home #fleet b {
+  font-size: 1.4em;
+  color: #66e7ff;
+}
+#home #spec b {
+  color: #ffe156;
+}
+#home #splash small {
+  position: absolute;
+  top: 15%;
+  color: #8cf5ff;
+  letter-spacing: 0.58em;
+  text-shadow: 0 0 1em #00dbff;
+}
+#splash {
+  overflow: hidden;
+  pointer-events: auto;
+}
+#splash .stars {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(#b9fcff 1px, transparent 1.8px) 0 0/12vw 17vh,
+    radial-gradient(#f8c8ff 0.7px, transparent 1.3px) 0 0/7.32vw 11.17vh;
+  opacity: 0.45;
+  transform: rotate(-18deg);
+  mask-image: radial-gradient(transparent 17%, black 55%);
+  animation: starzoom 1.5s ease-out both;
+}
+@keyframes starzoom {
+  from {
+    scale: 0.6;
+  }
+  to {
+    scale: 1.2;
+  }
+}
+#home [hidden],
+.prime .pad[hidden] {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #home #splash {
+    display: none;
+  }
+}

@@ -1,0 +1,550 @@
+#home #story {
+  color: #fff;
+  background: linear-gradient(140deg, #8650e4, #32269b);
+  border-color: #e9cdff;
+  box-shadow:
+    inset 0 2px #ffffff61,
+    0 0.8vh #1e145b,
+    0 0 4vh #7940e756;
+}
+#home #launchpad button:not(#fly) {
+  padding-inline: 0.8em;
+  font-size: min(4vh, 2.12vw);
+}
+#home #launchpad {
+  gap: 1.6vh;
+}
+#novel {
+  font-size: clamp(12px, 3.55vh, 25px);
+  width: min(90vw, 177vh);
+  max-height: 92vh;
+  padding: 0;
+  border: 1px solid #86bcff85;
+  border-radius: 4vh;
+  background: radial-gradient(
+    ellipse at 85% 13%,
+    #50318d,
+    #131b55 52%,
+    #080f37
+  );
+  box-shadow: 0 4vh 10vh #03071fc7;
+  text-align: left;
+}
+#novel::backdrop {
+  background: #06072da8;
+  backdrop-filter: blur(8px);
+}
+#novel header,
+.decision footer,
+.rack,
+.perks {
+  display: flex;
+  align-items: center;
+  gap: 1.5vh;
+}
+#novel header {
+  justify-content: space-between;
+  border-bottom: 1px solid #bed9ff36;
+  padding: 1.5vh 3vh;
+  font-weight: 800;
+}
+#novel button,
+#fiction button {
+  margin: 0;
+  background: #3440809e;
+  color: #fff;
+  min-height: max(44px, 10vh);
+  border: 1px solid #acbfff50;
+  touch-action: pan-y;
+  font-size: 1em;
+  font-weight: 700;
+  border-radius: 2vh;
+}
+#novel #closeBook {
+  width: 44px;
+  border-radius: 50%;
+  font-size: 1.46em;
+}
+#novel .sun {
+  background: linear-gradient(#fff79c, #ffb218);
+  box-shadow: 0 1vh #be580f;
+  color: #240d49;
+  font-family: "Russo One", system-ui;
+}
+.spread {
+  display: grid;
+  grid-template-columns: 53% 47%;
+  height: min(72vh, 42vw);
+}
+.chapters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2vh;
+  gap: 1.3vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+}
+#novel .chapters button {
+  display: flex;
+  gap: 1.6vh;
+  align-items: center;
+  font-size: 0.89em;
+  text-align: left;
+  padding: 0.5vh 1.6vh;
+  min-height: max(44px, 12vh);
+  background: #243672;
+}
+#novel .chapters b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #101b4c;
+  width: 6.7vh;
+  height: 6.7vh;
+  color: #91faff;
+}
+#novel .chapters small {
+  display: block;
+  letter-spacing: 0;
+  color: #a4bdee;
+}
+#novel button:disabled {
+  opacity: 0.55;
+}
+#novel button[aria-pressed="true"] {
+  border-color: #51ffff;
+  background: linear-gradient(110deg, #1e6079, #3549ac);
+  box-shadow: 0 0 2vh #01deff40;
+}
+#novel article {
+  padding: 4vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6vh;
+  overflow: auto;
+  border-left: 1px solid #ffffff1d;
+}
+#novel h1,
+#sceneTitle {
+  font:
+    400 1.95em/1.05 "Russo One",
+    system-ui;
+  margin: 0;
+}
+#novel p {
+  line-height: 1.44;
+  margin: 0;
+  color: #dfeaff;
+}
+#novel strong {
+  color: #ffdc69;
+}
+#novel .rack {
+  margin-top: auto;
+}
+#novel .rack button {
+  font-size: 0.88em;
+  color: #99faff;
+}
+.decision {
+  text-align: center;
+  padding: 5vh;
+  display: grid;
+  gap: 3vh;
+}
+#novel .perks button {
+  padding: 2vh 1.5vh;
+  min-height: 37vh;
+  line-height: 1.3;
+  background: linear-gradient(#4038a5, #162357);
+  font-size: 1.08em;
+}
+#novel .perks b {
+  display: block;
+  font-size: 2.4em;
+  color: #ffdf77;
+  text-shadow: 0 0 2vh orange;
+}
+.perks span {
+  display: block;
+  font-size: 0.84em;
+  color: #c1daff;
+  font-weight: 500;
+  margin-top: 1vh;
+}
+.saga
+  :is(
+    #arrow,
+    #compass,
+    #navMap,
+    #flightTools,
+    #mods,
+    #active,
+    #combo,
+    #radar,
+    #cruise
+  ) {
+  display: none !important;
+}
+.saga #missionCard {
+  position: absolute;
+  top: 7.3vh;
+  left: 32%;
+  width: 36%;
+  text-align: center;
+  font:
+    400 3.6vh "Russo One",
+    system-ui;
+  text-shadow: 0 1px 5px #001;
+}
+#missionCard div {
+  margin: 1vh auto;
+  width: 88%;
+  height: 1.4vh;
+  background: #100d38;
+  border-radius: 1em;
+  overflow: hidden;
+}
+#bossLife {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #00edff, #b9fffc);
+}
+.duel #bossLife {
+  background: linear-gradient(90deg, #ff2583, #ffca43);
+}
+#fiction button {
+  pointer-events: auto;
+  font-size: 0.91em;
+  background: #0c1749db;
+  padding-inline: 1em;
+  border-radius: 4vh;
+  color: #9bfaff;
+  touch-action: none;
+}
+#fiction [hidden] {
+  display: none !important;
+}
+#guide,
+#detour,
+#skillBar {
+  position: absolute;
+  left: var(--l);
+  top: max(55px, 16vh);
+}
+#detour {
+  top: calc(max(55px, 16vh) + max(47px, 11vh));
+}
+#skillBar {
+  display: flex;
+  gap: 1vh;
+}
+#fiction #skill {
+  background: linear-gradient(140deg, #6633b9, #211957);
+  color: #fff;
+}
+#fiction #skill:disabled {
+  opacity: 0.57;
+}
+.saga #tip {
+  max-width: 44vw;
+  text-align: center;
+  white-space: normal;
+  top: 86%;
+  width: max-content;
+  text-wrap: balance;
+}
+.saga #tip.redAlert {
+  background: #940d3b;
+  border: 1px solid #ffc590;
+}
+.film main > :not(#fiction),
+.film #missionCard {
+  visibility: hidden;
+}
+.film #fiction {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    #060b29 6%,
+    transparent 24%,
+    transparent 57%,
+    #05051dcb 86%,
+    #030519 94%
+  );
+}
+#sceneText {
+  text-align: center;
+  position: absolute;
+  bottom: 6%;
+  left: 10%;
+  width: 80%;
+  text-shadow: 0 2px 5px #000;
+}
+#sceneText small {
+  letter-spacing: 0.22em;
+  font-weight: bold;
+  color: #ffe789;
+}
+#sceneTitle {
+  margin: 0.2em 0;
+}
+#voice {
+  font-size: 1.12em;
+  margin: 0.4em auto;
+}
+#skipScene {
+  position: absolute;
+  right: var(--r);
+  top: 7%;
+}
+@media (max-aspect-ratio: 17/10) {
+  #novel .chapters button {
+    font-size: 0.82em;
+  }
+  .spread {
+    height: 69vh;
+  }
+  #novel article {
+    padding: 2vh;
+  }
+  #home #launchpad button:not(#fly) {
+    padding-inline: 0.56em;
+  }
+  #home #fleet {
+    padding-inline: 1.4vh;
+  }
+}
+body.saga main #tip {
+  bottom: auto;
+  top: 92%;
+}
+#radioLine {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 44%;
+  width: max-content;
+  text-align: center;
+  background: #060e3ac9;
+  color: #fff9da;
+  padding: 0.6em 1em;
+  border-radius: 1em;
+  font-size: 0.88em;
+  line-height: 1.35;
+}
+#novel .rack button:only-child {
+  flex: 1;
+}
+#novel #duration {
+  font-size: 0.85em;
+  padding: 0 1em;
+  color: #aafaff;
+}
+#radioLine {
+  padding-left: 4.2em;
+  text-align: left;
+  min-height: 3.8em;
+  display: flex;
+  align-items: center;
+}
+#radioLine::before {
+  content: "";
+  position: absolute;
+  left: 0.48em;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3em;
+  height: 3em;
+  border-radius: 0.72em;
+  background: var(--face);
+  background-size: cover;
+  border: 1px solid #c3ffffab;
+}
+#radioLine[data-actor="mira"] {
+  --face: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" shape-rendering="crispEdges"><path fill="%2310153b" d="M0 0h1v1h-1z"/><path fill="%2310153b" d="M1 0h1v1h-1z"/><path fill="%2310153b" d="M2 0h1v1h-1z"/><path fill="%2310153b" d="M3 0h1v1h-1z"/><path fill="%2323ddff" d="M4 0h1v1h-1z"/><path fill="%2323ddff" d="M5 0h1v1h-1z"/><path fill="%2323ddff" d="M6 0h1v1h-1z"/><path fill="%2323ddff" d="M7 0h1v1h-1z"/><path fill="%2323ddff" d="M8 0h1v1h-1z"/><path fill="%2323ddff" d="M9 0h1v1h-1z"/><path fill="%2310153b" d="M10 0h1v1h-1z"/><path fill="%2310153b" d="M11 0h1v1h-1z"/><path fill="%2310153b" d="M12 0h1v1h-1z"/><path fill="%2310153b" d="M13 0h1v1h-1z"/><path fill="%2310153b" d="M0 1h1v1h-1z"/><path fill="%2310153b" d="M1 1h1v1h-1z"/><path fill="%2323ddff" d="M2 1h1v1h-1z"/><path fill="%2323ddff" d="M3 1h1v1h-1z"/><path fill="%2323ddff" d="M4 1h1v1h-1z"/><path fill="%2323ddff" d="M5 1h1v1h-1z"/><path fill="%2323ddff" d="M6 1h1v1h-1z"/><path fill="%2323ddff" d="M7 1h1v1h-1z"/><path fill="%2323ddff" d="M8 1h1v1h-1z"/><path fill="%2323ddff" d="M9 1h1v1h-1z"/><path fill="%2323ddff" d="M10 1h1v1h-1z"/><path fill="%2323ddff" d="M11 1h1v1h-1z"/><path fill="%2310153b" d="M12 1h1v1h-1z"/><path fill="%2310153b" d="M13 1h1v1h-1z"/><path fill="%2310153b" d="M0 2h1v1h-1z"/><path fill="%2323ddff" d="M1 2h1v1h-1z"/><path fill="%2323ddff" d="M2 2h1v1h-1z"/><path fill="%2323ddff" d="M3 2h1v1h-1z"/><path fill="%231745ae" d="M4 2h1v1h-1z"/><path fill="%231745ae" d="M5 2h1v1h-1z"/><path fill="%231745ae" d="M6 2h1v1h-1z"/><path fill="%231745ae" d="M7 2h1v1h-1z"/><path fill="%231745ae" d="M8 2h1v1h-1z"/><path fill="%231745ae" d="M9 2h1v1h-1z"/><path fill="%2323ddff" d="M10 2h1v1h-1z"/><path fill="%2323ddff" d="M11 2h1v1h-1z"/><path fill="%2323ddff" d="M12 2h1v1h-1z"/><path fill="%2310153b" d="M13 2h1v1h-1z"/><path fill="%2310153b" d="M0 3h1v1h-1z"/><path fill="%2323ddff" d="M1 3h1v1h-1z"/><path fill="%231745ae" d="M2 3h1v1h-1z"/><path fill="%231745ae" d="M3 3h1v1h-1z"/><path fill="%231745ae" d="M4 3h1v1h-1z"/><path fill="%231745ae" d="M5 3h1v1h-1z"/><path fill="%231745ae" d="M6 3h1v1h-1z"/><path fill="%231745ae" d="M7 3h1v1h-1z"/><path fill="%231745ae" d="M8 3h1v1h-1z"/><path fill="%231745ae" d="M9 3h1v1h-1z"/><path fill="%231745ae" d="M10 3h1v1h-1z"/><path fill="%231745ae" d="M11 3h1v1h-1z"/><path fill="%2323ddff" d="M12 3h1v1h-1z"/><path fill="%2310153b" d="M13 3h1v1h-1z"/><path fill="%2323ddff" d="M0 4h1v1h-1z"/><path fill="%2323ddff" d="M1 4h1v1h-1z"/><path fill="%231745ae" d="M2 4h1v1h-1z"/><path fill="%231745ae" d="M3 4h1v1h-1z"/><path fill="%23ffc493" d="M4 4h1v1h-1z"/><path fill="%23ffc493" d="M5 4h1v1h-1z"/><path fill="%23ffc493" d="M6 4h1v1h-1z"/><path fill="%231745ae" d="M7 4h1v1h-1z"/><path fill="%231745ae" d="M8 4h1v1h-1z"/><path fill="%23ffc493" d="M9 4h1v1h-1z"/><path fill="%23ffc493" d="M10 4h1v1h-1z"/><path fill="%231745ae" d="M11 4h1v1h-1z"/><path fill="%231745ae" d="M12 4h1v1h-1z"/><path fill="%2323ddff" d="M13 4h1v1h-1z"/><path fill="%2323ddff" d="M0 5h1v1h-1z"/><path fill="%231745ae" d="M1 5h1v1h-1z"/><path fill="%231745ae" d="M2 5h1v1h-1z"/><path fill="%23ffc493" d="M3 5h1v1h-1z"/><path fill="%23ffc493" d="M4 5h1v1h-1z"/><path fill="%23ffc493" d="M5 5h1v1h-1z"/><path fill="%23ffc493" d="M6 5h1v1h-1z"/><path fill="%23ffc493" d="M7 5h1v1h-1z"/><path fill="%23ffc493" d="M8 5h1v1h-1z"/><path fill="%23ffc493" d="M9 5h1v1h-1z"/><path fill="%23ffc493" d="M10 5h1v1h-1z"/><path fill="%23ffc493" d="M11 5h1v1h-1z"/><path fill="%231745ae" d="M12 5h1v1h-1z"/><path fill="%2323ddff" d="M13 5h1v1h-1z"/><path fill="%23fffdfc" d="M0 6h1v1h-1z"/><path fill="%2323ddff" d="M1 6h1v1h-1z"/><path fill="%231745ae" d="M2 6h1v1h-1z"/><path fill="%23ffc493" d="M3 6h1v1h-1z"/><path fill="%23351438" d="M4 6h1v1h-1z"/><path fill="%23351438" d="M5 6h1v1h-1z"/><path fill="%23ffc493" d="M6 6h1v1h-1z"/><path fill="%23ffc493" d="M7 6h1v1h-1z"/><path fill="%23ffc493" d="M8 6h1v1h-1z"/><path fill="%23351438" d="M9 6h1v1h-1z"/><path fill="%23351438" d="M10 6h1v1h-1z"/><path fill="%23ffc493" d="M11 6h1v1h-1z"/><path fill="%2323ddff" d="M12 6h1v1h-1z"/><path fill="%23fffdfc" d="M13 6h1v1h-1z"/><path fill="%23fffdfc" d="M0 7h1v1h-1z"/><path fill="%2323ddff" d="M1 7h1v1h-1z"/><path fill="%231745ae" d="M2 7h1v1h-1z"/><path fill="%23ffc493" d="M3 7h1v1h-1z"/><path fill="%23fffdfc" d="M4 7h1v1h-1z"/><path fill="%23351438" d="M5 7h1v1h-1z"/><path fill="%23ffc493" d="M6 7h1v1h-1z"/><path fill="%23ffc493" d="M7 7h1v1h-1z"/><path fill="%23ffc493" d="M8 7h1v1h-1z"/><path fill="%23fffdfc" d="M9 7h1v1h-1z"/><path fill="%23351438" d="M10 7h1v1h-1z"/><path fill="%23ffc493" d="M11 7h1v1h-1z"/><path fill="%2323ddff" d="M12 7h1v1h-1z"/><path fill="%23fffdfc" d="M13 7h1v1h-1z"/><path fill="%23fffdfc" d="M0 8h1v1h-1z"/><path fill="%2323ddff" d="M1 8h1v1h-1z"/><path fill="%231745ae" d="M2 8h1v1h-1z"/><path fill="%23ffc493" d="M3 8h1v1h-1z"/><path fill="%23ffc493" d="M4 8h1v1h-1z"/><path fill="%23ffc493" d="M5 8h1v1h-1z"/><path fill="%23ffc493" d="M6 8h1v1h-1z"/><path fill="%23ffc493" d="M7 8h1v1h-1z"/><path fill="%23ffc493" d="M8 8h1v1h-1z"/><path fill="%23ffc493" d="M9 8h1v1h-1z"/><path fill="%23ffc493" d="M10 8h1v1h-1z"/><path fill="%23ffc493" d="M11 8h1v1h-1z"/><path fill="%2323ddff" d="M12 8h1v1h-1z"/><path fill="%23fffdfc" d="M13 8h1v1h-1z"/><path fill="%2310153b" d="M0 9h1v1h-1z"/><path fill="%2323ddff" d="M1 9h1v1h-1z"/><path fill="%231745ae" d="M2 9h1v1h-1z"/><path fill="%23ffc493" d="M3 9h1v1h-1z"/><path fill="%23ffc493" d="M4 9h1v1h-1z"/><path fill="%23ffc493" d="M5 9h1v1h-1z"/><path fill="%23ef6868" d="M6 9h1v1h-1z"/><path fill="%23ef6868" d="M7 9h1v1h-1z"/><path fill="%23ef6868" d="M8 9h1v1h-1z"/><path fill="%23ffc493" d="M9 9h1v1h-1z"/><path fill="%23ffc493" d="M10 9h1v1h-1z"/><path fill="%231745ae" d="M11 9h1v1h-1z"/><path fill="%231745ae" d="M12 9h1v1h-1z"/><path fill="%2310153b" d="M13 9h1v1h-1z"/><path fill="%2310153b" d="M0 10h1v1h-1z"/><path fill="%2323ddff" d="M1 10h1v1h-1z"/><path fill="%2323ddff" d="M2 10h1v1h-1z"/><path fill="%231745ae" d="M3 10h1v1h-1z"/><path fill="%23ffc493" d="M4 10h1v1h-1z"/><path fill="%23ffc493" d="M5 10h1v1h-1z"/><path fill="%23ffc493" d="M6 10h1v1h-1z"/><path fill="%23ffc493" d="M7 10h1v1h-1z"/><path fill="%23ffc493" d="M8 10h1v1h-1z"/><path fill="%23ffc493" d="M9 10h1v1h-1z"/><path fill="%231745ae" d="M10 10h1v1h-1z"/><path fill="%2323ddff" d="M11 10h1v1h-1z"/><path fill="%2323ddff" d="M12 10h1v1h-1z"/><path fill="%2310153b" d="M13 10h1v1h-1z"/><path fill="%2310153b" d="M0 11h1v1h-1z"/><path fill="%2310153b" d="M1 11h1v1h-1z"/><path fill="%2323ddff" d="M2 11h1v1h-1z"/><path fill="%2323ddff" d="M3 11h1v1h-1z"/><path fill="%23351438" d="M4 11h1v1h-1z"/><path fill="%23351438" d="M5 11h1v1h-1z"/><path fill="%23ffc493" d="M6 11h1v1h-1z"/><path fill="%23ffc493" d="M7 11h1v1h-1z"/><path fill="%23351438" d="M8 11h1v1h-1z"/><path fill="%23351438" d="M9 11h1v1h-1z"/><path fill="%2323ddff" d="M10 11h1v1h-1z"/><path fill="%2323ddff" d="M11 11h1v1h-1z"/><path fill="%2310153b" d="M12 11h1v1h-1z"/><path fill="%2310153b" d="M13 11h1v1h-1z"/><path fill="%2310153b" d="M0 12h1v1h-1z"/><path fill="%231745ae" d="M1 12h1v1h-1z"/><path fill="%231745ae" d="M2 12h1v1h-1z"/><path fill="%2323ddff" d="M3 12h1v1h-1z"/><path fill="%2323ddff" d="M4 12h1v1h-1z"/><path fill="%2323ddff" d="M5 12h1v1h-1z"/><path fill="%2323ddff" d="M6 12h1v1h-1z"/><path fill="%2323ddff" d="M7 12h1v1h-1z"/><path fill="%2323ddff" d="M8 12h1v1h-1z"/><path fill="%2323ddff" d="M9 12h1v1h-1z"/><path fill="%2323ddff" d="M10 12h1v1h-1z"/><path fill="%231745ae" d="M11 12h1v1h-1z"/><path fill="%231745ae" d="M12 12h1v1h-1z"/><path fill="%2310153b" d="M13 12h1v1h-1z"/><path fill="%2323ddff" d="M0 13h1v1h-1z"/><path fill="%231745ae" d="M1 13h1v1h-1z"/><path fill="%231745ae" d="M2 13h1v1h-1z"/><path fill="%231745ae" d="M3 13h1v1h-1z"/><path fill="%231745ae" d="M4 13h1v1h-1z"/><path fill="%23fffdfc" d="M5 13h1v1h-1z"/><path fill="%23fffdfc" d="M6 13h1v1h-1z"/><path fill="%23fffdfc" d="M7 13h1v1h-1z"/><path fill="%23fffdfc" d="M8 13h1v1h-1z"/><path fill="%231745ae" d="M9 13h1v1h-1z"/><path fill="%231745ae" d="M10 13h1v1h-1z"/><path fill="%231745ae" d="M11 13h1v1h-1z"/><path fill="%231745ae" d="M12 13h1v1h-1z"/><path fill="%2323ddff" d="M13 13h1v1h-1z"/></svg>');
+}
+#radioLine[data-actor="pilot"] {
+  --face: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" shape-rendering="crispEdges"><path fill="%2310153b" d="M0 0h1v1h-1z"/><path fill="%2310153b" d="M1 0h1v1h-1z"/><path fill="%2310153b" d="M2 0h1v1h-1z"/><path fill="%2310153b" d="M3 0h1v1h-1z"/><path fill="%23ff413d" d="M4 0h1v1h-1z"/><path fill="%23ff413d" d="M5 0h1v1h-1z"/><path fill="%23ff413d" d="M6 0h1v1h-1z"/><path fill="%23ff413d" d="M7 0h1v1h-1z"/><path fill="%23ff413d" d="M8 0h1v1h-1z"/><path fill="%23ff413d" d="M9 0h1v1h-1z"/><path fill="%2310153b" d="M10 0h1v1h-1z"/><path fill="%2310153b" d="M11 0h1v1h-1z"/><path fill="%2310153b" d="M12 0h1v1h-1z"/><path fill="%2310153b" d="M13 0h1v1h-1z"/><path fill="%2310153b" d="M0 1h1v1h-1z"/><path fill="%2310153b" d="M1 1h1v1h-1z"/><path fill="%23ff413d" d="M2 1h1v1h-1z"/><path fill="%23ff413d" d="M3 1h1v1h-1z"/><path fill="%23ff413d" d="M4 1h1v1h-1z"/><path fill="%23ff413d" d="M5 1h1v1h-1z"/><path fill="%23ff413d" d="M6 1h1v1h-1z"/><path fill="%23ff413d" d="M7 1h1v1h-1z"/><path fill="%23ff413d" d="M8 1h1v1h-1z"/><path fill="%23ff413d" d="M9 1h1v1h-1z"/><path fill="%23ff413d" d="M10 1h1v1h-1z"/><path fill="%23ff413d" d="M11 1h1v1h-1z"/><path fill="%2310153b" d="M12 1h1v1h-1z"/><path fill="%2310153b" d="M13 1h1v1h-1z"/><path fill="%2310153b" d="M0 2h1v1h-1z"/><path fill="%23ff413d" d="M1 2h1v1h-1z"/><path fill="%23ff413d" d="M2 2h1v1h-1z"/><path fill="%23ff413d" d="M3 2h1v1h-1z"/><path fill="%23751645" d="M4 2h1v1h-1z"/><path fill="%23751645" d="M5 2h1v1h-1z"/><path fill="%23751645" d="M6 2h1v1h-1z"/><path fill="%23751645" d="M7 2h1v1h-1z"/><path fill="%23751645" d="M8 2h1v1h-1z"/><path fill="%23751645" d="M9 2h1v1h-1z"/><path fill="%23ff413d" d="M10 2h1v1h-1z"/><path fill="%23ff413d" d="M11 2h1v1h-1z"/><path fill="%23ff413d" d="M12 2h1v1h-1z"/><path fill="%2310153b" d="M13 2h1v1h-1z"/><path fill="%2310153b" d="M0 3h1v1h-1z"/><path fill="%23ff413d" d="M1 3h1v1h-1z"/><path fill="%23751645" d="M2 3h1v1h-1z"/><path fill="%23751645" d="M3 3h1v1h-1z"/><path fill="%23751645" d="M4 3h1v1h-1z"/><path fill="%23751645" d="M5 3h1v1h-1z"/><path fill="%23751645" d="M6 3h1v1h-1z"/><path fill="%23751645" d="M7 3h1v1h-1z"/><path fill="%23751645" d="M8 3h1v1h-1z"/><path fill="%23751645" d="M9 3h1v1h-1z"/><path fill="%23751645" d="M10 3h1v1h-1z"/><path fill="%23751645" d="M11 3h1v1h-1z"/><path fill="%23ff413d" d="M12 3h1v1h-1z"/><path fill="%2310153b" d="M13 3h1v1h-1z"/><path fill="%23ff413d" d="M0 4h1v1h-1z"/><path fill="%23ff413d" d="M1 4h1v1h-1z"/><path fill="%23751645" d="M2 4h1v1h-1z"/><path fill="%23751645" d="M3 4h1v1h-1z"/><path fill="%23f8a967" d="M4 4h1v1h-1z"/><path fill="%23f8a967" d="M5 4h1v1h-1z"/><path fill="%23f8a967" d="M6 4h1v1h-1z"/><path fill="%23751645" d="M7 4h1v1h-1z"/><path fill="%23751645" d="M8 4h1v1h-1z"/><path fill="%23f8a967" d="M9 4h1v1h-1z"/><path fill="%23f8a967" d="M10 4h1v1h-1z"/><path fill="%23751645" d="M11 4h1v1h-1z"/><path fill="%23751645" d="M12 4h1v1h-1z"/><path fill="%23ff413d" d="M13 4h1v1h-1z"/><path fill="%23ff413d" d="M0 5h1v1h-1z"/><path fill="%23751645" d="M1 5h1v1h-1z"/><path fill="%23751645" d="M2 5h1v1h-1z"/><path fill="%23f8a967" d="M3 5h1v1h-1z"/><path fill="%23f8a967" d="M4 5h1v1h-1z"/><path fill="%23f8a967" d="M5 5h1v1h-1z"/><path fill="%23f8a967" d="M6 5h1v1h-1z"/><path fill="%23f8a967" d="M7 5h1v1h-1z"/><path fill="%23f8a967" d="M8 5h1v1h-1z"/><path fill="%23f8a967" d="M9 5h1v1h-1z"/><path fill="%23f8a967" d="M10 5h1v1h-1z"/><path fill="%23f8a967" d="M11 5h1v1h-1z"/><path fill="%23751645" d="M12 5h1v1h-1z"/><path fill="%23ff413d" d="M13 5h1v1h-1z"/><path fill="%23fffdfc" d="M0 6h1v1h-1z"/><path fill="%23ff413d" d="M1 6h1v1h-1z"/><path fill="%23751645" d="M2 6h1v1h-1z"/><path fill="%23f8a967" d="M3 6h1v1h-1z"/><path fill="%23351438" d="M4 6h1v1h-1z"/><path fill="%23351438" d="M5 6h1v1h-1z"/><path fill="%23f8a967" d="M6 6h1v1h-1z"/><path fill="%23f8a967" d="M7 6h1v1h-1z"/><path fill="%23f8a967" d="M8 6h1v1h-1z"/><path fill="%23351438" d="M9 6h1v1h-1z"/><path fill="%23351438" d="M10 6h1v1h-1z"/><path fill="%23f8a967" d="M11 6h1v1h-1z"/><path fill="%23ff413d" d="M12 6h1v1h-1z"/><path fill="%23fffdfc" d="M13 6h1v1h-1z"/><path fill="%23fffdfc" d="M0 7h1v1h-1z"/><path fill="%23ff413d" d="M1 7h1v1h-1z"/><path fill="%23751645" d="M2 7h1v1h-1z"/><path fill="%23f8a967" d="M3 7h1v1h-1z"/><path fill="%23fffdfc" d="M4 7h1v1h-1z"/><path fill="%23351438" d="M5 7h1v1h-1z"/><path fill="%23f8a967" d="M6 7h1v1h-1z"/><path fill="%23f8a967" d="M7 7h1v1h-1z"/><path fill="%23f8a967" d="M8 7h1v1h-1z"/><path fill="%23fffdfc" d="M9 7h1v1h-1z"/><path fill="%23351438" d="M10 7h1v1h-1z"/><path fill="%23f8a967" d="M11 7h1v1h-1z"/><path fill="%23ff413d" d="M12 7h1v1h-1z"/><path fill="%23fffdfc" d="M13 7h1v1h-1z"/><path fill="%23fffdfc" d="M0 8h1v1h-1z"/><path fill="%23ff413d" d="M1 8h1v1h-1z"/><path fill="%23751645" d="M2 8h1v1h-1z"/><path fill="%23f8a967" d="M3 8h1v1h-1z"/><path fill="%23f8a967" d="M4 8h1v1h-1z"/><path fill="%23f8a967" d="M5 8h1v1h-1z"/><path fill="%23f8a967" d="M6 8h1v1h-1z"/><path fill="%23f8a967" d="M7 8h1v1h-1z"/><path fill="%23f8a967" d="M8 8h1v1h-1z"/><path fill="%23f8a967" d="M9 8h1v1h-1z"/><path fill="%23f8a967" d="M10 8h1v1h-1z"/><path fill="%23f8a967" d="M11 8h1v1h-1z"/><path fill="%23ff413d" d="M12 8h1v1h-1z"/><path fill="%23fffdfc" d="M13 8h1v1h-1z"/><path fill="%2310153b" d="M0 9h1v1h-1z"/><path fill="%23ff413d" d="M1 9h1v1h-1z"/><path fill="%23751645" d="M2 9h1v1h-1z"/><path fill="%23f8a967" d="M3 9h1v1h-1z"/><path fill="%23f8a967" d="M4 9h1v1h-1z"/><path fill="%23f8a967" d="M5 9h1v1h-1z"/><path fill="%23ef6868" d="M6 9h1v1h-1z"/><path fill="%23ef6868" d="M7 9h1v1h-1z"/><path fill="%23ef6868" d="M8 9h1v1h-1z"/><path fill="%23f8a967" d="M9 9h1v1h-1z"/><path fill="%23f8a967" d="M10 9h1v1h-1z"/><path fill="%23751645" d="M11 9h1v1h-1z"/><path fill="%23751645" d="M12 9h1v1h-1z"/><path fill="%2310153b" d="M13 9h1v1h-1z"/><path fill="%2310153b" d="M0 10h1v1h-1z"/><path fill="%23ff413d" d="M1 10h1v1h-1z"/><path fill="%23ff413d" d="M2 10h1v1h-1z"/><path fill="%23751645" d="M3 10h1v1h-1z"/><path fill="%23f8a967" d="M4 10h1v1h-1z"/><path fill="%23f8a967" d="M5 10h1v1h-1z"/><path fill="%23f8a967" d="M6 10h1v1h-1z"/><path fill="%23f8a967" d="M7 10h1v1h-1z"/><path fill="%23f8a967" d="M8 10h1v1h-1z"/><path fill="%23f8a967" d="M9 10h1v1h-1z"/><path fill="%23751645" d="M10 10h1v1h-1z"/><path fill="%23ff413d" d="M11 10h1v1h-1z"/><path fill="%23ff413d" d="M12 10h1v1h-1z"/><path fill="%2310153b" d="M13 10h1v1h-1z"/><path fill="%2310153b" d="M0 11h1v1h-1z"/><path fill="%2310153b" d="M1 11h1v1h-1z"/><path fill="%23ff413d" d="M2 11h1v1h-1z"/><path fill="%23ff413d" d="M3 11h1v1h-1z"/><path fill="%23351438" d="M4 11h1v1h-1z"/><path fill="%23351438" d="M5 11h1v1h-1z"/><path fill="%23f8a967" d="M6 11h1v1h-1z"/><path fill="%23f8a967" d="M7 11h1v1h-1z"/><path fill="%23351438" d="M8 11h1v1h-1z"/><path fill="%23351438" d="M9 11h1v1h-1z"/><path fill="%23ff413d" d="M10 11h1v1h-1z"/><path fill="%23ff413d" d="M11 11h1v1h-1z"/><path fill="%2310153b" d="M12 11h1v1h-1z"/><path fill="%2310153b" d="M13 11h1v1h-1z"/><path fill="%2310153b" d="M0 12h1v1h-1z"/><path fill="%23751645" d="M1 12h1v1h-1z"/><path fill="%23751645" d="M2 12h1v1h-1z"/><path fill="%23ff413d" d="M3 12h1v1h-1z"/><path fill="%23ff413d" d="M4 12h1v1h-1z"/><path fill="%23ff413d" d="M5 12h1v1h-1z"/><path fill="%23ff413d" d="M6 12h1v1h-1z"/><path fill="%23ff413d" d="M7 12h1v1h-1z"/><path fill="%23ff413d" d="M8 12h1v1h-1z"/><path fill="%23ff413d" d="M9 12h1v1h-1z"/><path fill="%23ff413d" d="M10 12h1v1h-1z"/><path fill="%23751645" d="M11 12h1v1h-1z"/><path fill="%23751645" d="M12 12h1v1h-1z"/><path fill="%2310153b" d="M13 12h1v1h-1z"/><path fill="%23ff413d" d="M0 13h1v1h-1z"/><path fill="%23751645" d="M1 13h1v1h-1z"/><path fill="%23751645" d="M2 13h1v1h-1z"/><path fill="%23751645" d="M3 13h1v1h-1z"/><path fill="%23751645" d="M4 13h1v1h-1z"/><path fill="%23fffdfc" d="M5 13h1v1h-1z"/><path fill="%23fffdfc" d="M6 13h1v1h-1z"/><path fill="%23fffdfc" d="M7 13h1v1h-1z"/><path fill="%23fffdfc" d="M8 13h1v1h-1z"/><path fill="%23751645" d="M9 13h1v1h-1z"/><path fill="%23751645" d="M10 13h1v1h-1z"/><path fill="%23751645" d="M11 13h1v1h-1z"/><path fill="%23751645" d="M12 13h1v1h-1z"/><path fill="%23ff413d" d="M13 13h1v1h-1z"/></svg>');
+}
+#radioLine[data-actor="crew"] {
+  --face: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" shape-rendering="crispEdges"><path fill="%2310153b" d="M0 0h1v1h-1z"/><path fill="%2310153b" d="M1 0h1v1h-1z"/><path fill="%2310153b" d="M2 0h1v1h-1z"/><path fill="%2310153b" d="M3 0h1v1h-1z"/><path fill="%23ffd920" d="M4 0h1v1h-1z"/><path fill="%23ffd920" d="M5 0h1v1h-1z"/><path fill="%23ffd920" d="M6 0h1v1h-1z"/><path fill="%23ffd920" d="M7 0h1v1h-1z"/><path fill="%23ffd920" d="M8 0h1v1h-1z"/><path fill="%23ffd920" d="M9 0h1v1h-1z"/><path fill="%2310153b" d="M10 0h1v1h-1z"/><path fill="%2310153b" d="M11 0h1v1h-1z"/><path fill="%2310153b" d="M12 0h1v1h-1z"/><path fill="%2310153b" d="M13 0h1v1h-1z"/><path fill="%2310153b" d="M0 1h1v1h-1z"/><path fill="%2310153b" d="M1 1h1v1h-1z"/><path fill="%23ffd920" d="M2 1h1v1h-1z"/><path fill="%23ffd920" d="M3 1h1v1h-1z"/><path fill="%23ffd920" d="M4 1h1v1h-1z"/><path fill="%23ffd920" d="M5 1h1v1h-1z"/><path fill="%23ffd920" d="M6 1h1v1h-1z"/><path fill="%23ffd920" d="M7 1h1v1h-1z"/><path fill="%23ffd920" d="M8 1h1v1h-1z"/><path fill="%23ffd920" d="M9 1h1v1h-1z"/><path fill="%23ffd920" d="M10 1h1v1h-1z"/><path fill="%23ffd920" d="M11 1h1v1h-1z"/><path fill="%2310153b" d="M12 1h1v1h-1z"/><path fill="%2310153b" d="M13 1h1v1h-1z"/><path fill="%2310153b" d="M0 2h1v1h-1z"/><path fill="%23ffd920" d="M1 2h1v1h-1z"/><path fill="%23ffd920" d="M2 2h1v1h-1z"/><path fill="%23ffd920" d="M3 2h1v1h-1z"/><path fill="%23392551" d="M4 2h1v1h-1z"/><path fill="%23392551" d="M5 2h1v1h-1z"/><path fill="%23392551" d="M6 2h1v1h-1z"/><path fill="%23392551" d="M7 2h1v1h-1z"/><path fill="%23392551" d="M8 2h1v1h-1z"/><path fill="%23392551" d="M9 2h1v1h-1z"/><path fill="%23ffd920" d="M10 2h1v1h-1z"/><path fill="%23ffd920" d="M11 2h1v1h-1z"/><path fill="%23ffd920" d="M12 2h1v1h-1z"/><path fill="%2310153b" d="M13 2h1v1h-1z"/><path fill="%2310153b" d="M0 3h1v1h-1z"/><path fill="%23ffd920" d="M1 3h1v1h-1z"/><path fill="%23392551" d="M2 3h1v1h-1z"/><path fill="%23392551" d="M3 3h1v1h-1z"/><path fill="%23392551" d="M4 3h1v1h-1z"/><path fill="%23392551" d="M5 3h1v1h-1z"/><path fill="%23392551" d="M6 3h1v1h-1z"/><path fill="%23392551" d="M7 3h1v1h-1z"/><path fill="%23392551" d="M8 3h1v1h-1z"/><path fill="%23392551" d="M9 3h1v1h-1z"/><path fill="%23392551" d="M10 3h1v1h-1z"/><path fill="%23392551" d="M11 3h1v1h-1z"/><path fill="%23ffd920" d="M12 3h1v1h-1z"/><path fill="%2310153b" d="M13 3h1v1h-1z"/><path fill="%23ffd920" d="M0 4h1v1h-1z"/><path fill="%23ffd920" d="M1 4h1v1h-1z"/><path fill="%23392551" d="M2 4h1v1h-1z"/><path fill="%23392551" d="M3 4h1v1h-1z"/><path fill="%23c98066" d="M4 4h1v1h-1z"/><path fill="%23c98066" d="M5 4h1v1h-1z"/><path fill="%23c98066" d="M6 4h1v1h-1z"/><path fill="%23392551" d="M7 4h1v1h-1z"/><path fill="%23392551" d="M8 4h1v1h-1z"/><path fill="%23c98066" d="M9 4h1v1h-1z"/><path fill="%23c98066" d="M10 4h1v1h-1z"/><path fill="%23392551" d="M11 4h1v1h-1z"/><path fill="%23392551" d="M12 4h1v1h-1z"/><path fill="%23ffd920" d="M13 4h1v1h-1z"/><path fill="%23ffd920" d="M0 5h1v1h-1z"/><path fill="%23392551" d="M1 5h1v1h-1z"/><path fill="%23392551" d="M2 5h1v1h-1z"/><path fill="%23c98066" d="M3 5h1v1h-1z"/><path fill="%23c98066" d="M4 5h1v1h-1z"/><path fill="%23c98066" d="M5 5h1v1h-1z"/><path fill="%23c98066" d="M6 5h1v1h-1z"/><path fill="%23c98066" d="M7 5h1v1h-1z"/><path fill="%23c98066" d="M8 5h1v1h-1z"/><path fill="%23c98066" d="M9 5h1v1h-1z"/><path fill="%23c98066" d="M10 5h1v1h-1z"/><path fill="%23c98066" d="M11 5h1v1h-1z"/><path fill="%23392551" d="M12 5h1v1h-1z"/><path fill="%23ffd920" d="M13 5h1v1h-1z"/><path fill="%23fffdfc" d="M0 6h1v1h-1z"/><path fill="%23ffd920" d="M1 6h1v1h-1z"/><path fill="%23392551" d="M2 6h1v1h-1z"/><path fill="%23c98066" d="M3 6h1v1h-1z"/><path fill="%23351438" d="M4 6h1v1h-1z"/><path fill="%23351438" d="M5 6h1v1h-1z"/><path fill="%23c98066" d="M6 6h1v1h-1z"/><path fill="%23c98066" d="M7 6h1v1h-1z"/><path fill="%23c98066" d="M8 6h1v1h-1z"/><path fill="%23351438" d="M9 6h1v1h-1z"/><path fill="%23351438" d="M10 6h1v1h-1z"/><path fill="%23c98066" d="M11 6h1v1h-1z"/><path fill="%23ffd920" d="M12 6h1v1h-1z"/><path fill="%23fffdfc" d="M13 6h1v1h-1z"/><path fill="%23fffdfc" d="M0 7h1v1h-1z"/><path fill="%23ffd920" d="M1 7h1v1h-1z"/><path fill="%23392551" d="M2 7h1v1h-1z"/><path fill="%23c98066" d="M3 7h1v1h-1z"/><path fill="%23fffdfc" d="M4 7h1v1h-1z"/><path fill="%23351438" d="M5 7h1v1h-1z"/><path fill="%23c98066" d="M6 7h1v1h-1z"/><path fill="%23c98066" d="M7 7h1v1h-1z"/><path fill="%23c98066" d="M8 7h1v1h-1z"/><path fill="%23fffdfc" d="M9 7h1v1h-1z"/><path fill="%23351438" d="M10 7h1v1h-1z"/><path fill="%23c98066" d="M11 7h1v1h-1z"/><path fill="%23ffd920" d="M12 7h1v1h-1z"/><path fill="%23fffdfc" d="M13 7h1v1h-1z"/><path fill="%23fffdfc" d="M0 8h1v1h-1z"/><path fill="%23ffd920" d="M1 8h1v1h-1z"/><path fill="%23392551" d="M2 8h1v1h-1z"/><path fill="%23c98066" d="M3 8h1v1h-1z"/><path fill="%23c98066" d="M4 8h1v1h-1z"/><path fill="%23c98066" d="M5 8h1v1h-1z"/><path fill="%23c98066" d="M6 8h1v1h-1z"/><path fill="%23c98066" d="M7 8h1v1h-1z"/><path fill="%23c98066" d="M8 8h1v1h-1z"/><path fill="%23c98066" d="M9 8h1v1h-1z"/><path fill="%23c98066" d="M10 8h1v1h-1z"/><path fill="%23c98066" d="M11 8h1v1h-1z"/><path fill="%23ffd920" d="M12 8h1v1h-1z"/><path fill="%23fffdfc" d="M13 8h1v1h-1z"/><path fill="%2310153b" d="M0 9h1v1h-1z"/><path fill="%23ffd920" d="M1 9h1v1h-1z"/><path fill="%23392551" d="M2 9h1v1h-1z"/><path fill="%23c98066" d="M3 9h1v1h-1z"/><path fill="%23c98066" d="M4 9h1v1h-1z"/><path fill="%23c98066" d="M5 9h1v1h-1z"/><path fill="%23ef6868" d="M6 9h1v1h-1z"/><path fill="%23ef6868" d="M7 9h1v1h-1z"/><path fill="%23ef6868" d="M8 9h1v1h-1z"/><path fill="%23c98066" d="M9 9h1v1h-1z"/><path fill="%23c98066" d="M10 9h1v1h-1z"/><path fill="%23392551" d="M11 9h1v1h-1z"/><path fill="%23392551" d="M12 9h1v1h-1z"/><path fill="%2310153b" d="M13 9h1v1h-1z"/><path fill="%2310153b" d="M0 10h1v1h-1z"/><path fill="%23ffd920" d="M1 10h1v1h-1z"/><path fill="%23ffd920" d="M2 10h1v1h-1z"/><path fill="%23392551" d="M3 10h1v1h-1z"/><path fill="%23c98066" d="M4 10h1v1h-1z"/><path fill="%23c98066" d="M5 10h1v1h-1z"/><path fill="%23c98066" d="M6 10h1v1h-1z"/><path fill="%23c98066" d="M7 10h1v1h-1z"/><path fill="%23c98066" d="M8 10h1v1h-1z"/><path fill="%23c98066" d="M9 10h1v1h-1z"/><path fill="%23392551" d="M10 10h1v1h-1z"/><path fill="%23ffd920" d="M11 10h1v1h-1z"/><path fill="%23ffd920" d="M12 10h1v1h-1z"/><path fill="%2310153b" d="M13 10h1v1h-1z"/><path fill="%2310153b" d="M0 11h1v1h-1z"/><path fill="%2310153b" d="M1 11h1v1h-1z"/><path fill="%23ffd920" d="M2 11h1v1h-1z"/><path fill="%23ffd920" d="M3 11h1v1h-1z"/><path fill="%23351438" d="M4 11h1v1h-1z"/><path fill="%23351438" d="M5 11h1v1h-1z"/><path fill="%23c98066" d="M6 11h1v1h-1z"/><path fill="%23c98066" d="M7 11h1v1h-1z"/><path fill="%23351438" d="M8 11h1v1h-1z"/><path fill="%23351438" d="M9 11h1v1h-1z"/><path fill="%23ffd920" d="M10 11h1v1h-1z"/><path fill="%23ffd920" d="M11 11h1v1h-1z"/><path fill="%2310153b" d="M12 11h1v1h-1z"/><path fill="%2310153b" d="M13 11h1v1h-1z"/><path fill="%2310153b" d="M0 12h1v1h-1z"/><path fill="%23392551" d="M1 12h1v1h-1z"/><path fill="%23392551" d="M2 12h1v1h-1z"/><path fill="%23ffd920" d="M3 12h1v1h-1z"/><path fill="%23ffd920" d="M4 12h1v1h-1z"/><path fill="%23ffd920" d="M5 12h1v1h-1z"/><path fill="%23ffd920" d="M6 12h1v1h-1z"/><path fill="%23ffd920" d="M7 12h1v1h-1z"/><path fill="%23ffd920" d="M8 12h1v1h-1z"/><path fill="%23ffd920" d="M9 12h1v1h-1z"/><path fill="%23ffd920" d="M10 12h1v1h-1z"/><path fill="%23392551" d="M11 12h1v1h-1z"/><path fill="%23392551" d="M12 12h1v1h-1z"/><path fill="%2310153b" d="M13 12h1v1h-1z"/><path fill="%23ffd920" d="M0 13h1v1h-1z"/><path fill="%23392551" d="M1 13h1v1h-1z"/><path fill="%23392551" d="M2 13h1v1h-1z"/><path fill="%23392551" d="M3 13h1v1h-1z"/><path fill="%23392551" d="M4 13h1v1h-1z"/><path fill="%23fffdfc" d="M5 13h1v1h-1z"/><path fill="%23fffdfc" d="M6 13h1v1h-1z"/><path fill="%23fffdfc" d="M7 13h1v1h-1z"/><path fill="%23fffdfc" d="M8 13h1v1h-1z"/><path fill="%23392551" d="M9 13h1v1h-1z"/><path fill="%23392551" d="M10 13h1v1h-1z"/><path fill="%23392551" d="M11 13h1v1h-1z"/><path fill="%23392551" d="M12 13h1v1h-1z"/><path fill="%23ffd920" d="M13 13h1v1h-1z"/></svg>');
+}
+#novel header small {
+  white-space: nowrap;
+}
+#novel #duration {
+  width: auto;
+  flex: 0 1 auto;
+}
+#novel header {
+  justify-content: space-between;
+}
+#home #launchpad #fly {
+  font-size: min(4vh, 2.05vw);
+  white-space: nowrap;
+  padding: 0 0.4em;
+}
+.saga #missionCard {
+  width: 44%;
+  left: 28%;
+  top: 7%;
+  padding: 1.25vh 2vh;
+  background: linear-gradient(90deg, #070e4800, #080e3de6 20% 80%, #070e4800);
+  font-size: min(3.55vh, 1.92vw);
+}
+#missionCard progress#bossLife {
+  appearance: none;
+  display: block;
+  width: 80%;
+  height: 1.2vh;
+  margin: 1vh auto 0;
+  overflow: hidden;
+  overflow: clip;
+  border: 0 solid;
+  border-radius: 12px;
+  background: #161337;
+  --fill: linear-gradient(90deg, #09d3f5, #bcfff4);
+}
+.duel #missionCard progress#bossLife {
+  --fill: linear-gradient(90deg, #ff267e, #ffcf42);
+}
+#bossLife::-webkit-progress-bar {
+  background: transparent;
+}
+#bossLife::-webkit-progress-value {
+  background: var(--fill);
+  border-radius: 12px;
+}
+#bossLife::-moz-progress-bar {
+  background: var(--fill);
+  border-radius: 12px;
+}
+#fiction #weapon {
+  position: absolute;
+  top: max(54px, 16vh);
+  left: var(--l);
+  color: #ffeb89;
+  background: #111245e8;
+  border-color: #ffe67899;
+}
+.duel #fiction #weapon {
+  top: calc(max(54px, 16vh) + max(47px, 11vh));
+}
+#earned {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #062244dc;
+  color: #8bfff0;
+  border: 1px solid #61ffe7aa;
+  border-radius: 3vh;
+  padding: 0.4em 0.92em;
+  text-align: center;
+  font-weight: 750;
+  font-size: 0.9em;
+}
+.saga .nextAction {
+  border-color: #fff575 !important;
+  box-shadow:
+    0 0 0 3px #ffba24,
+    0 0 5vh #ffb516a6,
+    inset 0 0 4vh #ffa52a66 !important;
+}
+.saga .nextAction:after {
+  position: absolute;
+  bottom: 105%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: bold 3vh system-ui;
+  background: #ffdf48;
+  color: #19173d;
+  border-radius: 4vh;
+  padding: 0.22em 0.68em;
+  white-space: nowrap;
+}
+#fire.nextAction:after {
+  content: "FIRE";
+}
+#boost.nextAction:after {
+  content: "BOOST";
+}
+#mag.nextAction:after {
+  content: "PULL";
+}
+.saga #name {
+  max-width: 47%;
+  text-align: center;
+  letter-spacing: 0.09em;
+  font-size: min(2.8vh, 1.5vw);
+}
+.saga #load {
+  white-space: nowrap;
+  font-size: 0.85em;
+}
+.saga #tip {
+  max-width: 51vw;
+}
+.saga.duel .cargo {
+  visibility: hidden;
+}
+.saga #name {
+  width: 47vw;
+  white-space: nowrap;
+  font-size: min(2.6vh, 1.36vw);
+}
+#routeReadout {
+  position: absolute;
+  right: var(--r);
+  top: 15%;
+  font-size: 0.86em;
+  border: 1px solid #ffc87877;
+  background: #210e43cd;
+  color: #ffdb7d;
+  padding: 0.6em 0.9em;
+  border-radius: 1em;
+}
+#stick.nextAction:after {
+  content: "STEER";
+}
+#journey {
+  position: absolute;
+  top: 9vh;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  padding: 0.45em 1.2em;
+  white-space: nowrap;
+  color: #fff;
+  background: #090f3bd9;
+  border-radius: 1em;
+  font: 650 min(3vh, 1.65vw) system-ui;
+}
+#journey progress {
+  display: block;
+  margin: 0.22em auto 0;
+  height: 0.6em;
+  width: 100%;
+  accent-color: #24ffeb;
+}
+#classicWeapon {
+  position: absolute;
+  left: var(--l);
+  top: max(54px, 16vh);
+  margin: 0;
+  border-radius: 100px;
+  background: #131343ea;
+  color: #ffe487;
+  border: 1px solid #ffd28499;
+  font-size: 0.91em;
+  min-height: 44px;
+  padding-inline: 1em;
+  pointer-events: auto;
+}
+#classicWeapon[hidden] {
+  display: none;
+}
+main #classicWeapon{top:calc(max(15vh,54px) + max(46px,12vh));min-height:44px}

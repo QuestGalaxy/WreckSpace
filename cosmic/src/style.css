@@ -246,7 +246,7 @@ dialog {
   text-align: center;
   touch-action: pan-y;
 }
-dialog::backdrop {
+dialog:where(:not(#bridge))::backdrop {
   background: #05062288;
   backdrop-filter: blur(6px);
 }

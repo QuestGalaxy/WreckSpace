@@ -4,7 +4,7 @@
 
 ## First flight
 
-- **Classic** — Hold Fire to mine, pull distant cubes with the lightning bolt, then line up with the runway at Sunset Port to sell your cargo.
+- **Classic** — Hold Fire on the gold seam until you have eight cubes. Choose **Build → Return & unload → Construct** to restore the refinery. The lightning bolt pulls distant cubes. You can also fly the original route to Sunset Port.
 - **Story** — Break the asteroid, take out the pirate and follow the highlighted control to activate the signal. Choose a run upgrade at each of the first two gates, then select a boss power at the third. Rescue the stranded pilot for an extra shield.
 - **Routes** — Choose Free Flight to explore the galaxy, [practice Honeycore Adventure](https://wreckspace-arcade.vercel.app/#adventure) or [fight Honey Titan](https://wreckspace-arcade.vercel.app/#titan). Practice leaves your campaign and wallet untouched.
 - **Hangar** — Compare ships and take a test flight before choosing one. Open **Upgrades** to refit an owned ship and see the five best Story scores on this device.
@@ -62,3 +62,24 @@ The scripts exercise mobile layouts and digital audio output in WebKit. Check ha
 ## License
 
 WreckSpace uses the [ISC license](../LICENSE). Three.js is distributed under its [MIT license](THREE-LICENSE.txt). Orbitron and Russo One retain their [SIL Open Font License notices](public/fonts.txt).
+
+
+## Classic · Haven and the five galaxies
+
+Use **Base** in flight to see stored materials and your next construction project. Returning converts the current hold into credits and building materials. Direct core bonuses go into storage as soon as the seam breaks. The fourth project deploys Pip, your first collector. Choose **Fleet** to change escorts, and **Ship** for parts and mirrored wing blocks after building the research lab.
+
+Open **Galaxy** to change systems without unloading. Break a core in five different systems of the same galaxy to face its guardian. The warp gate opens Ember Reach. Defeat the Forge Serpent and Mirror Queen in turn to reach Glass Ocean and Event Horizon. Rebuild the Cosmic Ark to reach Starfall. Red sectors have hostile encounters. Find lost cargo in **Journal** and break the marked wreck. Progress and cargo stay in this browser. A reload starts a new flight from Cloudfall.
+
+### Equipment and the Cosmic Ark
+
+The first core fits a drill automatically. **Base → Loot** lets you compare equipment, swap one of four slots, recycle spares and spend shards on tuning. Your inventory protects equipped parts and holds 24 items. Use **Ship** to choose camera and graphics settings. The throttle cycles through Cruise, Fast and Hold. A boost still works while holding position.
+
+Visit **Cosmic Ark** to check construction progress. Discover ancient technology at wrecks and vaults in different systems. Rescue engineers and collect legendary cores. The fifth phase requires Haven level 10 and all four original guardian trophies. Starfall has nine systems and a fifth guardian. A completed Ark lets you unload cargo in flight.
+
+**City** expands four districts with gold. **Journal → Alliances & events** shows faction standing, allied bonuses and event history. Events are optional and local to your current flight. If you leave the system, your cargo and earned items travel with you.
+
+### Reproduce the mobile checks
+
+Run `npm test` and `npm run build` from `cosmic`. Serve the build with `npx vite preview --port 4174 --strictPort`. With Playwright browsers installed, run `node universe30.mjs` and `WK=1 node universe30.mjs` in another terminal. Use `DEEP=1 node universe30.mjs` for the extended guardian, shipyard and escort checks. That test seeds resources and five surveys in its isolated browser after the normal first flight.
+
+Run `node boost35.mjs` to capture Phantom before and during boost. Run `node odyssey35.mjs` for a fresh Classic save, equipment and persistence. Set `WK=1` to run the latter in WebKit. The optional `DEEP=1` scenario seeds a separate late-game browser save after completing the fresh flight and tests all five Ark construction phases.

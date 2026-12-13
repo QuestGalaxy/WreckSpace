@@ -1,3 +1,4 @@
+import { stat, equipped } from "./legacy";
 import { FlightKit } from "./expedition";
 import { guns, fireSound, Reactions } from "./combat";
 import { Impact } from "./impact";
@@ -24,6 +25,7 @@ export const clamp = (n: number, a: number, b: number) =>
   Math.min(b, Math.max(a, n));
 export const names = ["CLOUDFALL", "HONEYCORE", "PRISM REEF", "SUNSET PORT"];
 export class Game {
+  space?: import("./universe").Universe;
   voyage = new Voyage();
   titans?: Titans;
   expedition() {
@@ -137,7 +139,7 @@ export class Game {
     });
   };
   load() {
-    if (this.titans || this.voyage.outer) return;
+    if (this.space?.id || this.titans || this.voyage.outer) return;
     centers.forEach((z, i) => {
       if (!this.loaded.has(i) && Math.abs(z - this.pos.z) < 125) {
         this.loaded.add(i);
@@ -177,6 +179,7 @@ export class Game {
     return hit;
   }
   breakCells(b: Body, cells: Cell[]) {
+    this.space?.break(this, b, cells);
     for (const c of cells) {
       const p = b.world(c),
         m = ore(c.m);
@@ -210,7 +213,12 @@ export class Game {
     }
   }
   mine(origin: V, d: V, dt: number) {
-    const h = this.titans ? undefined : this.ray(origin, d, 43);
+    let h = this.titans ? undefined : this.ray(origin, d, 43);
+    const target = this.space?.target;
+    if (!h && target && this.space?.c.legacy.assist) {
+      const aim = target.p.clone().sub(this.pos).normalize();
+      if (aim.dot(d) > 0.986) h = this.ray(this.pos, aim, 40);
+    }
     this.held += dt;
     this.charge -= dt;
     if (this.charge > 0) return;
@@ -238,7 +246,8 @@ export class Game {
         : origin.clone().addScaledVector(d, 43);
     const id = this.gun;
     if (id) this.charge *= guns[id].interval / 0.157;
-    this.charge /= this.kit.rate;
+    this.charge /=
+      this.kit.rate * (1 + (this.space ? stat(this.space.c, 1) : 0));
     if (id === 2)
       for (const j of [-2, -1, 1, 2]) {
         const p = start.clone();
@@ -261,6 +270,9 @@ export class Game {
         });
       }
     const mega =
+      (this.space !== undefined &&
+        ++this.space.od.shot % 5 === 0 &&
+        (equipped(this.space.c, 0)?.rank ?? 0) >= 4) ||
       this.heavy ||
       id === 5 ||
       (++this.powers.volleys % 4 === 0 && this.powers.active.has("mega"));
@@ -315,7 +327,7 @@ export class Game {
         m: ore(h.cell.m) || "ice",
         big: false,
       });
-      if (h.body.fixed) continue;
+      if (h.body.fixed || this.space?.hit(this, h.body, h.cell)) continue;
       this.arcade.hit();
       const id = shot.gun ?? 0,
         extra = this.reactions.hit(id, h.point);
@@ -368,7 +380,10 @@ export class Game {
       b,
       b.dig(
         h.cell,
-        radius ?? (wide ? (strength(h.cell.m) > 0.2 ? 1.8 : 2.35) : 0.01),
+        (radius ?? (wide ? (strength(h.cell.m) > 0.2 ? 1.8 : 2.35) : 0.01)) *
+          (1 +
+            (this.space ? stat(this.space.c, 0) : 0) +
+            (this.space?.c.modules[5] ?? 0) * 0.1),
       ),
     );
     const { pieces, dust } = b.split(
@@ -454,12 +469,13 @@ export class Game {
       if (a.taken) continue;
       if (
         !a.start &&
-        this.hold.items.length + flying < 80 &&
+        this.hold.items.length + flying < this.hold.limit &&
         flying < 32 &&
         a.p.distanceToSquared(this.pos) <
           (this.powers.vortex
             ? 70
-            : (this.model === 2 ? 1.2 : this.model === 5 ? 1.5 : 1) *
+            : (this.space?.pickup ?? 1) *
+              (this.model === 2 ? 1.2 : this.model === 5 ? 1.5 : 1) *
               (this.powers.active.has("gravity") ? 1.6 : 1) *
               (this.pull > 0
                 ? 42 + this.arcade.levels[1] * 7
@@ -616,7 +632,9 @@ export class Game {
       this.voyage.auto = this.voyage.lock = false;
     this.voyage.steer(this, dt);
     const precision =
-      (input.fire || keys.has("Space") ? 0.46 : 1) * this.kit.thrust;
+      (input.fire || keys.has("Space") ? 0.46 : 1) *
+      this.kit.thrust *
+      (1 + (this.space?.c.modules[0] ?? 0) * 0.045);
     const manual = (a: number) =>
       Math.sign(a) * Math.pow(clamp((Math.abs(a) - 0.06) / 0.94, 0, 1), 1.34);
     this.turn += (manual(x) * precision - this.turn) * 0.32;
@@ -635,33 +653,43 @@ export class Game {
       firing = this.fireQueued || input.fire || keys.has("Space"),
       near = this.ray(this.pos, d, 9);
     const speed =
-      this.voyage.free && !this.dash && !firing
-        ? this.voyage.cruise === 3
-          ? -4
-          : this.voyage.cruise === 0
-            ? 0
-            : this.voyage.cruise === 2
-              ? 8.4
-              : this.pos.z < -397
-                ? 2.7
-                : 3.7
-        : this.zone === 3 && this.pos.z < -397
-          ? 1.9
-          : this.dash > 0
-            ? 11
-            : firing
-              ? !this.voyage.free && !near
-                ? 1.75
-                : !this.voyage.free &&
-                    this.broken &&
-                    this.zone === 1 &&
-                    this.fractureTime <= 0
-                  ? 0.82
-                  : 0
-              : near && !near.body.fixed
-                ? 0.48
-                : 2.13 + Math.hypot(x, y) * 1.6;
-    this.speed += (speed - this.speed) * dt * 5;
+      this.space &&
+      !this.dash &&
+      (this.space.od.throttle === 0 || (near && near.t < 3.8))
+        ? 0
+        : this.voyage.free && !this.dash && !firing
+          ? this.voyage.cruise === 3
+            ? -4
+            : this.voyage.cruise === 0
+              ? 0
+              : this.voyage.cruise === 2
+                ? 8.4
+                : this.pos.z < -397
+                  ? 2.7
+                  : 3.7
+          : this.zone === 3 && this.pos.z < -397
+            ? 1.9
+            : this.dash > 0
+              ? 11
+              : firing
+                ? !this.voyage.free && !near
+                  ? 1.75
+                  : !this.voyage.free &&
+                      this.broken &&
+                      this.zone === 1 &&
+                      this.fractureTime <= 0
+                    ? 0.82
+                    : 0
+                : near && !near.body.fixed
+                  ? 0.48
+                  : 2.13 + Math.hypot(x, y) * 1.6;
+    this.speed +=
+      (speed *
+        (this.space?.od.throttle === 2 && !this.dash && !firing ? 2.15 : 1) *
+        (1 + (this.space?.c.modules[1] ?? 0) * 0.085) -
+        this.speed) *
+      dt *
+      5;
     hum(this.speed);
     const next = this.pos
       .clone()
@@ -709,21 +737,33 @@ export class Game {
       this.voyage.cruise = 0;
       this.speed = this.dash = 0;
       this.arcade.notify("Auto paused • Clear the path");
+    } else if (
+      blocked &&
+      this.space &&
+      (!this.space.hazard || (!this.dash && Math.abs(this.speed) < 4))
+    ) {
+      // A wing brushing a vein while coasting should never drain the shield.
+      this.speed = this.dash = 0;
     } else if (blocked) {
       if (!this.hurt) {
-        const impactDamage = (this.model === 6 ? 10 : 20) * this.kit.armor;
-        this.hp -= impactDamage;
+        const impactDamage =
+          (this.model === 6 ? 10 : 20) *
+          this.kit.armor *
+          (1 - (this.space?.c.modules[3] ?? 0) * 0.1);
+        this.hp -=
+          impactDamage * (1 - (this.space ? stat(this.space.c, 3) : 0));
         this.hurt = 1.35;
         note(155, 34, 0.42, 0.13, "triangle");
         if (vibe) navigator.vibrate?.(28);
         this.arcade.notify("Shield −" + Math.round(impactDamage));
-        if (this.hp <= 0) {
+        if (this.hp <= 0 && this.space) this.space.loss(this);
+        else if (this.hp <= 0) {
           this.hp = 100;
           this.pos.copy(this.safe);
           this.prev.copy(this.safe);
           this.hurt = 2.8;
           this.arcade.notify("Shield restored · Cargo and position saved", 2.6);
-        } else this.pos.copy(this.safe);
+        } else if (!this.space) this.pos.copy(this.safe);
       }
       this.speed = 0;
       this.dash = 0;
@@ -732,6 +772,7 @@ export class Game {
       this.pos.copy(next);
     }
     if (
+      !this.space?.id &&
       !this.ring &&
       Math.abs(this.pos.z + 42) < 0.3 &&
       Math.hypot(this.pos.x, this.pos.y) < 5.6
@@ -741,6 +782,7 @@ export class Game {
       note(140, 1040, 0.7);
     }
     if (
+      !this.space?.id &&
       Math.abs(this.pos.z + 425) < 2 &&
       Math.abs(this.pos.x) < 4.8 &&
       this.pos.y > -1.4 &&
@@ -791,7 +833,13 @@ export class Game {
     this.firing = firing;
     this.advanceShots(dt);
     if (firing)
-      this.mine(this.pos.clone().addScaledVector(offset, this.follow), d, dt);
+      this.mine(
+        this.space?.c.legacy.cockpit
+          ? this.pos
+          : this.pos.clone().addScaledVector(offset, this.follow),
+        d,
+        dt,
+      );
     else {
       this.charge = this.held = 0;
     }

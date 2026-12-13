@@ -2,7 +2,7 @@ import { honey, Body, tree, rng, M } from "./vox";
 import { Vector3 as V } from "three";
 import type { Ore } from "./economy";
 export const centers = [-42, -150, -285, -425];
-function island(p: V, s: number, r: number, reef = false) {
+export function island(p: V, s: number, r: number, reef = false) {
   const b = new Body(p, s),
     rand = rng(421 + r);
   for (let x = -r; x <= r; x++)
@@ -48,7 +48,7 @@ function island(p: V, s: number, r: number, reef = false) {
     }
   return b;
 }
-function house(b: Body, x: number, y: number, z: number) {
+export function house(b: Body, x: number, y: number, z: number) {
   b.box(x - 3, y, z - 2, 7, 5, 5, "cream");
   b.box(x - 1, y, z + 1, 2, 3, 2, "wood");
   for (const s of [-2, 2]) b.box(x + s, y + 2, z + 3, 1, 2, 1, "hot");
@@ -56,7 +56,7 @@ function house(b: Body, x: number, y: number, z: number) {
     b.box(x - 4 + a, y + 5 + a, z - 3, 9 - a * 2, 1, 7, a % 2 ? "ruby" : "red");
   b.box(x + 2, y + 6, z - 1, 1, 4, 1, "white");
 }
-function tower(b: Body, x: number, z: number, mill = false) {
+export function tower(b: Body, x: number, z: number, mill = false) {
   b.box(x - 2, 1, z - 2, 5, 10, 5, "white");
   for (let i = 0; i < 8; i++) {
     const r = [3, 4, 5, 5, 5, 5, 4, 2][i];
@@ -74,7 +74,7 @@ function tower(b: Body, x: number, z: number, mill = false) {
   b.put(x, 22, z, "hot");
   if (mill) b.box(x - 1, 8, z + 2, 3, 3, 2, "ruby");
 }
-function crystal(b: Body, x: number, y: number, z: number, h: number, m: M) {
+export function crystal(b: Body, x: number, y: number, z: number, h: number, m: M) {
   b.box(x, y, z, 2, h, 2, m);
   b.box(x + 2, y, z + 1, 1, Math.ceil(h * 0.55), 1, "ice");
   b.box(x - 1, y, z + 2, 1, Math.ceil(h * 0.38), 1, "aqua");

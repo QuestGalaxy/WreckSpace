@@ -1149,3 +1149,301 @@ test("V23 a delivered convoy earns one extra shield at exactly 2000 points",()=>
   assert.equal(convoyShields(true,1999),1);
   assert.equal(convoyShields(true,2000),2);
 });
+
+import {
+  colony,
+  craft as fabricate,
+  access,
+  materials,
+  tier,
+  credit,
+} from "./src/colony";
+import { Universe } from "./src/universe";
+test("V24 · crafting is atomic, ordered and unlocks Pip once", () => {
+  const c = colony();
+  assert.equal(fabricate(c, "build", 0), false);
+  credit(c, materials(Array(8).fill("amber"), 0));
+  assert.equal(fabricate(c, "build", 0), true);
+  assert.equal(c.bank[0], 0);
+  assert.equal(fabricate(c, "build", 0), false);
+  assert.equal(fabricate(c, "gear", 0), false);
+  c.bank.fill(20000);
+  for (let i = 1; i < 10; i++) assert.ok(fabricate(c, "build", i));
+  assert.deepEqual(c.active, [0]);
+  assert.deepEqual(c.fleet, [0]);
+  for (let j = 0; j < 8; j++) {
+    for (let i = 0; i < 4; i++) assert.ok(fabricate(c, "gear", j));
+    assert.equal(fabricate(c, "gear", j), false);
+  }
+  assert.equal(tier(c), 4);
+});
+test("V25 · returning to a wreck refunds lost resources exactly once", () => {
+  const c = colony(),
+    g = new Game(),
+    u = new Universe(c, 3, () => {});
+  g.hold.items = Array(40).fill("aqua");
+  u.loss(g);
+  assert.equal(g.hold.items.length, 28);
+  assert.equal(c.lost.length, 12);
+  u.start(g);
+  const b = u.event!;
+  const core = b.cells.get(key(0, 0, 0))!;
+  u.break(g, b, [core]);
+  assert.equal(c.lost.length, 0);
+  const snapshot = c.bank.slice();
+  u.break(g, b, [core]);
+  assert.deepEqual(c.bank, snapshot);
+  assert.ok(c.bank[2] >= 12);
+});
+test("V26 · drill first seam and unlock a refinery from flight drops", () => {
+  const c = colony(),
+    g = new Game(),
+    u = new Universe(c, 0, () => {});
+  u.start(g);
+  input.fire = true;
+  try {
+    for (let j = 0; j < 350; j++) {
+      g.step(1 / 60, 1, false);
+      u.tick(g, 1 / 60);
+    }
+  } finally {
+    input.fire = false;
+  }
+  assert.ok(c.surveyed.includes(0));
+  assert.ok(g.hold.items.length >= 8);
+  credit(c, materials(g.hold.items, 0));
+  assert.ok(fabricate(c, "build", 0));
+});
+test("V27 · signals rotate and the safe belt excludes pirates", () => {
+  const c = colony(),
+    g = new Game(),
+    u = new Universe(c, 0, () => {});
+  for (let i = 0; i < 6; i++) {
+    u.signal(g);
+    assert.notEqual(u.eventId, 2);
+  }
+  const h = new Universe(c, 3, () => {});
+  const kinds = new Set();
+  for (let i = 0; i < 6; i++) {
+    h.signal(g);
+    kinds.add(h.eventId);
+  }
+  assert.equal(kinds.size, 6);
+});
+test("V28 · collector reaches beyond ship magnet", () => {
+  const c = colony(),
+    g = new Game(),
+    u = new Universe(c, 0, () => {});
+  g.add(new V(44, 0, 0), "aqua");
+  g.collect(1);
+  assert.equal(g.hold.items.length, 0);
+  c.active = [0];
+  for (let i = 0; i < 240; i++) {
+    u.tick(g, 1 / 60);
+    g.collect(1 / 60);
+  }
+  assert.deepEqual(g.hold.items, ["aqua"]);
+});
+test("V30 · surveys gate guardians, victory opens the next galaxy", () => {
+  const c = colony();
+  c.level = 8;
+  for (let i = 0; i < 4; i++) {
+    const id = i * 9 + 8;
+    assert.ok(access(c, id));
+    for (let j = 0; j < 5; j++) c.surveyed.push(i * 9 + j);
+    assert.equal(access(c, id), "");
+    const g = new Game(),
+      u = new Universe(c, id, () => {});
+    u.start(g);
+    const b = u.enemy!,
+      cell = b.cells.get(key(0, 0, 8))!;
+    for (let j = 0; j < 90 && u.enemy; j++) u.hit(g, b, cell);
+    assert.ok(c.trophies.includes(i));
+    assert.equal(u.enemy, undefined);
+  }
+});
+test("V30 · every destination generates distinct terrain, aims and surveys", () => {
+  const c = colony();
+  for (let id = 0; id < 36; id++) {
+    const g = new Game(),
+      u = new Universe(c, id, () => {});
+    u.start(g);
+    assert.ok(g.bodies.length >= 13);
+    const target = u.target!;
+    assert.ok(target.cells.size);
+    if (id % 9 === 8) continue;
+    const hit = g.ray(g.pos, g.forward, 36);
+    assert.equal(hit?.body === target, true, "Spawn lane " + id);
+    const core = target.cells.get(key(0, 0, 0))!;
+    u.break(g, target, [core]);
+    assert.ok(c.surveyed.includes(id));
+  }
+  assert.equal(c.visited.length, 36);
+});
+test("V25 · 4 km of deep space travel keeps nearby bodies bounded", () => {
+  const g = new Game(),
+    c = colony(),
+    u = new Universe(c, 4, () => {});
+  u.start(g);
+  for (let i = 0; i < 70; i++) {
+    g.pos.x += 60;
+    for (let j = 0; j < 8; j++) u.tick(g, 1 / 60);
+    assert.ok(g.bodies.length < 35);
+    assert.ok(u.sites.size <= 28);
+  }
+});
+test("V24-28 · unlock Pip only with material actually collected from flight", () => {
+  const c = colony();
+  input.fire = true;
+  try {
+    for (let i = 0; i < 8 && c.level < 4; i++) {
+      const g = new Game(),
+        u = new Universe(c, i % 3, () => {});
+      u.start(g);
+      for (let j = 0; j < 380; j++) {
+        g.step(1 / 60, 1, false);
+        u.tick(g, 1 / 60);
+      }
+      credit(c, materials(g.hold.items, c.level));
+      c.runs++;
+      while (c.level < 4 && fabricate(c, "build", c.level)) {}
+    }
+  } finally {
+    input.fire = false;
+  }
+  assert.deepEqual(c.active, [0], JSON.stringify(c.bank));
+});
+test("V30 · coasting into Caldera stops safely even with an escort", () => {
+  const c = colony(),
+    g = new Game(),
+    u = new Universe(c, 12, () => {});
+  c.active = [0, 1];
+  u.start(g);
+  for (let i = 0; i < 1050; i++) {
+    g.step(1 / 60, 1, false);
+    u.tick(g, 1 / 60);
+  }
+  assert.equal(g.hp, 100);
+  assert.equal(c.lost.length, 0);
+  assert.ok(u.event);
+});
+
+import {
+  award,
+  level as shipLevel,
+  stage as hullStage,
+  stat,
+  assemble,
+  salvage,
+  forge,
+  district,
+} from "./src/legacy";
+import { act35 } from "./src/legacyUI";
+test("V31 · core fault separates substantial rotating fragments and grants loot once", () => {
+  const g = new Game(),
+    c = colony(),
+    u = new Universe(c, 1, () => {});
+  const b = u.add(g, new V(0, 0, -19), 5, 35);
+  g.space = u;
+  g.impact(
+    { body: b, cell: b.cells.get(key(0, 0, 0))!, point: b.p, t: 0 },
+    true,
+    2,
+  );
+  assert.ok(g.bodies.filter((p) => p.spin && p.cells.size > 100).length >= 2);
+  assert.equal(c.legacy.sequence, 1);
+  u.break(g, b, [{ x: 0, y: 0, z: 0, m: "nova" }]);
+  assert.equal(c.legacy.sequence, 1);
+  assert.ok(stat(c, 0) > 0);
+});
+test("V31 · capped loot protects equipped relics and charges a single tune", () => {
+  const c = colony(),
+    l = c.legacy;
+  for (let i = 0; i < 60; i++) award(c, 0, 1, () => 0.53);
+  assert.ok(l.shards > 0);
+  assert.equal(l.relics.length, 24);
+  assert.equal(salvage(c, 1), false);
+  const before = l.shards,
+    value = stat(c, 0);
+  assert.ok(forge(c, 1));
+  assert.ok(l.shards < before);
+  assert.ok(stat(c, 0) > value);
+  const next = award(c, 2, 7, () => 0);
+  assert.equal(next.rank, 6);
+  act35(c, "fit", next.id);
+  assert.ok(salvage(c, 1));
+  assert.equal(salvage(c, 1), false);
+});
+test("V32 · eight signals complete once and expire without forced travel", () => {
+  for (let i = 0; i < 8; i++) {
+    const g = new Game(),
+      c = colony(),
+      u = new Universe(c, 0, () => {});
+    u.od.begin(u, g, i);
+    if (i === 0) u.od.progress = 3;
+    if (i === 1 || i === 5) {
+      const b = u.enemy!,
+        cell = [...b.cells.values()][0];
+      while (u.enemy) u.hit(g, b, cell);
+    }
+    if (i === 2) g.hold.items = Array(12).fill("aqua");
+    if (i === 3 || i === 7)
+      u.break(g, u.od.objective!, [{ x: 0, y: 0, z: 0, m: "nova" }]);
+    if (i === 4) {
+      u.od.tick(u, g, 1 / 60);
+      g.pos.copy(u.od.whale);
+    }
+    if (i === 6) g.pos.x = 100;
+    u.od.tick(u, g, 1 / 60);
+    u.od.tick(u, g, 1 / 60);
+    assert.deepEqual(c.legacy.finished, [i]);
+    u.od.begin(u, g, i);
+    g.elapsed = u.od.expires + 1;
+    u.od.tick(u, g, 1 / 60);
+    assert.equal(u.od.event, -1);
+    assert.equal(u.id, 0);
+  }
+});
+test("V33 · all seven classes and capped level", () => {
+  const c = colony();
+  for (const [i, n] of [1, 10, 20, 35, 50, 70, 90].entries()) {
+    c.legacy.xp = (n - 1) ** 2 * 3;
+    assert.equal(hullStage(c), i);
+  }
+  c.legacy.xp = 50000;
+  assert.equal(shipLevel(c), 100);
+});
+test("V34 · Starfall unlocks only with all five constructed phases", () => {
+  const c = colony();
+  c.level = 10;
+  c.trophies = [0, 1, 2, 3];
+  c.bank.fill(5000);
+  assert.equal(assemble(c), false);
+  for (let i = 0; i < 12; i++) award(c, i, 10);
+  for (let i = 0; i < 5; i++) {
+    assert.ok(access(c, 36));
+    assert.ok(assemble(c));
+  }
+  assert.equal(assemble(c), false);
+  assert.equal(access(c, 36), "");
+  for (let id = 36; id < 45; id++) {
+    const g = new Game(),
+      u = new Universe(c, id, () => {});
+    u.start(g);
+    assert.ok(u.od.ark?.fixed);
+    assert.ok(u.target?.cells.size);
+    assert.ok(u.name);
+  }
+});
+test("V35 · district and faction costs respect stock and max rank", () => {
+  const c = colony();
+  c.level = 2;
+  assert.equal(district(c, 1), false);
+  c.bank[1] = 150;
+  for (let i = 0; i < 3; i++) assert.ok(district(c, 1));
+  assert.equal(district(c, 1), false);
+  for (let i = 0; i < 7; i++) act35(c, "aid", 0);
+  assert.equal(c.legacy.rep[0], 5);
+  assert.equal(c.bank[1], 0);
+  assert.ok(stat(c, 3) > 0);
+});

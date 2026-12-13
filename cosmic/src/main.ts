@@ -1,3 +1,8 @@
+import { chase } from "./render";
+import { newLegacy } from "./legacy";
+import { Universe } from "./universe";
+import { colony, credit, materials, Colony } from "./colony";
+import { bridge } from "./bridge";
 import { record, traits } from "./expedition";
 import { guns } from "./combat";
 import { Story, selectChapter } from "./story";
@@ -76,7 +81,69 @@ const log: StorySave = opts.story;
 let story: Story | undefined;
 opts.pilot = { ...newPilot(), ...opts.pilot };
 const pilot = opts.pilot as ReturnType<typeof newPilot>;
-const save = () => localStorage.setItem("cosmic", JSON.stringify(opts));
+const save = () => {
+  if (game.space) game.space.c.cargo = game.hold.items.slice();
+  localStorage.setItem("cosmic", JSON.stringify(opts));
+};
+window.addEventListener("pagehide", () => {
+  if (game.space) save();
+});
+const settlement: Colony = (opts.colony = { ...colony(), ...opts.colony });
+settlement.legacy = { ...newLegacy(), ...settlement.legacy };
+function unload() {
+  if (!game.space) return;
+  const items = game.hold.items;
+  if (items.length || game.arcade.bonus) {
+    credit(settlement, materials(items, settlement.level));
+    settlement.legacy.xp += Math.floor(items.length / 4);
+    settlement.bank[0] +=
+      (settlement.legacy.districts[1] + Number(settlement.legacy.rep[1] >= 5)) *
+      Math.floor(items.length / 8);
+    settle(pilot, items, game.broken);
+    opts.cash += game.hold.sell() + game.arcade.bonus;
+    game.arcade.bonus = 0;
+    game.broken = 0;
+    settlement.runs++;
+    save();
+  }
+}
+function travel(id: number, dock = false) {
+  const old = game;
+  game = new Game();
+  equipShip(game);
+  game.arcade.levels = opts.levels;
+  game.gun = old.gun;
+  game.hold = old.hold;
+  game.arcade.bonus = old.arcade.bonus;
+  game.broken = old.broken;
+  new Universe(settlement, id, save).start(game, dock);
+  if (!dock) game.load();
+  clear();
+  acc = 0;
+  last = performance.now();
+  el("active").replaceChildren();
+  render(game, 1);
+  hud(game);
+}
+function command() {
+  if (!game.space || paused || game.dock || dialogOpen()) return;
+  save();
+  clear();
+  game.fireQueued = game.firing = false;
+  sound(false);
+  bridge(
+    () => game,
+    travel,
+    unload,
+    save,
+    () => {
+      playAudio();
+      resize();
+      last = performance.now();
+    },
+    () => openAtlas(1),
+  );
+}
 const view = new View(),
   { renderer, camera, scene, cubes, lights } = view,
   canvas = renderer.domElement;
@@ -234,6 +301,12 @@ const atlas = new Atlas(
   () => game,
   (i) => {
     if (home?.active) el("fly").click();
+    if (game.space) {
+      unload();
+      game = new Game();
+      equipShip(game);
+      game.arcade.levels = opts.levels;
+    }
     game.voyage.jump(game, i);
     started = true;
     route.hidden = el("primeRoute").hidden = el("expedition").hidden = true;
@@ -390,7 +463,9 @@ draft.onclose = () => {
   if (document.hidden || innerWidth < innerHeight) pause();
   else if (started) playAudio();
 };
-const dialogOpen = () => !!story && (el("novel") as HTMLDialogElement).open;
+const dialogOpen = () =>
+  !!document.querySelector("#bridge[open]") ||
+  (!!story && (el("novel") as HTMLDialogElement).open);
 function pause() {
   if (game.dock || home?.active || paused || dialogOpen()) return;
   paused = true;
@@ -436,6 +511,7 @@ function restart() {
     exitTrial();
     return;
   }
+  if (game.space) save();
   game = flight();
   equipShip(game);
   el("active").replaceChildren();
@@ -480,6 +556,8 @@ el("sell").onclick = () => {
   if (!game.dock) return;
   if (sold) return;
   sold = true;
+  if (game.space)
+    credit(settlement, materials(game.hold.items, settlement.level));
   settle(pilot, game.hold.items, game.broken);
   opts.cash += game.hold.sell() + game.arcade.bonus;
   if (!quick && !game.voyage.free)
@@ -542,6 +620,8 @@ let drawingWidth = 0,
   drawingHeight = 0,
   drawingRatio = 0;
 function resize() {
+  if (settlement.legacy.profile)
+    quality = [0, 2, 1, 0][settlement.legacy.profile];
   const w = innerWidth,
     h = innerHeight;
   camera.aspect = w / h;
@@ -563,7 +643,10 @@ visualViewport?.addEventListener("resize", resize);
 resize();
 window.onblur = pause;
 document.onvisibilitychange = () => {
-  if (document.hidden && started) pause();
+  if (document.hidden && started) {
+    if (game.space) save();
+    pause();
+  }
 };
 canvas.addEventListener("webglcontextlost", (e) => {
   e.preventDefault();
@@ -614,6 +697,16 @@ bind(
     if (id === "left" || id === "KeyQ") game.evade(-1);
     if (id === "right" || id === "KeyR") game.evade(1);
     if (id === "arrow") {
+      if (game.space?.od.event === 4) {
+        const d = game.space.od.whale.clone().sub(game.pos);
+        game.yaw = Math.atan2(-d.x, -d.z);
+        game.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+        return;
+      }
+      if (game.space?.target) {
+        game.space.focus(game);
+        return;
+      }
       const dir = new V(
         -game.pos.x,
         -game.pos.y,
@@ -628,7 +721,9 @@ bind(
     if (id === "boost" && !game.boost) {
       game.impactFX.startDash(game.elapsed);
       game.kit.boost(game, input.x || -game.bank);
-      game.dash = game.model === 1 ? 2 : 1.6;
+      game.dash =
+        (game.model === 1 ? 2 : 1.6) *
+        (game.space && settlement.level >= 2 ? 1.25 : 1);
       game.boost =
         (6 - opts.levels[0] * 0.75 - Number(game.model === 3)) /
         game.kit.thrust;
@@ -669,6 +764,7 @@ function hud(g: Game) {
         : jobs[i]
           ? jobs[i][0] + " " + pilot.progress[i] + "/" + jobs[i][2]
           : "Galaxy");
+    if (!g.space) el("navMap").setAttribute("aria-label", "Galaxy map");
     el("navMap").onclick = () => openAtlas(ready >= 0 ? 1 : 0);
     document.body.classList.toggle("exploring", v.free && !v.trial);
     el("cruise").hidden = !v.free || v.trial;
@@ -777,10 +873,10 @@ function hud(g: Game) {
     ][r.ammo];
     el("aim").hidden = !!r.transition || r.stage === 4;
   }
-  el("load").innerText = g.hold.items.length + "/80";
+  el("load").innerText = g.hold.items.length + "/" + g.hold.limit;
   el("hp").innerText = String(Math.round(g.hp));
   el("shield").style.width = g.hp + "%";
-  el("bar").style.width = g.hold.items.length * 1.25 + "%";
+  el("bar").style.width = (g.hold.items.length * 100) / g.hold.limit + "%";
   el("cash").innerText = opts.cash.toLocaleString("en-US");
   el("compass").style.backgroundPositionX = g.yaw * 100 + "px";
   el("mag").style.setProperty(
@@ -800,6 +896,8 @@ function hud(g: Game) {
   el("top").style.boxShadow = g.hurt > 1 ? "inset 0 12px 25px #ff385888" : "";
   const target = new V(0, 0, centers[g.zone]);
   if (g.zone < 3 && target.z > g.pos.z - 1) target.z = centers[g.zone + 1];
+  if (g.space?.target) target.copy(g.space.target.p);
+  if (g.space?.od.event === 4) target.copy(g.space.od.whale);
   target.sub(g.pos).applyQuaternion(g.rot.invert());
   const a = el("arrow"),
     angle = Math.atan2(
@@ -816,7 +914,52 @@ function hud(g: Game) {
   a.style.transform = "translate(-50%, -50%) rotate(" + angle + "rad)";
   const classic = started && !story && !g.titans && !g.voyage.free && !g.dock;
   el("journey").hidden = el("classicWeapon").hidden = !classic;
-  if (classic) {
+  el("reward35").hidden = true;
+  const controls = el("pilotControls");
+  controls.hidden = !(classic && g.space);
+  document.body.classList.toggle(
+    "cockpit",
+    !!(classic && g.space && settlement.legacy.cockpit),
+  );
+  if (classic && g.space) {
+    const u = g.space,
+      [label, n, total] = u.objective(g);
+    el("region").textContent = u.name.toUpperCase();
+    el("pace").textContent = ["Ⅱ Hold", "› Cruise", "» Fast"][u.od.throttle];
+    el("pace").onclick = () => {
+      u.od.throttle = (u.od.throttle + 1) % 3;
+      el("pace").textContent = ["Ⅱ Hold", "› Cruise", "» Fast"][u.od.throttle];
+    };
+    el("reward35").textContent =
+      g.elapsed < u.od.until ? u.od.toast : u.od.caption(g);
+    el("reward35").hidden = !el("reward35").textContent;
+
+    el("journey").querySelector("span")!.textContent = label;
+    const progress = el("journey").querySelector("progress")!;
+    progress.max = total;
+    progress.value = n;
+    progress.setAttribute("aria-label", label);
+    el("classicWeapon").textContent = guns[g.gun].name + " ⇄";
+    el("navMap").textContent =
+      n === total && !u.enemy && settlement.level < 10 ? "◆ Build" : "✦ Base";
+    el("navMap").classList.toggle(
+      "ready",
+      n === total && !u.enemy && settlement.level < 10,
+    );
+    el("navMap").setAttribute("aria-label", "Base, galaxy and fleet");
+    el("navMap").onclick = command;
+    if (!u.target && u.od.event !== 4) a.hidden = true;
+    el("tip").hidden = false;
+    el("tip").textContent = g.arcade.timer
+      ? g.arcade.message
+      : u.event || u.rift || u.od.event >= 0
+        ? u.hint
+        : n === total && !u.enemy && settlement.level < 10
+          ? "Tap Build · Return & unload"
+          : !a.hidden
+            ? "Tap arrow · " + u.hint
+            : u.hint;
+  } else if (classic) {
     const dist = clamp(Math.floor(425 + g.pos.z), 0, 425);
     el("journey").querySelector("span")!.textContent =
       "Sunset Port · " + dist + " m   |   Cargo " + g.hold.value + " credits";
@@ -909,6 +1052,10 @@ function render(g: Game, alpha: number) {
     zone.value = [1, 2, 0, 1, 3, 2, 3][g.voyage.sector - 6];
     biome.value = [4, 5, 2, 3, 1, 3, 0][g.voyage.sector - 6];
   }
+  if (g.space?.id) {
+    zone.value = [0, 1, 2, 1, 2, 0, 3, 3, 1][g.space.sector];
+    biome.value = 1 + ((g.space.galaxy * 2 + g.space.sector) % 5);
+  }
   ship.flex(opts.reduce ? 0 : g.bank, g.dash && !opts.reduce ? 1 : 0);
   ship.position.copy(p);
   ship.quaternion.copy(q);
@@ -930,7 +1077,7 @@ function render(g: Game, alpha: number) {
     );
   }
   const follow =
-    g.follow +
+    Math.max(0.85, g.follow) +
     (opts.reduce
       ? 0
       : Math.min(0.13, Math.max(0, g.speed - 5) * 0.006) +
@@ -972,7 +1119,35 @@ function render(g: Game, alpha: number) {
   camera.rotateX(-Math.atan(0.1 * Math.tan((camera.fov * Math.PI) / 360)));
   if (!opts.reduce)
     camera.rotateZ(g.rumble * Math.sin(t * 108) * 0.045 + g.bank * 0.035);
-  ship.visible = follow > 0.43 && !g.kit.cloak;
+  const cockpit = !!g.space && settlement.legacy.cockpit && !g.space.docked;
+  ship.visible = !cockpit;
+  chase.value.set(
+    p.x,
+    p.y,
+    p.z,
+    !cockpit && !g.space?.docked && !g.titans ? 1 : 0,
+  );
+  if (cockpit) {
+    camera.position.copy(p);
+    camera.quaternion.copy(q);
+  }
+  if (g.space?.docked) {
+    ship.visible = false;
+    const a = opts.reduce ? 0 : Math.sin(t * 0.24) * 0.31;
+    const distance =
+      29 +
+      settlement.level * 1.4 +
+      (settlement.legacy.districts.some(Boolean) ? 10 : 0);
+    camera.position.set(
+      18 * Math.sin(a),
+      11 + settlement.level * 0.5,
+      30 - distance * Math.cos(a),
+    );
+    camera.lookAt(0, -1, 30);
+    camera.rotateY(
+      -Math.atan(0.51 * camera.aspect * Math.tan((camera.fov * Math.PI) / 360)),
+    );
+  }
   if (story?.flying) {
     const field = story.flying.bodies;
     view.sync(story.route || story.help ? [...field, story.survivor] : field);
@@ -999,7 +1174,14 @@ function render(g: Game, alpha: number) {
     el("aim").style.top = 50 - 50 * screen.y + "%";
     view.sync([...g.titans.terrain, ...g.bodies, ...g.titans.warm]);
   } else {
-    const visible = g.bodies.filter((b) => Math.abs(b.p.z - p.z) < 107);
+    const visible =
+      g.space?.docked && g.space.base
+        ? g.bodies
+        : g.bodies.filter((b) =>
+            g.space
+              ? b.p.distanceToSquared(p) < 112 ** 2
+              : Math.abs(b.p.z - p.z) < 107,
+          );
     if (story?.mode === "mission" && (story.route || story.help))
       visible.push(story.survivor);
     view.sync(visible);
@@ -1007,7 +1189,7 @@ function render(g: Game, alpha: number) {
   if (ship.visible)
     for (const s of [-1, 1]) {
       const point = (x: number, y: number, z: number) =>
-        new V(x * s, y, z).applyQuaternion(ship.quaternion).add(p);
+        new V(x * s, y, z).applyQuaternion(ship.quaternion).add(ship.position);
       for (let i = 0; i < 7; i++) {
         const k = i + ((t * (6 + g.speed * 0.55)) % 1);
         const a = point(0.77, -0.14, 2.08 + k * (0.56 + g.speed * 0.025));
@@ -1079,8 +1261,13 @@ function render(g: Game, alpha: number) {
       );
     }
   }
+  if (g.space) {
+    g.space.od.hull.copy(ship.position);
+    g.space.od.rotation.copy(ship.quaternion);
+    g.space.draw(g, view, opts.reduce ? 0 : t);
+  }
   g.kit.draw(g, view, opts.reduce ? 0 : t);
-  if (g.kit.cloak)
+  if (!cockpit && g.kit.cloak)
     for (let j = 0; j < 18; j++) {
       const a = (j * Math.PI) / 9;
       cubes.addOne(
@@ -1211,13 +1398,20 @@ function render(g: Game, alpha: number) {
   if (g.titans instanceof Prime) glow(g.titans, view, opts.reduce ? 0 : t);
   else if (g.titans) drawTitans(g, view, t, opts.reduce);
   else {
-    scenery?.(
-      g,
-      t,
-      quality,
-      !!story?.boss || !!story?.patrol || !!story?.flying,
-    );
-    if (!story?.boss && !story?.patrol && !story?.flying)
+    if (!g.space?.id && !g.space?.docked)
+      scenery?.(
+        g,
+        t,
+        quality,
+        !!story?.boss || !!story?.patrol || !!story?.flying,
+      );
+    if (
+      !g.space?.id &&
+      !g.space?.docked &&
+      !story?.boss &&
+      !story?.patrol &&
+      !story?.flying
+    )
       g.voyage.draw(g, view, opts.reduce);
     story?.draw(g, view, opts.reduce);
   }
@@ -1259,7 +1453,10 @@ function loop(now: number) {
     home.draw(opts.reduce);
     return;
   }
-  if (dialogOpen()) return;
+  if (dialogOpen()) {
+    if (game.space?.docked) render(game, 1);
+    return;
+  }
   if (started && story) {
     score(
       story.i,
@@ -1278,7 +1475,29 @@ function loop(now: number) {
       game.kit.sensitivity = opts.sense;
       game.kit.tick(game, 1 / 60);
       if (story) story.step(game, 1 / 60, opts.sense, opts.vibe);
-      else game.step(1 / 60, opts.sense, opts.vibe);
+      else {
+        if (
+          !game.space &&
+          !game.voyage.free &&
+          !game.titans &&
+          !quick &&
+          lobby
+        ) {
+          game.hold.items = settlement.cargo.slice();
+          new Universe(settlement, 0, save).start(game);
+        }
+        game.step(1 / 60, opts.sense, opts.vibe);
+        if (game.space) {
+          game.space.tick(game, 1 / 60);
+          if (game.space.docked) {
+            unload();
+            travel(0, true);
+            command();
+            acc = 0;
+            return;
+          }
+        }
+      }
       if (!story && !game.titans) {
         game.voyage.tick(game, 1 / 60);
         if (!game.voyage.trial && game.voyage.track(game, pilot)) save();
@@ -1306,6 +1525,10 @@ function loop(now: number) {
       game.loaded.size +
       " sectors • Q" +
       quality;
+    if (settlement.legacy.profile) {
+      frames = [];
+      return;
+    }
     if (
       (frames[90] > (opts.fps === 30 ? 39 : 21) ||
         frames[171] > (opts.fps === 30 ? 52 : 30)) &&

@@ -63,7 +63,7 @@ export function bind(action: (id: string) => void, enabled: () => boolean) {
       return;
     if (
       (e.target as Element).closest(
-        "#classicWeapon,#flightTools,#endTrial,#fiction,#novel",
+        "#pilotControls,#classicWeapon,#flightTools,#endTrial,#fiction,#novel",
       )
     )
       return;
@@ -132,6 +132,12 @@ export function bind(action: (id: string) => void, enabled: () => boolean) {
   window.onpointerup = window.onpointercancel = release;
   document.addEventListener("lostpointercapture", release);
   window.onkeydown = (e) => {
+    if (
+      e.code === "Space" &&
+      enabled() &&
+      !document.querySelector("dialog[open]")
+    )
+      e.preventDefault();
     if (
       document.querySelector("dialog[open]:not(#menu)") ||
       e.repeat ||

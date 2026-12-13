@@ -289,6 +289,24 @@ export const material = new T.ShaderMaterial({
  gl_FragColor=vec4(mix(c,mix(vec3(.29,.32,1.),vec3(.98,.58,.72),smoothstep(2.,3.,zone)),fog*.5),1.);
  }`,
 });
+// Cut only terrain between the chase camera and the hull. Keep ship materials intact.
+export const chase = { value: new T.Vector4() };
+const terrain = new T.ShaderMaterial({
+  uniforms: { ...uniforms, chase },
+  vertexShader: material.vertexShader,
+  fragmentShader:
+    "uniform vec4 chase;\n" +
+    material.fragmentShader.replace(
+      "vec3 N=normalize(n)",
+      `
+ if(chase.w>0.){
+ vec3 v=chase.xyz-cameraPosition;
+ float k=dot(-eye,v)/max(.001,dot(v,v));
+ if(k<1.02 && length(eye+v*k)<3.25)discard;
+ }
+ vec3 N=normalize(n)`,
+    ),
+});
 const axes = [
   [1, 0, 0],
   [0, 1, 0],
@@ -552,7 +570,7 @@ export class View {
           g.dispose();
           continue;
         }
-        const mesh = new T.Mesh(g, material);
+        const mesh = new T.Mesh(g, terrain);
         mesh.layers.enable(1);
         this.scene.add(mesh);
         map.set(k, mesh);

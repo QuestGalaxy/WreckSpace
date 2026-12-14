@@ -1500,3 +1500,21 @@ test("V38 · steering cancels automatic approach", () => {
     input.x = 0;
   }
 });
+
+import { arcadeKeys, assignKey, resolveKey } from "./src/keyboard";
+test("Arcade · arrows steer and the left hand operates tools",()=>{
+ const bindings={...arcadeKeys};
+ const physical=["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyQ","KeyW","KeyE","KeyA","KeyS","KeyD","Space"];
+ assert.deepEqual(physical.map(k=>resolveKey(bindings,k)),["KeyW","KeyS","KeyA","KeyD","KeyQ","ShiftLeft","KeyE","KeyF","KeyR","KeyV","Space"]);
+ assignKey(bindings,Object.keys(bindings),"KeyR","ArrowUp");
+ assert.equal(resolveKey(bindings,"ArrowUp"),"KeyR");
+ assert.equal(resolveKey(bindings,"KeyS"),"KeyW");
+});
+test("Arcade · a tap lifts the ship once and settles while hovering",()=>{
+ const g=new Game(),u=new Universe(colony(),0,()=>{});
+ u.start(g);u.od.throttle=0;
+ const y=g.pos.y;g.hop();
+ for(let i=0;i<24;i++)g.step(1/60,1,false);
+ const top=g.pos.y;assert.ok(top>y+1&&top<y+2);
+ g.step(1/60,1,false);assert.equal(g.pos.y,top);
+});

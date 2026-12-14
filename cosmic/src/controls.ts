@@ -1,3 +1,4 @@
+import { arcadeKeys, assignKey, resolveKey } from "./keyboard";
 import { input, el } from "./input";
 import type { Game } from "./game";
 import { guns } from "./combat";
@@ -17,6 +18,7 @@ export const config = {
   rise: 0,
   dodge: true,
   gyro: false,
+  arcadeBindings: { ...arcadeKeys },
   bindings: {} as Record<string, string>,
 };
 const commands: Record<string, string> = {
@@ -44,24 +46,31 @@ function actionName(code: string) {
   if (config.mode === "Advanced") return commands[code];
   const legacy = config.mode === "Legacy";
   const steering: Record<string, string> = {
-    KeyW: "Pitch up",
+    KeyW: legacy ? "Pitch up" : "Hop / hold to pitch up",
     KeyS: "Pitch down",
     KeyA: "Turn left",
     KeyD: "Turn right",
     Space: "Fire",
     ControlLeft: "",
     KeyQ: "Evade left",
-    KeyE: legacy ? "Magnet" : "Magnet (alternate)",
+    KeyE: legacy ? "Magnet" : "Evade right",
     KeyF: legacy ? "" : "Magnet",
     KeyR: legacy ? "Evade right" : "Scan & face target",
   };
   return steering[code] ?? commands[code];
 }
 
+function activeBindings() {
+  return config.mode === "Arcade" ? config.arcadeBindings : config.bindings;
+}
 export const keyName = (code: string) =>
-  (config.bindings[code] || code)
+  (activeBindings()[code] || code)
     .replace(/^Key|^(Shift|Control)Left$/g, "$1")
-    .replace("Control", "Ctrl");
+    .replace("Control", "Ctrl")
+    .replace("ArrowUp", "↑")
+    .replace("ArrowDown", "↓")
+    .replace("ArrowLeft", "←")
+    .replace("ArrowRight", "→");
 let method = "",
   ps = false;
 function use(next: string) {
@@ -88,6 +97,10 @@ export function consoleSetup(
   photo: () => void,
 ) {
   Object.assign(config, settings);
+  // Import explicit pre-arrow remaps once without assigning two actions to one key.
+  if (!settings.arcadeBindings)
+    for (const [action, key] of Object.entries(config.bindings))
+      assignKey(config.arcadeBindings, Object.keys(commands), action, key);
   use(matchMedia("(pointer:fine)").matches ? "mouse" : "touch");
   window.addEventListener(
     "pointerdown",
@@ -279,11 +292,7 @@ export function consoleSetup(
       e.preventDefault();
       if (!/^(Key[A-Z]|Space|ShiftLeft|ControlLeft|Tab|Arrow\w+)$/.test(e.code))
         return;
-      const other = Object.keys(commands).find(
-        (k) => (config.bindings[k] || k) === e.code,
-      );
-      if (other) config.bindings[other] = config.bindings[code] || code;
-      config.bindings[code] = e.code;
+      assignKey(activeBindings(), Object.keys(commands), code, e.code);
       refresh();
       apply();
       save();
@@ -294,7 +303,8 @@ export function consoleSetup(
   const reset = document.createElement("button");
   reset.textContent = "Reset keys";
   reset.onclick = () => {
-    config.bindings = {};
+    if (config.mode === "Arcade") config.arcadeBindings = { ...arcadeKeys };
+    else config.bindings = {};
     refresh();
     apply();
     save();
@@ -310,10 +320,7 @@ export function consoleSetup(
   apply();
 }
 export function translate(code: string) {
-  const match = Object.keys(config.bindings).find(
-    (k) => config.bindings[k] === code,
-  );
-  return match || (config.bindings[code] ? "" : code);
+  return resolveKey(activeBindings(), code);
 }
 let previous: boolean[] = [],
   lastPulse = 0;
@@ -468,12 +475,12 @@ export function instruments(g: Game) {
       ? ["R2", "L2", "✕", "□", "△", "L1/R1", "Share"]
       : ["RT", "LT", "A", "X", "Y", "LB/RB", "View"]
     : [
-        "LMB",
+        config.mode === "Arcade" ? keyName("Space") : "LMB",
         "RMB",
         keyName("ShiftLeft"),
         keyName(legacy ? "KeyE" : "KeyF"),
         keyName("KeyR"),
-        "1–7",
+        config.mode === "Arcade" ? keyName("KeyV") : "1–7",
         keyName("KeyM"),
       ];
   const id = [
@@ -499,7 +506,7 @@ export function showKeys(back?: () => void) {
     config.mode === "Advanced"
       ? "Use the mouse to steer. Space climbs. Hold left click to fire."
       : "Your ship cruises automatically. Steer with " +
-        ["KeyW", "KeyA", "KeyS", "KeyD"].map(keyName).join(" ") +
+        ["KeyA", "KeyW", "KeyS", "KeyD"].map(keyName).join(" ") +
         " or the mouse. Hold " +
         keyName("Space") +
         " to drill.";
@@ -523,28 +530,47 @@ export function showKeys(back?: () => void) {
     }
     list.append(section);
   }
-  group("Flight", [
-    "KeyW",
-    "KeyS",
-    "KeyA",
-    "KeyD",
-    "KeyQ",
-    "Space",
-    "ControlLeft",
-    "ShiftLeft",
-    "KeyT",
-    ...(config.mode === "Advanced" ? ["KeyE"] : []),
-  ]);
-  group(
-    "Tools & weapons",
-    ["KeyF", "KeyR", "KeyV", ...(config.mode === "Advanced" ? [] : ["KeyE"])],
-    [
-      ["1–7", "Select weapon"],
-      ["Wheel", "Cycle weapons"],
-      ["Left click", "Fire & capture mouse"],
-      ["Right click", "Precision aim"],
-    ],
-  );
+  if (config.mode === "Arcade") {
+    group(
+      "Movement",
+      ["KeyA", "KeyD", "KeyW", "KeyS", "Space", "KeyT"],
+      [
+        ["Left click", "Fire & capture mouse"],
+        ["Right click", "Precision aim"],
+      ],
+    );
+    group(
+      "Actions",
+      ["KeyQ", "ShiftLeft", "KeyE", "KeyF", "KeyR", "KeyV"],
+      [
+        ["1–7", "Select weapon"],
+        ["Wheel", "Cycle weapons"],
+      ],
+    );
+  } else {
+    group("Flight", [
+      "KeyW",
+      "KeyS",
+      "KeyA",
+      "KeyD",
+      "KeyQ",
+      "Space",
+      "ControlLeft",
+      "ShiftLeft",
+      "KeyT",
+      ...(config.mode === "Advanced" ? ["KeyE"] : []),
+    ]);
+    group(
+      "Tools & weapons",
+      ["KeyF", "KeyR", "KeyV", ...(config.mode === "Advanced" ? [] : ["KeyE"])],
+      [
+        ["1–7", "Select weapon"],
+        ["Wheel", "Cycle weapons"],
+        ["Left click", "Fire & capture mouse"],
+        ["Right click", "Precision aim"],
+      ],
+    );
+  }
   group(
     "Navigation",
     ["KeyM", "KeyB", "Tab", "KeyC", "KeyH", "KeyP"],

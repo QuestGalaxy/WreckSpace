@@ -233,7 +233,12 @@ export function bind(
     )
       return;
     const code = remap(e.code);
-    if (e.code === "Tab" || code === "Space" || code === "Tab")
+    if (
+      e.code.startsWith("Arrow") ||
+      e.code === "Tab" ||
+      code === "Space" ||
+      code === "Tab"
+    )
       e.preventDefault();
     if (!code) return;
     keys.add(code);

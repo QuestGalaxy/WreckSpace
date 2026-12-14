@@ -98,6 +98,12 @@ export class Game {
   side = -1;
   turn = 0;
   tilt = 0;
+  private liftSpeed = 0;
+  hop() {
+    if (!this.space || this.liftSpeed > 0.3) return;
+    this.space.approach = undefined;
+    this.liftSpeed = 9;
+  }
   slip = 0;
   dodge = 0;
   vibration = false;
@@ -754,6 +760,11 @@ export class Game {
         new V(1, 0, 0).applyQuaternion(this.rot),
         this.slip * dt * this.kit.thrust,
       );
+    // Apply the hop before the normal collision sweep, even when hovering.
+    if (this.liftSpeed > 0) {
+      next.y += this.liftSpeed * dt;
+      this.liftSpeed = Math.max(0, this.liftSpeed - 30 * dt);
+    }
     if (advanced)
       next.addScaledVector(
         new V(

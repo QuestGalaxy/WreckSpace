@@ -789,6 +789,10 @@ const act = bind(
     if (home?.active || atlas.box.open || dialogOpen()) return;
     if (game.space && !paused) {
       const legacy = config.mode === "Legacy";
+      if (config.mode === "Arcade") {
+        if (id === "KeyW") game.hop();
+        if (id === "KeyE") id = "right";
+      }
       if (id === "KeyT") return el("pace").click();
       if (id === "KeyM" || id === "map") return command(1);
       if (id === "KeyB") return command();

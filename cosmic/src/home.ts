@@ -19,6 +19,8 @@ export class Home {
   selection = chosen();
   selecting = false;
   yaw = 0;
+  orbitPitch = 0;
+  zoom = 1;
   drag?: number;
   craft: Craft;
   stand = new Body(new V(3, -2.48, -1), 0.16);
@@ -129,12 +131,32 @@ export class Home {
     el("expand").onclick = () =>
       document.fullscreenElement ? document.exitFullscreen() : enterScreen();
     const turn = el("turn");
+    let previousY = 0;
+    turn.onwheel = (e) => {
+      if (!this.selecting) return;
+      e.preventDefault();
+      this.zoom = Math.max(
+        0.75,
+        Math.min(1.24, this.zoom * Math.exp(-e.deltaY * 0.001)),
+      );
+    };
+    turn.ondblclick = () => {
+      this.zoom = 1;
+      this.yaw = this.orbitPitch = 0;
+    };
     turn.onpointerdown = (e) => {
+      previousY = e.clientY;
       this.drag = e.clientX;
       turn.setPointerCapture(e.pointerId);
     };
     turn.onpointermove = (e) => {
       if (this.drag !== undefined) {
+        if (this.selecting)
+          this.orbitPitch = Math.max(
+            -1.7,
+            Math.min(0.91, this.orbitPitch + (e.clientY - previousY) * 0.009),
+          );
+        previousY = e.clientY;
         this.yaw += (e.clientX - this.drag) * 0.012;
         this.drag = e.clientX;
       }
@@ -161,6 +183,8 @@ export class Home {
   }
   mode(select: boolean) {
     this.selecting = select;
+    this.orbitPitch = 0;
+    this.zoom = 1;
     this.yaw = 0;
     el("garage").hidden = !select;
     el("front").hidden = select;
@@ -240,11 +264,11 @@ export class Home {
     const ship = this.craft;
     const aspect = Math.min(2.3, camera.aspect);
     ship.scale.setScalar(
-      aspect * ([0.765, 0.71, 0.56, 0.62][this.selection] ?? 0.56),
+      this.zoom * aspect * ([0.765, 0.71, 0.56, 0.62][this.selection] ?? 0.56),
     );
     ship.position.set(aspect * 1.72, 0.39 + 0.16 * Math.sin(t * 1.55), 0);
     ship.rotation.set(
-      0.57 + 0.045 * Math.sin(t),
+      this.orbitPitch + 0.57 + 0.045 * Math.sin(t),
       0.61 + this.yaw + 0.09 * Math.sin(t * 0.66),
       -0.055 + 0.055 * Math.sin(t * 1.2),
       "XYZ",

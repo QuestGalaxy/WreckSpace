@@ -1447,3 +1447,56 @@ test("V35 · district and faction costs respect stock and max rank", () => {
   assert.equal(c.bank[1], 0);
   assert.ok(stat(c, 3) > 0);
 });
+
+test("V38 · a fully protected inventory converts new drops to shards", () => {
+  const c = colony(),
+    l = c.legacy;
+  for (let i = 0; i < 24; i++) award(c, 0, 1, () => 0.55);
+  for (const r of l.relics) act35(c, "favorite", r.id);
+  const ids = l.relics.map((r) => r.id);
+  const shards = l.shards;
+  const drop = award(c, 0, 10, () => 0);
+  assert.equal(l.shards, shards + drop.rank + 1);
+  assert.deepEqual(
+    l.relics.map((r) => r.id),
+    ids,
+  );
+  const spare = ids.find((i) => !l.loadout.includes(i))!;
+  assert.equal(salvage(c, spare), false);
+  act35(c, "favorite", spare);
+  assert.equal(salvage(c, spare), true);
+});
+import { keys } from "./src/input";
+test("V36 · advanced strafe, roll and lift leave the trigger off", () => {
+  const g = new Game();
+  new Universe(colony(), 0, () => {}).start(g);
+  const from = g.pos.clone();
+  try {
+    input.advanced = true;
+    keys.add("KeyD");
+    keys.add("KeyQ");
+    keys.add("Space");
+    for (let i = 0; i < 8; i++) g.step(1 / 60, 1, false);
+    assert.ok(g.pos.x > from.x && g.pos.y > from.y);
+    assert.ok(g.roll > 0);
+    assert.equal(g.firing, false);
+  } finally {
+    keys.clear();
+    input.advanced = false;
+  }
+});
+test("V38 · steering cancels automatic approach", () => {
+  const g = new Game(),
+    u = new Universe(colony(), 0, () => {});
+  u.start(g);
+  u.scan(g);
+  u.approach = u.target;
+  assert.ok(u.approach);
+  try {
+    input.x = 0.6;
+    g.step(1 / 60, 1, false);
+    assert.equal(u.approach, undefined);
+  } finally {
+    input.x = 0;
+  }
+});

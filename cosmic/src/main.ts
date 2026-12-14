@@ -1,3 +1,12 @@
+import {
+  config,
+  consoleSetup,
+  wide,
+  instruments,
+  translate,
+  poll,
+} from "./controls";
+import { levels, passBy } from "./audio";
 import { chase } from "./render";
 import { newLegacy } from "./legacy";
 import { Universe } from "./universe";
@@ -69,6 +78,8 @@ const opts = {
   sense: 1,
   ...JSON.parse(localStorage.getItem("cosmic") || "{}"),
 };
+Object.assign(levels, opts.mix);
+opts.mix = levels;
 opts.music ??= opts.sound;
 mix(opts.sound, opts.music);
 function playAudio() {
@@ -125,7 +136,7 @@ function travel(id: number, dock = false) {
   render(game, 1);
   hud(game);
 }
-function command() {
+function command(page = 0) {
   if (!game.space || paused || game.dock || dialogOpen()) return;
   save();
   clear();
@@ -137,11 +148,14 @@ function command() {
     unload,
     save,
     () => {
-      playAudio();
+      if (innerWidth > innerHeight) playAudio();
       resize();
       last = performance.now();
     },
     () => openAtlas(1),
+    page,
+    ship,
+    opts.reduce,
   );
 }
 const view = new View(),
@@ -626,8 +640,12 @@ function resize() {
     h = innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  const limit = wide() ? [3840, 2880, 2048, 1600][quality] : 1800;
   const ratio =
-    Math.min(devicePixelRatio, 1800 / w, 2) * [1, 0.91, 0.75, 0.6][quality];
+    ((Math.min(devicePixelRatio, limit / w, Math.sqrt(8294400 / (w * h)), 2) *
+      config.scale) /
+      100) *
+    (wide() ? 1 : [1, 0.91, 0.75, 0.6][quality]);
   if (w !== drawingWidth || h !== drawingHeight || ratio !== drawingRatio) {
     renderer.setDrawingBufferSize(w, h, ratio);
     canvas.style.width = w + "px";
@@ -636,8 +654,88 @@ function resize() {
     drawingHeight = h;
     drawingRatio = ratio;
   }
-  if (w < h && started) pause();
+  if (w < h && started) {
+    if (!wide() || story || !game.space) pause();
+    else {
+      clear();
+      sound(false);
+    }
+  } else if (
+    w >= h &&
+    started &&
+    !paused &&
+    document.body.classList.contains("portraitDeck") &&
+    !dialogOpen()
+  )
+    playAudio();
+  document.body.classList.toggle(
+    "portraitDeck",
+    w < h &&
+      wide() &&
+      lobby &&
+      !story &&
+      (!!home?.active || !!game.space) &&
+      !game.dock,
+  );
 }
+let photoActive = false;
+function photo() {
+  if (!paused) pause();
+  if (!menu.open) return;
+  menu.close();
+  photoActive = true;
+  document.body.classList.add("photoMode");
+  render(game, 1);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "WreckSpace.png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  });
+}
+function leavePhoto() {
+  if (!photoActive) return;
+  photoActive = false;
+  document.body.classList.remove("photoMode");
+  menu.showModal();
+}
+window.addEventListener(
+  "keydown",
+  (e) => {
+    if (photoActive) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      leavePhoto();
+    }
+  },
+  true,
+);
+window.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (photoActive) {
+      e.stopImmediatePropagation();
+      leavePhoto();
+    }
+  },
+  true,
+);
+consoleSetup((opts.deck ??= {}), save, resize, settlement.legacy, photo);
+const manage = document.createElement("button");
+manage.id = "manage";
+manage.textContent = "Open command deck";
+document.querySelector("aside")!.append(manage);
+manage.onclick = () => {
+  if (home?.active) el("fly").click();
+  if (!game.space) {
+    game.hold.items = settlement.cargo.slice();
+    new Universe(settlement, 0, save).start(game);
+  }
+  if (paused) resume();
+  command(1);
+};
 window.onresize = resize;
 visualViewport?.addEventListener("resize", resize);
 resize();
@@ -654,9 +752,39 @@ canvas.addEventListener("webglcontextlost", (e) => {
   el("resume").innerText = "Restart graphics";
   el("resume").onclick = () => location.reload();
 });
-bind(
+const act = bind(
   (id) => {
     if (home?.active || atlas.box.open || dialogOpen()) return;
+    if (game.space && !paused) {
+      const legacy = config.mode === "Legacy";
+      if (id === "KeyT") return el("pace").click();
+      if (id === "KeyM" || id === "map") return command(1);
+      if (id === "KeyB") return command();
+      if (id === "Tab" || id === "loot") return command(5);
+      if (id === "KeyC" || id === "camera") {
+        settlement.legacy.cockpit = !settlement.legacy.cockpit;
+        save();
+        return;
+      }
+      if (id === "KeyP") return photo();
+      if (id === "KeyH") {
+        config.hud = config.hud === "Full" ? "Minimal" : "Full";
+        document.body.dataset.hud = config.hud;
+        opts.deck.hud = config.hud;
+        save();
+        return;
+      }
+      if ((id === "KeyR" && !legacy) || id === "scan") {
+        game.space.scan(game);
+        return;
+      }
+      if (id === "KeyF" && !legacy) id = "mag";
+      if (config.mode === "Advanced" && ["KeyQ", "KeyE", "Space"].includes(id))
+        return;
+    }
+    if (id === "KeyE") id = "mag";
+    if (id === "prev" && !game.titans)
+      id = "Digit" + (((game.gun + guns.length - 1) % guns.length) + 1);
     if (/^Digit[1-7]$/.test(id) && !game.titans && !paused) {
       game.gun = Number(id.slice(-1)) - 1;
       if (story) {
@@ -740,6 +868,8 @@ bind(
     !paused &&
     !game.dock &&
     innerWidth > innerHeight,
+  (code) => (game.space ? translate(code) : code),
+  () => config.dodge,
 );
 function humDock() {
   if (opts.sound) note(690, 1380, 0.8);
@@ -748,6 +878,7 @@ function humDock() {
   }, 900);
 }
 function hud(g: Game) {
+  instruments(g);
   if (!g.titans && !story) {
     const v = g.voyage;
     const ready = jobs.findIndex(
@@ -925,8 +1056,11 @@ function hud(g: Game) {
     const u = g.space,
       [label, n, total] = u.objective(g);
     el("region").textContent = u.name.toUpperCase();
-    el("pace").textContent = ["Ⅱ Hold", "› Cruise", "» Fast"][u.od.throttle];
+    el("pace").textContent = u.approach
+      ? "◎ Approach"
+      : ["Ⅱ Hold", "› Cruise", "» Fast"][u.od.throttle];
     el("pace").onclick = () => {
+      u.approach = undefined;
       u.od.throttle = (u.od.throttle + 1) % 3;
       el("pace").textContent = ["Ⅱ Hold", "› Cruise", "» Fast"][u.od.throttle];
     };
@@ -947,7 +1081,7 @@ function hud(g: Game) {
       n === total && !u.enemy && settlement.level < 10,
     );
     el("navMap").setAttribute("aria-label", "Base, galaxy and fleet");
-    el("navMap").onclick = command;
+    el("navMap").onclick = () => command();
     if (!u.target && u.od.event !== 4) a.hidden = true;
     el("tip").hidden = false;
     el("tip").textContent = g.arcade.timer
@@ -1026,6 +1160,7 @@ function hud(g: Game) {
 
 const dolly = new V();
 function render(g: Game, alpha: number) {
+  view.ultra = quality === 0 && wide();
   const p = g.prev.clone().lerp(g.pos, alpha),
     q = g.rot,
     t = time.value;
@@ -1115,6 +1250,7 @@ function render(g: Game, alpha: number) {
     camera.fov += impulse * (g.impactFX.heavy ? 1.35 : 0.34);
     camera.fov += Math.min(1, g.dash * 3) * 2;
   }
+  camera.fov += config.fov - (input.aim || input.padAim ? 9 : 0);
   camera.updateProjectionMatrix();
   camera.rotateX(-Math.atan(0.1 * Math.tan((camera.fov * Math.PI) / 360)));
   if (!opts.reduce)
@@ -1179,7 +1315,7 @@ function render(g: Game, alpha: number) {
         ? g.bodies
         : g.bodies.filter((b) =>
             g.space
-              ? b.p.distanceToSquared(p) < 112 ** 2
+              ? b.p.distanceToSquared(p) < (view.ultra ? 155 : 112) ** 2
               : Math.abs(b.p.z - p.z) < 107,
           );
     if (story?.mode === "mission" && (story.route || story.help))
@@ -1429,9 +1565,10 @@ function render(g: Game, alpha: number) {
     u.power.value = g.fractureTime > 0 ? 1.32 : g.impactFX.heavy ? 0.77 : 0.46;
   }
   view.quality = quality;
-  view.lens.material.uniforms.velocity.value = opts.reduce
-    ? 0
-    : clamp((g.speed - 4) / 7, 0, 1);
+
+  sparks.geometry.setDrawRange(0, view.ultra ? 576 : 288);
+  view.lens.material.uniforms.velocity.value =
+    opts.reduce || !config.blur ? 0 : clamp((g.speed - 4) / 7, 0, 1);
   view.lens.material.uniforms.hit.value = clamp((g.hurt - 1) * 3, 0, 1);
   view.draw();
 }
@@ -1440,10 +1577,31 @@ let last = performance.now(),
   acc = 0,
   frames: number[] = [],
   counter = 0;
+let due = 0;
 function loop(now: number) {
   requestAnimationFrame(loop);
   const ms = now - last;
-  if (ms < (opts.fps === 30 ? 31.8 : 15.3)) return;
+  const period = opts.fps ? 1000 / opts.fps : 0;
+  if (now + 0.75 < due) return;
+  due = period && due > now - period ? due + period : now + period;
+  input.advanced = config.mode === "Advanced";
+  input.lookX = input.lookY = 0;
+  poll(
+    !paused &&
+      !dialogOpen() &&
+      !game.dock &&
+      !home?.active &&
+      innerWidth > innerHeight,
+    act,
+    game,
+    opts.vibe,
+  );
+  if (
+    document.pointerLockElement &&
+    (paused || document.querySelector("dialog[open]"))
+  )
+    clear();
+
   last = now;
   if (paused || game.dock || innerWidth < innerHeight || document.hidden)
     return;
@@ -1504,6 +1662,11 @@ function loop(now: number) {
       }
     }
     acc -= 1 / 60;
+  }
+  if (game.space && counter % 4 === 0) {
+    const od = game.space.od,
+      d = od.convoy.clone().sub(game.pos).applyQuaternion(game.rot.invert());
+    passBy(d.x, game.elapsed >= od.escape ? d.length() : 100);
   }
   render(game, acc * 60);
   if (counter++ % 3 === 0 || game.dock) hud(game);

@@ -364,7 +364,8 @@ export class Titans {
         }
       }
     }
-    g.firing = input.fire || keys.has("Space") || g.fireQueued;
+    g.firing =
+      input.fire || !!input.padFire || keys.has("Space") || g.fireQueued;
     g.fireQueued = false;
     if (g.firing) g.mine(g.pos, g.forward, dt);
     else g.charge = g.held = 0;

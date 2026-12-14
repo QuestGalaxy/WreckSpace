@@ -265,13 +265,13 @@
       </div>
       <label
         >Frame rate<select id="fps">
-          <option>60</option>
+          <option>60</option><option>90</option><option>120</option><option>144</option><option value="0">Unlimited</option>
           <option>30</option>
         </select></label
       ><label>Left-handed<input id="lefty" type="checkbox" /></label
       ><label>Floating stick<input id="dynamic" type="checkbox" /></label>
       <label>Large controls<input id="largePads" type="checkbox" /></label>
-      <p hidden id="buildInfo"></p>
+      <button id="customize">Flight deck</button><button id="photo">Photo mode</button><p hidden id="buildInfo"></p>
       <p hidden id="installHelp"></p>
       <button class="secondary" id="reset">Restart run</button
       ><button class="secondary" id="rescue">Back to route</button>
@@ -290,7 +290,7 @@
         <button id="launch">New flight</button>
       </section>
     </dialog>
-    <aside>Rotate your phone to landscape</aside>
+    <aside>Rotate to landscape to fly</aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -154,9 +154,10 @@ export class Game {
       }
     });
   }
+  roll = 0;
   get rot() {
     return new Quaternion().setFromEuler(
-      new Euler(this.pitch, this.yaw, 0, "YXZ"),
+      new Euler(this.pitch, this.yaw, this.roll, "YXZ"),
     );
   }
   get forward() {
@@ -375,7 +376,11 @@ export class Game {
     radius?: number,
   ) {
     const b = h.body;
-    if (this.flashes.length < 5) fracture(false);
+    if (this.flashes.length < 5)
+      fracture(
+        false,
+        h.point.clone().sub(this.pos).applyQuaternion(this.rot.invert()),
+      );
     this.breakCells(
       b,
       b.dig(
@@ -445,7 +450,10 @@ export class Game {
       }
       this.broken++;
       this.fractureTime = 1.85;
-      fracture(true);
+      fracture(
+        true,
+        h.point.clone().sub(this.pos).applyQuaternion(this.rot.invert()),
+      );
       this.flashes.push({ p: h.point, life: 0.7, m: "amber", big: true });
       this.arcade.slow = 0.78;
       this.arcade.bonus += 120;
@@ -610,14 +618,28 @@ export class Game {
         this.arcade.notify("Shield +25 • ⬡ +60");
       }
     }
-    score(this.voyage.free ? this.voyage.sector : this.zone);
+    score(
+      this.space?.sector ?? (this.voyage.free ? this.voyage.sector : this.zone),
+      !!this.space?.enemy,
+    );
 
     this.load();
     this.prev.copy(this.pos);
     for (const k of ["boost", "mag", "dash", "pull", "hurt", "rumble"] as const)
       this[k] = Math.max(0, this[k] - dt);
-    const x = input.x + Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
-      y = input.y + Number(keys.has("KeyS")) - Number(keys.has("KeyW"));
+    const advanced = !!this.space && input.advanced,
+      lateral = Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
+      drive = Number(keys.has("KeyW")) - Number(keys.has("KeyS")),
+      x = input.x + (advanced ? 0 : input.padX + lateral),
+      y = input.y + (advanced ? 0 : input.padY - drive);
+    if (advanced)
+      this.roll +=
+        (Number(keys.has("KeyQ")) - Number(keys.has("KeyE"))) * dt * 1.8;
+    else this.roll = 0;
+    input.dx += input.lookX * dt * 1.8;
+    input.dy += input.lookY * dt * 1.45;
+    const trigger =
+      input.fire || !!input.padFire || (!advanced && keys.has("Space"));
     if (this.titans) {
       this.flashes = this.flashes.filter((a) => (a.life -= dt) > 0);
       this.titans.step(this, dt, x, y, sense);
@@ -630,18 +652,46 @@ export class Game {
       0.1
     )
       this.voyage.auto = this.voyage.lock = false;
+    if (this.space?.approach) {
+      const u = this.space,
+        b = this.space.approach;
+      if (
+        b !== u.target ||
+        trigger ||
+        this.fireQueued ||
+        this.dash ||
+        lateral ||
+        drive ||
+        input.padX ||
+        input.padY ||
+        keys.has("Space") ||
+        keys.has("ControlLeft") ||
+        Math.abs(x) + Math.abs(y) + Math.abs(input.dx) + Math.abs(input.dy) >
+          0.002
+      )
+        u.approach = undefined;
+      else if (
+        b.p.distanceTo(this.pos) < Math.max(6, b.s * 13) ||
+        this.ray(this.pos, this.forward, 5)
+      ) {
+        u.od.throttle = 0;
+        u.approach = undefined;
+      } else u.focus(this, b);
+    }
     this.voyage.steer(this, dt);
     const precision =
-      (input.fire || keys.has("Space") ? 0.46 : 1) *
+      (input.aim || input.padAim ? 0.32 : trigger ? 0.46 : 1) *
       this.kit.thrust *
       (1 + (this.space?.c.modules[0] ?? 0) * 0.045);
     const manual = (a: number) =>
       Math.sign(a) * Math.pow(clamp((Math.abs(a) - 0.06) / 0.94, 0, 1), 1.34);
     this.turn += (manual(x) * precision - this.turn) * 0.32;
     this.tilt += (manual(y) * precision - this.tilt) * 0.32;
-    this.yaw -= (this.turn * dt * 1.46 + input.dx * 0.98 * precision) * sense;
+    const dx = (this.turn * dt * 1.46 + input.dx * 0.98 * precision) * sense,
+      dy = (this.tilt * dt + input.dy * 0.85 * precision) * sense;
+    this.yaw -= dx * Math.cos(this.roll) + dy * Math.sin(this.roll);
     this.pitch = clamp(
-      this.pitch - (this.tilt * dt + input.dy * 0.85 * precision) * sense,
+      this.pitch - dy * Math.cos(this.roll) + dx * Math.sin(this.roll),
       -1.24,
       1.24,
     );
@@ -650,7 +700,7 @@ export class Game {
     this.bank += (-this.turn * 0.62 - this.slip * 0.035 - this.bank) * dt * 9;
     input.dx = input.dy = 0;
     const d = this.forward,
-      firing = this.fireQueued || input.fire || keys.has("Space"),
+      firing = this.fireQueued || trigger,
       near = this.ray(this.pos, d, 9);
     const speed =
       this.space &&
@@ -684,7 +734,13 @@ export class Game {
                   ? 0.48
                   : 2.13 + Math.hypot(x, y) * 1.6;
     this.speed +=
-      (speed *
+      ((advanced && (drive || input.padY) && !this.dash
+        ? drive - input.padY < 0
+          ? 0
+          : near && near.t < 3.8
+            ? 0
+            : 6 * Math.min(1, drive - input.padY)
+        : speed) *
         (this.space?.od.throttle === 2 && !this.dash && !firing ? 2.15 : 1) *
         (1 + (this.space?.c.modules[1] ?? 0) * 0.085) -
         this.speed) *
@@ -697,6 +753,15 @@ export class Game {
       .addScaledVector(
         new V(1, 0, 0).applyQuaternion(this.rot),
         this.slip * dt * this.kit.thrust,
+      );
+    if (advanced)
+      next.addScaledVector(
+        new V(
+          lateral + input.padX,
+          Number(keys.has("Space")) - Number(keys.has("ControlLeft")),
+          0,
+        ).applyQuaternion(this.rot),
+        dt * 4.6,
       );
     if (this.voyage.free)
       next.y +=

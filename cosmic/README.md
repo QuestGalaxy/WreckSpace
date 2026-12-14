@@ -21,6 +21,18 @@ In Adventure, consecutive successes raise the base award from 25 to 100 points w
 
 Each ship has three upgrade levels for engine, cannon, armor and reactor. Each level costs 250, 500 or 750 credits. Refit levels stay on that ship. Run upgrades stack through the chapter and survive checkpoint reloads. The first Story victory each UTC day adds 180 credits. All scores and progress are local to the current browser profile.
 
+## Flight deck · V36–39
+
+Pause and open **Flight deck** to change Classic controls, remap keys, adjust the HUD, graphics, field of view, touch layout and four audio channels. Frame rate is in the pause menu. The simulator steps at 60 Hz regardless of the display rate.
+
+- **Arcade** keeps forward cruise. Click to capture the mouse where supported, hold the left button to fire and the right button for precision. Use Escape to release the pointer or pause. Change speed with T, boost with Shift, scan with R and collect with F. Switch camera with C, toggle instruments with H and capture a clean PNG with P. Tap or press a key to leave the photo.
+- **Advanced** adds W for thrust, S for braking, A/D for strafe, Q/E for roll and Space/Left Ctrl for climb/descent. **Legacy** retains the earlier E magnet and Q/R evade shortcuts.
+- **Standard gamepads** use the triggers for fire and aim, bumpers for weapons and the D-pad for menu navigation. The bottom face button boosts and the left one attracts cargo. Select the vibration option for supported controllers.
+- **Command deck** opens with B. M opens the galaxy, Tab opens loot. On large screens, drag to orbit and pinch or scroll to zoom. Pan with two fingers or Shift and drag. Double-click to reset. Select a planet label to preview the route. Steering or firing cancels approach. Drag gear to a matching slot or choose Equip. A lock protects a spare against manual and automatic recycling. Bulk recycling defaults to common spares.
+- **Tablets** can open the command deck in portrait. Rotate to landscape for flight. Tilt steering requires motion sensor access per session.
+
+Run `node desktop39.mjs` against a production preview at `http://localhost:4174/` or set `URL` to the target build. The test uses Chrome, a simulated standard controller and a touch-enabled WebKit viewport.
+
 ## Development
 
 Run these commands from this directory with Node.js 24 and npm.

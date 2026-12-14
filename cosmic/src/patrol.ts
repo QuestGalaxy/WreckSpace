@@ -214,8 +214,16 @@ export class Patrol {
       g[k] = Math.max(0, g[k] - dt);
     this.hit = Math.max(0, this.hit - dt);
     g.prev.copy(g.pos);
-    const x = input.x + Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
-      y = input.y + Number(keys.has("KeyS")) - Number(keys.has("KeyW"));
+    const x =
+        input.x +
+        input.padX +
+        Number(keys.has("KeyD")) -
+        Number(keys.has("KeyA")),
+      y =
+        input.y +
+        input.padY +
+        Number(keys.has("KeyS")) -
+        Number(keys.has("KeyW"));
     g.bank += (-0.48 * x - g.bank) * 0.14;
     g.pos.x = Math.max(
       -7,
@@ -309,7 +317,8 @@ export class Patrol {
       }
       if (this.captain && this.life > this.maxLife * 0.5)
         this.mark.y += Math.sin(this.time * 2) * 0.9;
-      g.firing = input.fire || keys.has("Space") || g.fireQueued;
+      g.firing =
+        input.fire || !!input.padFire || keys.has("Space") || g.fireQueued;
       g.fireQueued = false;
       if (g.firing && g.charge === 0) {
         g.charge = guns[g.gun].interval / g.kit.rate;

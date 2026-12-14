@@ -23,6 +23,7 @@ export class Universe {
   od = new Odyssey();
   sites = new Map<Body, Site>();
   target?: Body;
+  approach?: Body;
   base?: Body;
   event?: Body;
   enemy?: Body;

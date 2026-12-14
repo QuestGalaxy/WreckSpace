@@ -62,7 +62,8 @@ export function page35(c: Colony, page: number, b: Button) {
     ) +
     b("page-7", "City", false, page === 7 ? "sel" : "") +
     "</div>";
-  if (page === 0 || page === 3 || page === 4) return title;
+  if (page === 0 || page === 1 || page === 2 || page === 3 || page === 4)
+    return title;
   if (page === 5) {
     return (
       title +
@@ -75,7 +76,13 @@ export function page35(c: Colony, page: number, b: Button) {
               const on = l.loadout.includes(r.id),
                 delta = r.value - (equipped(c, r.slot)?.value ?? 0);
               return (
-                '<article class="relic" style="--dye:' +
+                '<article draggable="true" data-item="' +
+                r.id +
+                '" data-rank="' +
+                r.rank +
+                '" data-slot="' +
+                r.slot +
+                '" class="relic" style="--dye:' +
                 dyes[r.rank] +
                 '"><small>' +
                 rarities[r.rank].toUpperCase() +
@@ -98,7 +105,13 @@ export function page35(c: Colony, page: number, b: Button) {
                   r.value === 49 ? "Max" : "Tune · " + (6 + r.rank),
                   r.value >= 49 || l.shards < 6 + r.rank,
                 ) +
-                (on ? "" : b("scrap-" + r.id, "Recycle +" + (r.rank + 1))) +
+                b(
+                  "favorite-" + r.id,
+                  l.favorites.includes(r.id) ? "★ Locked" : "☆ Lock",
+                ) +
+                (on || l.favorites.includes(r.id)
+                  ? ""
+                  : b("scrap-" + r.id, "Recycle +" + (r.rank + 1))) +
                 "</article>"
               );
             })
@@ -212,6 +225,10 @@ export function page35(c: Colony, page: number, b: Button) {
 }
 export function act35(c: Colony, k: string, i: number) {
   const l = c.legacy;
+  if (k === "favorite" && l.relics.some((r) => r.id === i))
+    l.favorites = l.favorites.includes(i)
+      ? l.favorites.filter((x) => x !== i)
+      : [...l.favorites, i];
   if (k === "fit") {
     const r = l.relics.find((x) => x.id === i);
     if (r) l.loadout[r.slot] = r.id;

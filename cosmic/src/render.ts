@@ -12,7 +12,9 @@ export const biome = { value: 0 },
 const sunDepth = { value: null as T.DepthTexture | null },
   sunSpace = { value: new T.Matrix4() },
   sunEnabled = { value: 0 };
+const detail = { value: 0 };
 const uniforms = {
+  detail,
   sunDepth,
   sunSpace,
   sunEnabled,
@@ -28,7 +30,7 @@ const sky = new T.ShaderMaterial({
   depthWrite: false,
   side: T.BackSide,
   vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec3 d;uniform float zone,time,biome;
+  fragmentShader: `varying vec3 d;uniform float zone,time,biome,detail;
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
  float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
@@ -36,6 +38,7 @@ const sky = new T.ShaderMaterial({
  float port=smoothstep(2.,3.,zone),reef=max(0.,1.-abs(zone-2.));
  vec3 base=mix(vec3(.015,.035,.34),vec3(.0,.37,1.),exp(-abs(h+.055)*3.5));
  float neb=noise(u*4.2+vec2(2.,5.))*.56+noise(u*11.)*.26+noise(u*24.)*.12+noise(u*72.)*.06;
+ if(detail>.5)neb+=.035*(noise(u*147.+2.)-.5)+.016*(noise(u*291.)-.5);
  float cloud=smoothstep(.35,.81,neb+.07*sin(9.*u.x+14.*h));
  base+=vec3(.34,.07,.41)*cloud*cloud;
  base+=vec3(.015,.21,.4)*pow(1.-abs(sin(u.x*1.9+h*4.+neb*2.4)),5.)*cloud;
@@ -105,7 +108,7 @@ export const material = new T.ShaderMaterial({
   fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform float zone,biome;uniform vec4 blast,fissure,ember;
  uniform highp sampler2D sunDepth;
  uniform mat4 sunSpace;
- uniform float sunEnabled;
+ uniform float sunEnabled,detail;
  float shadeAt(vec3 p,vec3 n){
    vec3 tex=(sunSpace*vec4(p+n*.065,1.)).xyz*.5+.5;
    float margin=max(abs(tex.x-.5),abs(tex.y-.5));
@@ -215,7 +218,15 @@ export const material = new T.ShaderMaterial({
    c+=vec3(.15,.11,.05)*max(dot(N,L),0.)*(1.-occlusion)*shade;
    c+=vec3(.03,.075,.16)*rim;
  }
- float fog=smoothstep(53.,137.,length(eye));
+ if(detail>.5){
+ c*=.95+.05*shade;
+ c+=vec3(.065,.115,.19)*pow(1.-abs(dot(N,E)),4.)*shade;
+ if(col.w>1.5&&col.w<2.5){
+ float glint=pow(max(0.,dot(reflect(-E,N),normalize(vec3(.28,.87,.45)))),30.);
+ c+=vec3(.44,.76,1.)*glint+.085*line;
+ }
+ }
+ float fog=smoothstep(53.,137.+detail*28.,length(eye));
  vec2 border=smoothstep(vec2(.0),vec2(.067),a);
  float bevel=(1.-border.x*border.y)*min(1.,.091/aa);
  c+=vec3(1.,.91,.86)*bevel*(.24*st.y+.09*st.x-.118);
@@ -523,6 +534,7 @@ export class View {
   sparks = sparks();
   lens = new Lens();
   quality = 0;
+  ultra = false;
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(46, 1, 0.06, 600);
   renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
@@ -591,6 +603,8 @@ export class View {
     this.stones.flush();
     this.renderer.info.reset();
     this.shade();
+    detail.value = Number(this.ultra);
+    this.lens.material.uniforms.scatter.value = this.ultra ? 1.1 : 1;
     if (this.quality < 2)
       this.lens.draw(this.renderer, this.scene, this.camera);
     else this.renderer.render(this.scene, this.camera);

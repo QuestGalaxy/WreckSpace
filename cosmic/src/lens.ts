@@ -13,6 +13,7 @@ export class Lens {
     uniforms: {
       frame: { value: this.rt.texture },
       velocity: { value: 0 },
+      scatter: { value: 1 },
       hit: { value: 0 },
     },
     depthWrite: false,
@@ -20,7 +21,7 @@ export class Lens {
     vertexShader: `varying vec2 st;
       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: `uniform sampler2D frame;
-    varying vec2 st;uniform float velocity,hit;
+    varying vec2 st;uniform float velocity,hit,scatter;
     vec3 glow(float level){
       vec3 c=textureLod(frame,st,level).rgb;
       float lum=dot(c,vec3(.29,.56,.15));
@@ -36,7 +37,7 @@ export class Lens {
       }
       c=c*(1.12-.22*radius)-.055;
       vec3 light=glow(2.)*.17+glow(3.5)*.22+glow(5.)*.24;
-      c+=light*(1.-clamp(c,0.,1.)*.86);
+      c+=light*scatter*(1.-clamp(c,0.,1.)*.86);
       c=mix(vec3(.034,.025,.105),c,.965);
       c*=1.-.42*radius*radius;
       c+=vec3(.95,.06,.12)*hit*radius;

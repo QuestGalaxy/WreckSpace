@@ -819,8 +819,16 @@ export class Story {
       if (this.age > (this.demo && !this.s.long ? 2.8 : 5.8)) this.finish();
       return;
     }
-    const x = input.x + Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
-      y = input.y + Number(keys.has("KeyS")) - Number(keys.has("KeyW"));
+    const x =
+        input.x +
+        input.padX +
+        Number(keys.has("KeyD")) -
+        Number(keys.has("KeyA")),
+      y =
+        input.y +
+        input.padY +
+        Number(keys.has("KeyS")) -
+        Number(keys.has("KeyW"));
     g.prev.copy(g.pos);
     g.bank += (-x * 0.46 - g.bank) * 0.12;
     if (this.perk === 5 && g.dash && !this.dashed) this.strike(g, 3);
@@ -916,7 +924,8 @@ export class Story {
         this.launch(g, a);
       }
     }
-    g.firing = input.fire || keys.has("Space") || g.fireQueued;
+    g.firing =
+      input.fire || !!input.padFire || keys.has("Space") || g.fireQueued;
     g.fireQueued = false;
     if (g.firing && !g.charge) {
       g.charge =

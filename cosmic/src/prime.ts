@@ -531,7 +531,10 @@ export class Prime extends Titans {
       return;
     }
     const releaseAim =
-      this.ammo === 4 && this.power > 0 && !input.fire && !keys.has("Space");
+      this.ammo === 4 &&
+      this.power > 0 &&
+      !(input.fire || !!input.padFire) &&
+      !keys.has("Space");
     if (input.cancelled) {
       this.power = 0;
       g.fireQueued = false;
@@ -575,7 +578,8 @@ export class Prime extends Titans {
         note(590, 1190, 0.2);
       }
     }
-    const held = input.fire || keys.has("Space") || g.fireQueued;
+    const held =
+      input.fire || !!input.padFire || keys.has("Space") || g.fireQueued;
     g.fireQueued = false;
     const charged = this.ammo === 4;
     g.firing = held;

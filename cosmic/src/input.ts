@@ -1,6 +1,14 @@
 export const el = (id: string) => document.getElementById(id)!;
 export const keys = new Set<string>();
 export const input = {
+  aim: false,
+  padX: 0,
+  padY: 0,
+  padFire: 0,
+  padAim: 0,
+  lookX: 0,
+  lookY: 0,
+  advanced: false,
   x: 0,
   y: 0,
   dx: 0,
@@ -12,9 +20,17 @@ export const input = {
 };
 const fingers = new Map<number, { id: string; x: number; y: number }>();
 export function clear() {
+  if (document.pointerLockElement) document.exitPointerLock();
   fingers.clear();
   keys.clear();
   Object.assign(input, {
+    aim: false,
+    padX: 0,
+    padY: 0,
+    padFire: 0,
+    padAim: 0,
+    lookX: 0,
+    lookY: 0,
     x: 0,
     y: 0,
     dx: 0,
@@ -27,8 +43,51 @@ export function clear() {
   el("stick").style.translate = "";
   el("knob").style.transform = "";
 }
-export function bind(action: (id: string) => void, enabled: () => boolean) {
+export function bind(
+  action: (id: string) => void,
+  enabled: () => boolean,
+  remap: (code: string) => string,
+  dodge: () => boolean,
+) {
+  const surface = document.querySelector("canvas")!;
+  surface.oncontextmenu = (e) => e.preventDefault();
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (enabled() && e.deltaY && !e.ctrlKey) {
+        e.preventDefault();
+        action(e.deltaY > 0 ? "KeyV" : "prev");
+      }
+    },
+    { passive: false },
+  );
+  document.addEventListener("mousemove", (e) => {
+    if (document.pointerLockElement === surface && enabled()) {
+      input.dx += e.movementX / innerHeight;
+      input.dy += e.movementY / innerHeight;
+    }
+  });
+  window.addEventListener("mousedown", (e) => {
+    if (!enabled() || !document.pointerLockElement) return;
+    if (e.button === 2) input.aim = true;
+    if (e.button === 0) {
+      action("mouse");
+      input.fire = true;
+    }
+  });
+  window.addEventListener("mouseup", (e) => {
+    if (e.button === 2) input.aim = false;
+    if (e.button === 0 && document.pointerLockElement) input.fire = false;
+  });
+  document.addEventListener("pointerlockchange", () => {
+    if (!document.pointerLockElement) {
+      input.aim = input.fire = false;
+      fingers.clear();
+    }
+  });
+
   function move(e: PointerEvent) {
+    if (document.pointerLockElement) return;
     const f = fingers.get(e.pointerId);
     if (!f) return;
     if (f.id === "fire" && document.body.classList.contains("prime")) {
@@ -59,6 +118,15 @@ export function bind(action: (id: string) => void, enabled: () => boolean) {
   let lastTap = 0,
     side = 0;
   window.onpointerdown = (e) => {
+    if (
+      enabled() &&
+      e.button === 2 &&
+      e.pointerType === "mouse" &&
+      !(e.target as Element).closest("button")
+    ) {
+      input.aim = true;
+      return;
+    }
     if (!enabled() || e.button !== 0 || (e.target as HTMLElement).closest("a"))
       return;
     if (
@@ -99,6 +167,7 @@ export function bind(action: (id: string) => void, enabled: () => boolean) {
       const box = target.getBoundingClientRect(),
         next = Math.sign(e.clientX - box.left - box.width / 2);
       if (
+        dodge() &&
         next === side &&
         performance.now() - lastTap < 315 &&
         Math.abs(e.clientX - box.left - box.width / 2) > box.width * 0.18
@@ -108,13 +177,20 @@ export function bind(action: (id: string) => void, enabled: () => boolean) {
       side = next;
     }
     action(id);
-    target.setPointerCapture(e.pointerId);
+    if (id === "mouse" && surface.requestPointerLock) {
+      try {
+        surface.requestPointerLock()?.catch(() => {});
+      } catch {}
+    }
+    if (id !== "mouse") target.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { id, x: e.clientX, y: e.clientY });
     if (id === "fire" || id === "mouse") input.fire = true;
     move(e);
   };
   window.onpointermove = move;
   function release(e: PointerEvent) {
+    if (document.pointerLockElement) return;
+    if (e.button === 2) input.aim = false;
     if (fingers.get(e.pointerId)?.id === "stick") {
       input.x = input.y = 0;
       el("stick").style.translate = "";
@@ -150,8 +226,19 @@ export function bind(action: (id: string) => void, enabled: () => boolean) {
       return;
     }
     if (!enabled()) return;
-    keys.add(e.code);
-    action(e.key === "Shift" ? "boost" : e.code === "KeyE" ? "mag" : e.code);
+    if (
+      e.altKey ||
+      (e.ctrlKey && e.code !== "ControlLeft" && !keys.has("ControlLeft")) ||
+      e.metaKey
+    )
+      return;
+    const code = remap(e.code);
+    if (e.code === "Tab" || code === "Space" || code === "Tab")
+      e.preventDefault();
+    if (!code) return;
+    keys.add(code);
+    action(code === "ShiftLeft" || code === "ShiftRight" ? "boost" : code);
   };
-  window.onkeyup = (e) => keys.delete(e.code);
+  window.onkeyup = (e) => keys.delete(remap(e.code));
+  return action;
 }

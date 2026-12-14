@@ -1,3 +1,15 @@
+export const levels = { Music: 100, Effects: 100, Engine: 100, Ambience: 75 };
+let drive: GainNode, ambient: GainNode, pan: StereoPannerNode;
+export function passBy(x: number, distance: number) {
+  if (!active || !ctx || !ambient) return;
+  const t = ctx.currentTime;
+  ambient.gain.setTargetAtTime(
+    fx ? levels.Ambience * 0.00042 * Math.max(0, 1 - distance / 48) ** 2 : 0,
+    t,
+    0.12,
+  );
+  pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, x / 18)), t, 0.08);
+}
 let ctx: AudioContext,
   effects: GainNode,
   music: GainNode,
@@ -14,12 +26,22 @@ export function mix(effectsOn: boolean, musicOn: boolean) {
   fx = effectsOn;
   bgm = musicOn;
   if (!ctx) return;
-  effects.gain.setTargetAtTime(fx ? 0.76 : 0, ctx.currentTime, 0.015);
-  music.gain.setTargetAtTime(bgm ? 0.82 : 0, ctx.currentTime, 0.015);
+  effects.gain.setTargetAtTime(
+    fx ? levels.Effects * 0.0076 : 0,
+    ctx.currentTime,
+    0.015,
+  );
+  music.gain.setTargetAtTime(
+    bgm ? levels.Music * 0.0082 : 0,
+    ctx.currentTime,
+    0.015,
+  );
 }
 export function sound(on: boolean) {
   active = on;
   clearTimeout(stopTimer);
+  if (drive) drive.gain.value = fx ? levels.Engine * 0.00028 : 0;
+  if (ambient) ambient.gain.value = 0;
   if (!on) {
     if (ctx) {
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.009);
@@ -50,9 +72,17 @@ export function sound(on: boolean) {
     engine = ctx.createOscillator();
     engine.frequency.value = 54;
     engine.type = "triangle";
-    const volume = ctx.createGain();
-    volume.gain.value = 0.028;
-    engine.connect(volume).connect(effects);
+    drive = ctx.createGain();
+    drive.gain.value = fx ? levels.Engine * 0.00028 : 0;
+    engine.connect(drive).connect(master);
+    const flyby = ctx.createOscillator();
+    flyby.type = "triangle";
+    flyby.frequency.value = 113;
+    ambient = ctx.createGain();
+    ambient.gain.value = 0;
+    pan = ctx.createStereoPanner();
+    flyby.connect(ambient).connect(pan).connect(master);
+    flyby.start();
     engine.start();
     next = 0;
     beat = 0;
@@ -173,7 +203,10 @@ export function score(zone: number, battle = false, phase = 0, swarm = false) {
   }
 }
 const samples = new Map<boolean, AudioBuffer>();
-export function fracture(big: boolean) {
+export function fracture(
+  big: boolean,
+  offset?: { x: number; y: number; z: number },
+) {
   if (!active || !fx || ctx?.state !== "running") return;
   const duration = big ? 0.76 : 0.095;
   let buf = samples.get(big);
@@ -199,7 +232,14 @@ export function fracture(big: boolean) {
   }
   const source = ctx.createBufferSource();
   source.buffer = buf;
-  source.connect(effects);
+  if (offset) {
+    const d = Math.hypot(offset.x, offset.y, offset.z),
+      p = ctx.createStereoPanner(),
+      gain = ctx.createGain();
+    p.pan.value = offset.x / Math.max(1, d);
+    gain.gain.value = 1 / (1 + d * 0.035);
+    source.connect(p).connect(gain).connect(effects);
+  } else source.connect(effects);
   source.start();
   if (big) note(109, 29, 0.82, 0.22);
 }

@@ -57,6 +57,7 @@ export function newLegacy() {
     xp: 0,
     sequence: 0,
     relics: [] as Relic[],
+    favorites: [] as number[],
     loadout: [0, 0, 0, 0],
     shards: 0,
     tech: [] as number[],
@@ -88,7 +89,7 @@ export function stat(c: Colony, i: number) {
 export function salvage(c: Colony, id: number) {
   const l = c.legacy,
     r = l.relics.find((x) => x.id === id);
-  if (!r || l.loadout.includes(id)) return false;
+  if (!r || l.favorites.includes(id) || l.loadout.includes(id)) return false;
   l.shards += 1 + r.rank;
   l.relics = l.relics.filter((x) => x !== r);
   return true;
@@ -146,9 +147,9 @@ export function award(
   };
   if (l.relics.length >= 24) {
     const lowest = l.relics
-      .filter((x) => !l.loadout.includes(x.id))
+      .filter((x) => !l.loadout.includes(x.id) && !l.favorites.includes(x.id))
       .sort((a, b) => a.value - b.value)[0];
-    if (lowest.value >= r.value) {
+    if (!lowest || lowest.value >= r.value) {
       l.shards += rank + 1;
       return r;
     }

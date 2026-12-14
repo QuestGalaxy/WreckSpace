@@ -10,8 +10,8 @@ import {
 export function sparks() {
   const geo = new BufferGeometry(),
     data = [];
-  for (let i = 0; i < 288; i++) {
-    const z = (2 * (i + 0.5)) / 288 - 1,
+  for (let i = 0; i < 576; i++) {
+    const z = (2 * ((i % 288) + 0.5)) / 288 - 1,
       r = Math.sqrt(1 - z * z),
       a = i * 2.399963;
     const speed = 3 + ((i * 47) % 101) * 0.123;

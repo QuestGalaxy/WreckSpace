@@ -1,3 +1,5 @@
+import { deck } from "./deck";
+import type { Group } from "three";
 import { page35, act35 } from "./legacyUI";
 import "./bridge.css";
 import type { Game } from "./game";
@@ -29,13 +31,20 @@ export function bridge(
   save: () => void,
   resume: () => void,
   atlas: () => void,
+  initial: number,
+  ship: Group,
+  reduce: boolean,
 ) {
   const panel = document.createElement("dialog");
   panel.id = "bridge";
   panel.setAttribute("aria-label", "Flight command");
   document.body.append(panel);
   const c = read().space!.c;
-  let page = 0,
+  const ui = deck(panel, read, ship, reduce, () => {
+    save();
+    draw();
+  });
+  let page = initial,
     a = read().space!.galaxy,
     receipt = "",
     closed = false;
@@ -44,6 +53,7 @@ export function bridge(
     closed = true;
     if (read().space!.docked) travel(0);
     document.body.classList.remove("inHaven");
+    ui.close();
     panel.close();
     panel.remove();
     resume();
@@ -360,6 +370,7 @@ export function bridge(
       "</nav><section>" +
       body +
       "</section>";
+    ui.draw(page, a);
     panel.querySelector("section")!.scrollTop = scroll;
     if (focus)
       panel
@@ -368,7 +379,7 @@ export function bridge(
   }
   panel.onclick = (e) => {
     const btn = (e.target as Element).closest("button");
-    if (!btn || btn.disabled) return;
+    if (!btn?.dataset.act || btn.disabled) return;
     const [kind, n] = btn.dataset.act!.split("-"),
       i = Number(n);
     const u = read().space!;
@@ -399,6 +410,16 @@ export function bridge(
         " credits";
       unload();
       travel(0, true);
+    }
+    if (kind === "route" && !access(c, i)) {
+      if (u.id !== i || u.docked) travel(i);
+      const g = read(),
+        dest = g.space!;
+      dest.scan(g);
+      dest.approach = dest.target;
+      dest.od.throttle = 1;
+      exit();
+      return;
     }
     if (kind === "jump" && !access(c, i)) {
       travel(i);

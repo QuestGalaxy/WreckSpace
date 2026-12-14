@@ -243,8 +243,16 @@ export class Course {
     ] as const)
       g[k] = Math.max(0, g[k] - dt);
     g.prev.copy(g.pos);
-    const x = input.x + Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
-      y = input.y + Number(keys.has("KeyS")) - Number(keys.has("KeyW"));
+    const x =
+        input.x +
+        input.padX +
+        Number(keys.has("KeyD")) -
+        Number(keys.has("KeyA")),
+      y =
+        input.y +
+        input.padY +
+        Number(keys.has("KeyS")) -
+        Number(keys.has("KeyW"));
     g.bank += (-0.45 * x - g.bank) * 0.14;
     g.pos.x = clamp(
       g.pos.x +
@@ -338,7 +346,8 @@ export class Course {
       }
     }
     g.firing =
-      action === "fire" && (input.fire || keys.has("Space") || g.fireQueued);
+      action === "fire" &&
+      (input.fire || !!input.padFire || keys.has("Space") || g.fireQueued);
     g.fireQueued = false;
     if (g.firing && !g.charge) {
       const id = heavy ? 1 : g.gun;

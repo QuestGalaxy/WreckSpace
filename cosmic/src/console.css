@@ -1,0 +1,326 @@
+body:is([data-device="mouse"], [data-device="pad"])
+  main
+  :is(.pad, #classicWeapon),
+body.photoMode main,
+body[data-hud="Minimal"] #instruments,
+body.lobby #instruments,
+#manage {
+  display: none !important;
+}
+body[data-device="touch"] .pad {
+  opacity: var(--fade);
+  scale: var(--padScale);
+}
+body[data-device="touch"] #stick {
+  margin: 0 var(--inset) var(--rise);
+}
+#instruments {
+  position: absolute;
+  inset: 0;
+  font: 650 clamp(12px, 1.6vh, 19px) system-ui;
+  pointer-events: none;
+  text-shadow: 0 2px 3px #001040;
+}
+#scope {
+  position: absolute;
+  left: 2.4vw;
+  bottom: 10vh;
+  width: clamp(108px, 16vh, 210px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #9aeaffaa;
+  background:
+    repeating-radial-gradient(
+      #031a3ebd 0 21%,
+      #84deff99 22%,
+      #101a46cf 23% 24%
+    ),
+    linear-gradient(60deg, #06204680, #35507a55);
+  box-shadow:
+    inset 0 0 20px #2ecfff50,
+    0 4px 25px #0b0c4777;
+}
+#scope:before {
+  content: "▲";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #9ffff9;
+}
+#scope i {
+  position: absolute;
+  background: currentColor;
+  width: 0.43em;
+  height: 0.43em;
+  border-radius: 50%;
+  box-shadow: 0 0 0.5em;
+  translate: -50% -50%;
+}
+#bindings,
+#telemetry {
+  position: absolute;
+  bottom: 3vh;
+  background: #050f31d9;
+  border: 1px solid #97ccff70;
+  border-radius: 1em;
+  padding: 0.7em 1em;
+  display: flex;
+  gap: 1em;
+  align-items: center;
+}
+#telemetry {
+  left: 2vw;
+  color: #95fff8;
+  white-space: pre;
+}
+#bindings {
+  right: 2vw;
+}
+#bindings b {
+  display: inline-block;
+  border: 1px solid #88ecff6b;
+  background: #3673a057;
+  color: #91fffc;
+  border-radius: 0.4em;
+  padding: 0.22em 0.46em;
+  margin-right: 0.2em;
+}
+@media (max-aspect-ratio: 3/2), (max-width: 1150px) {
+  #bindings {
+    max-width: 60vw;
+    flex-wrap: wrap;
+    gap: 0.4em;
+    font-size: 12px;
+  }
+  #telemetry {
+    font-size: 11px;
+  }
+}
+#tuning {
+  width: min(900px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 0 1rem 1rem;
+  color: white;
+  background: linear-gradient(135deg, #102855, #100e38);
+  font: 600 clamp(14px, 1.9vh, 18px) system-ui;
+  touch-action: pan-y;
+}
+#tuning header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6em;
+  letter-spacing: 0.16em;
+  z-index: 1;
+  background: #09193b;
+}
+#tuning section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 0.38em;
+}
+#tuning :is(p, h3) {
+  grid-column: 1/-1;
+  margin: 0.65em 0.2em;
+  color: #aafaff;
+}
+#tuning label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #6691ff1a;
+  border-radius: 0.7em;
+  gap: 0.5em;
+  padding: 0.24em 0.8em;
+}
+#tuning input {
+  width: 41%;
+  min-width: 0;
+  accent-color: #5effea;
+}
+#tuning :is(button, select),
+#bridge select,
+aside #manage {
+  font: inherit;
+  min-height: 44px;
+  background: #205079;
+  border: 1px solid #51daff99;
+  color: white;
+  border-radius: 0.6em;
+  padding: 0.4em 0.8em;
+}
+body[data-device="pad"] :focus,
+button:focus-visible {
+  outline: 3px solid #ffdf68;
+  outline-offset: -3px;
+}
+body.portraitDeck aside {
+  background: radial-gradient(circle at 50% 30%, #194a83, #0c1140 67%);
+  align-content: center;
+  gap: 2em;
+  z-index: 6;
+}
+body.portraitDeck #manage {
+  display: block !important;
+}
+body.portraitDeck #bridge[open] {
+  display: flex !important;
+}
+@media (min-width: 960px) and (pointer: fine),
+  (min-width: 600px) and (min-height: 600px) {
+  body #bridge .bay {
+    grid-template-columns: repeat(auto-fit, minmax(min(335px, 100%), 1fr));
+  }
+  body #bridge .bay article {
+    min-width: 0;
+  }
+  body #bridge .relic {
+    flex-wrap: wrap;
+  }
+  body #bridge .relic:hover {
+    border-color: var(--dye);
+    box-shadow: inset 0 0 1em #4374bb57;
+  }
+  body #bridge .status35 {
+    flex-wrap: wrap;
+  }
+  body #menu[open] {
+    font-size: clamp(14px, 1.9vh, 19px);
+  }
+}
+#bridge .rack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  align-items: center;
+  margin: 0.7em 0;
+}
+#bridge .rack div {
+  flex: auto;
+  border: 1px dashed #63e9ff80;
+  padding: 0.8em;
+  border-radius: 0.7em;
+  color: #a7ffff;
+  background: #051c3d80;
+}
+#bridge .viewport {
+  position: relative;
+  overflow: hidden;
+  margin-top: 0.6em;
+  border: 1px solid #459be860;
+  background:
+    radial-gradient(ellipse at 50% 75%, #2364ab80, transparent 59%),
+    radial-gradient(#6edfff59 1px, transparent 1px) 0 0/27px 27px,
+    #070d2ddd;
+  border-radius: 1em;
+  height: clamp(175px, 28vh, 340px);
+}
+#bridge .chartView {
+  height: clamp(270px, 42vh, 480px);
+}
+#bridge .viewport canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#bridge .viewport span {
+  position: absolute;
+  bottom: 0.8em;
+  left: 1em;
+  font: 700 11px system-ui;
+  letter-spacing: 0.14em;
+  color: #91cfff;
+  pointer-events: none;
+}
+#bridge .viewport button {
+  position: absolute;
+  translate: -50% 0;
+  font-size: 0.8em;
+  background: #0a153bc9;
+  white-space: nowrap;
+  min-height: 34px;
+  margin: 0;
+}
+#bridge .viewport button.sel {
+  border-color: cyan;
+  color: #9ffff1;
+}
+#bridge .routePlan {
+  padding: 0.5em;
+  color: #adebf9;
+}
+#bridge .routePlan button {
+  background: #026978;
+}
+#bridge .relic[hidden] {
+  display: none !important;
+}
+@media (pointer: coarse) {
+  #bridge .viewport button {
+    min-height: 44px;
+  }
+}
+body #tuning:not([open]) {
+  display: none !important;
+}
+body #tuning[open] {
+  display: block;
+  position: fixed;
+  margin: auto;
+}
+body #tuning header {
+  inset: auto;
+  top: 0;
+  width: 100%;
+  height: auto;
+  pointer-events: auto;
+}
+body #tuning section {
+  position: static;
+  width: auto;
+  height: auto;
+  inset: auto;
+}
+body #tuning button,
+body #bridge :is(.viewport, .routePlan, .rack) button {
+  width: auto;
+  margin: 0;
+}
+body #bridge .viewport button {
+  color: #e5faff;
+  text-shadow: 0 1px 2px #02071c;
+  translate: -50% 12px;
+}
+body #bridge .viewport button.sel {
+  background: #17486d;
+  color: #affffb;
+}
+body #bridge .routePlan button {
+  margin-left: 0.6em;
+}
+@media (min-width: 960px) and (pointer: fine),
+  (min-width: 600px) and (min-height: 600px) {
+  body #bridge[open]:not(.landed) {
+    width: min(94vw, 1370px);
+    height: min(90dvh, 1000px);
+    font-size: clamp(14px, 1.65vh, 18px);
+  }
+  body #bridge[open] nav button {
+    width: auto;
+    min-width: 0;
+  }
+  body #bridge .chartView {
+    height: clamp(295px, 43dvh, 480px);
+  }
+  body.portraitDeck #bridge[open].landed {
+    width: 94vw;
+    margin: auto;
+  }
+}

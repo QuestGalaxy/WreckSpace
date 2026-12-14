@@ -1,3 +1,4 @@
+import { showKeys } from "./controls";
 import {
   config,
   consoleSetup,
@@ -499,6 +500,7 @@ function pause() {
   menu.classList.toggle("withMods", !mods.hidden);
   mods.textContent =
     "Run · " + game.kit.picks.map((i) => traits[i][0]).join(" + ");
+  el("pauseKeys").hidden = !game.space;
   menu.showModal();
 }
 function resume() {
@@ -723,6 +725,36 @@ window.addEventListener(
   true,
 );
 consoleSetup((opts.deck ??= {}), save, resize, settlement.legacy, photo);
+function openKeys() {
+  if (home?.active || menu.open) {
+    showKeys();
+    return;
+  }
+  if (!game.space || paused || dialogOpen() || game.dock) return;
+  pause();
+  if (menu.open) showKeys(resume);
+}
+for (const id of ["homeKeys", "pauseKeys", "flightKeys"])
+  el(id).onclick = openKeys;
+window.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key !== "F1" || e.altKey || e.metaKey || e.ctrlKey) return;
+    const guide = el("keyGuide") as HTMLDialogElement;
+    if (
+      document.querySelector("dialog[open]:not(#menu):not(#keyGuide)") ||
+      (!guide.open && !home?.active && !game.space)
+    )
+      return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) {
+      if (guide.open) guide.close();
+      else openKeys();
+    }
+  },
+  true,
+);
 const manage = document.createElement("button");
 manage.id = "manage";
 manage.textContent = "Open command deck";

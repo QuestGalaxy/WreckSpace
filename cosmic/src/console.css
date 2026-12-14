@@ -324,3 +324,88 @@ body #bridge .routePlan button {
     margin: auto;
   }
 }
+body:not([data-device="mouse"]) .keysHint,
+body .keysHint[hidden],
+body #tuning label[hidden] {
+  display: none !important;
+}
+body #home #homeKeys,
+body #pilotControls #flightKeys {
+  color: #b7fff9;
+  background: #09183cdd;
+  border: 1px solid #74e8ff88;
+  border-radius: 2em;
+  min-height: 44px;
+  padding: 0 1em;
+  font: 700 clamp(13px, 1.8vh, 20px) system-ui;
+}
+#home #homeKeys {
+  position: absolute;
+  top: 5vh;
+  left: 50%;
+  translate: -50% 0;
+}
+#pilotControls #flightKeys {
+  margin-right: 0.6em;
+}
+body #menu #pauseKeys {
+  color: #94fff4;
+  background: #123862;
+  border: 1px solid #66ebff77;
+}
+body #keyGuide[open] {
+  width: min(94vw, 990px);
+  max-height: 92dvh;
+  padding: clamp(14px, 3vh, 32px);
+  font: 500 clamp(14px, 1.8vh, 18px) system-ui;
+  text-align: left;
+  background: linear-gradient(145deg, #132e63, #0b1136);
+  overflow: auto;
+}
+#keyGuide form {
+  float: right;
+  margin: 0;
+}
+#keyGuide button {
+  min-height: 44px;
+  padding: 0 1.3em;
+}
+#keyGuide p {
+  color: #d7e9ff;
+  line-height: 1.5;
+}
+#keyGuide p:last-child {
+  margin-bottom: 0;
+}
+#keyGroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 1em;
+  clear: both;
+}
+#keyGroups section {
+  background: #040e2c88;
+  border-radius: 1em;
+  padding: 1em;
+}
+#keyGroups h3 {
+  color: #81ffed;
+  margin: 0 0 0.65em;
+}
+#keyGroups section div {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: 2.35em;
+}
+#keyGroups kbd {
+  background: #214371;
+  border: 1px solid #77d9ff66;
+  border-bottom-width: 3px;
+  border-radius: 0.4em;
+  padding: 0.22em 0.5em;
+  min-width: 3em;
+  text-align: center;
+  white-space: nowrap;
+  font: 700 0.93em system-ui;
+}

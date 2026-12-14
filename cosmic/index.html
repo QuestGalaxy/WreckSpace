@@ -31,7 +31,7 @@
         </button>
       </div>
       <div id="front">
-        <button id="logbook">✦ Galaxy</button>
+        <button id="homeKeys" class="keysHint">Keyboard controls · F1</button><button id="logbook">✦ Galaxy</button>
         <div class="brand">
           <div>WRECK</div>
           <div>SPACE</div>
@@ -228,7 +228,7 @@
           <path d="M16 1 4 14H11L8 23 20 9H13Z" fill="white" stroke="none" />
         </svg>
       </button>
-      <div hidden id="pilotControls"><button id="pace" aria-label="Cycle throttle"></button></div><div hidden id="reward35" role="status"></div><div hidden id="journey">
+      <div hidden id="pilotControls"><button id="flightKeys" class="keysHint">F1 · Controls</button><button id="pace" aria-label="Cycle throttle"></button></div><div hidden id="reward35" role="status"></div><div hidden id="journey">
         <span></span
         ><progress
           aria-label="Flight to Sunset Port"
@@ -247,9 +247,15 @@
       <div id="cards"></div>
       <form method="dialog"><button id="later">Decide later</button></form>
     </dialog>
+    <dialog id="keyGuide" aria-labelledby="keyHeading">
+      <form method="dialog"><button autofocus>Close</button></form>
+      <small id="keyMode"></small><h2 id="keyHeading">Keyboard controls</h2>
+      <p id="keyTip"></p><div id="keyGroups"></div>
+      <p>Change your keys in Pause → Flight deck → Classic key bindings.</p>
+    </dialog>
     <dialog id="menu" aria-label="Flight settings">
       <small>WRECKSPACE</small>
-      <h2>Flight paused</h2>
+      <h2>Flight paused</h2><button class="keysHint" id="pauseKeys">F1 · Controls</button>
       <label id="loadout">Weapon<select id="armament"></select></label>
       <label>Music<input id="music" type="checkbox" /></label>
       <label>Effects<input id="sound" type="checkbox" /></label

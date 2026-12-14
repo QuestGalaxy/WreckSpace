@@ -20,19 +20,19 @@ export const config = {
   bindings: {} as Record<string, string>,
 };
 const commands: Record<string, string> = {
-  KeyW: "Forward",
+  KeyW: "Thrust",
   KeyS: "Brake",
-  KeyA: "Left",
-  KeyD: "Right",
+  KeyA: "Strafe left",
+  KeyD: "Strafe right",
   KeyQ: "Roll left",
   KeyE: "Roll right",
-  Space: "Fire / climb",
+  Space: "Climb",
   ControlLeft: "Descend",
   ShiftLeft: "Boost",
   KeyF: "Magnet",
   KeyR: "Scan",
-  KeyV: "Weapon",
-  KeyT: "Throttle",
+  KeyV: "Next weapon",
+  KeyT: "Hold / Cruise / Fast",
   KeyC: "Camera",
   Tab: "Inventory",
   KeyM: "Galaxy",
@@ -40,9 +40,27 @@ const commands: Record<string, string> = {
   KeyH: "HUD",
   KeyP: "Photo",
 };
+function actionName(code: string) {
+  if (config.mode === "Advanced") return commands[code];
+  const legacy = config.mode === "Legacy";
+  const steering: Record<string, string> = {
+    KeyW: "Pitch up",
+    KeyS: "Pitch down",
+    KeyA: "Turn left",
+    KeyD: "Turn right",
+    Space: "Fire",
+    ControlLeft: "",
+    KeyQ: "Evade left",
+    KeyE: legacy ? "Magnet" : "Magnet (alternate)",
+    KeyF: legacy ? "" : "Magnet",
+    KeyR: legacy ? "Evade right" : "Scan & face target",
+  };
+  return steering[code] ?? commands[code];
+}
+
 export const keyName = (code: string) =>
   (config.bindings[code] || code)
-    .replace(/^Key|Left$/g, "")
+    .replace(/^Key|^(Shift|Control)Left$/g, "$1")
     .replace("Control", "Ctrl");
 let method = "",
   ps = false;
@@ -163,7 +181,10 @@ export function consoleSetup(
     "Classic controls",
     ["Arcade", "Advanced", "Legacy"],
     config.mode,
-    (v) => (config.mode = v),
+    (v) => {
+      config.mode = v;
+      refresh();
+    },
   );
   choice("HUD", ["Full", "Minimal"], config.hud, (v) => (config.hud = v));
   const hudChoice = section.lastElementChild!.querySelector("select")!;
@@ -239,7 +260,14 @@ export function consoleSetup(
     "<p>Click to capture the mouse. Esc releases. Right click for precision, wheel or 1–7 to change weapon. Advanced adds strafe, roll and vertical thrust. Legacy keeps E magnet and Q/R evade.</p>",
   );
   const entries = new Map<string, HTMLButtonElement>();
-  const refresh = () => entries.forEach((b, k) => (b.textContent = keyName(k)));
+  const refresh = () =>
+    entries.forEach((b, k) => {
+      b.textContent = keyName(k);
+      const label = b.parentElement!;
+      const name = actionName(k);
+      label.firstChild!.textContent = name;
+      label.hidden = !name;
+    });
   for (const [code, name] of Object.entries(commands)) {
     const b = document.createElement("button");
     entries.set(code, b);
@@ -462,4 +490,72 @@ export function instruments(g: Game) {
     .join("");
   const bar = el("bindings");
   if (bar.innerHTML !== line) bar.innerHTML = line;
+}
+
+export function showKeys(back?: () => void) {
+  const guide = el("keyGuide") as HTMLDialogElement;
+  el("keyMode").textContent = "CLASSIC  /  " + config.mode.toUpperCase();
+  el("keyTip").textContent =
+    config.mode === "Advanced"
+      ? "Use the mouse to steer. Space climbs. Hold left click to fire."
+      : "Your ship cruises automatically. Steer with " +
+        ["KeyW", "KeyA", "KeyS", "KeyD"].map(keyName).join(" ") +
+        " or the mouse. Hold " +
+        keyName("Space") +
+        " to drill.";
+  const list = el("keyGroups");
+  list.replaceChildren();
+  function group(name: string, codes: string[], extra: string[][] = []) {
+    const section = document.createElement("section");
+    const title = document.createElement("h3");
+    title.textContent = name;
+    section.append(title);
+    for (const [key, action] of [
+      ...codes.map((code) => [keyName(code), actionName(code)]),
+      ...extra,
+    ]) {
+      if (!action) continue;
+      const row = document.createElement("div"),
+        cap = document.createElement("kbd");
+      cap.textContent = key;
+      row.append(cap, action);
+      section.append(row);
+    }
+    list.append(section);
+  }
+  group("Flight", [
+    "KeyW",
+    "KeyS",
+    "KeyA",
+    "KeyD",
+    "KeyQ",
+    "Space",
+    "ControlLeft",
+    "ShiftLeft",
+    "KeyT",
+    ...(config.mode === "Advanced" ? ["KeyE"] : []),
+  ]);
+  group(
+    "Tools & weapons",
+    ["KeyF", "KeyR", "KeyV", ...(config.mode === "Advanced" ? [] : ["KeyE"])],
+    [
+      ["1–7", "Select weapon"],
+      ["Wheel", "Cycle weapons"],
+      ["Left click", "Fire & capture mouse"],
+      ["Right click", "Precision aim"],
+    ],
+  );
+  group(
+    "Navigation",
+    ["KeyM", "KeyB", "Tab", "KeyC", "KeyH", "KeyP"],
+    [
+      ["Esc", "Release mouse / pause"],
+      ["F1", "Keyboard guide"],
+    ],
+  );
+  guide.onclose = () => {
+    if (!document.hidden && innerWidth > innerHeight) back?.();
+  };
+  guide.showModal();
+  guide.scrollTop = 0;
 }

@@ -3,6 +3,7 @@ import { Lens } from "./lens";
 import * as T from "three";
 import { Body, dirs, palette, M } from "./vox";
 
+export const panoramic = { value: 0 };
 export const zone = { value: 0 },
   time = { value: 0 };
 export const blast = { value: new T.Vector4(0, 0, 0, 0) };
@@ -14,6 +15,7 @@ const sunDepth = { value: null as T.DepthTexture | null },
   sunEnabled = { value: 0 };
 const detail = { value: 0 };
 const uniforms = {
+  panoramic,
   detail,
   sunDepth,
   sunSpace,
@@ -30,11 +32,11 @@ const sky = new T.ShaderMaterial({
   depthWrite: false,
   side: T.BackSide,
   vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec3 d;uniform float zone,time,biome,detail;
+  fragmentShader: `varying vec3 d;uniform float zone,time,biome,detail,panoramic;
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
  float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
- vec3 r=normalize(d);vec2 u=vec2(atan(r.x,-r.z),asin(r.y));float h=u.y;
+ vec3 r=normalize(d);vec2 u=vec2(atan(r.x,-r.z),asin(r.y));float h=u.y; if(panoramic>.5)u.x=asin(clamp(r.x,-1.,1.));
  float port=smoothstep(2.,3.,zone),reef=max(0.,1.-abs(zone-2.));
  vec3 base=mix(vec3(.015,.035,.34),vec3(.0,.37,1.),exp(-abs(h+.055)*3.5));
  float neb=noise(u*4.2+vec2(2.,5.))*.56+noise(u*11.)*.26+noise(u*24.)*.12+noise(u*72.)*.06;
@@ -51,7 +53,7 @@ const sky = new T.ShaderMaterial({
  float waves=.205+.12*sin(u.x*4.+time*.1)+.05*sin(u.x*11.)+.05*noise(u*24.);
  base+=reef*vec3(.05,.98,.72)*exp(-abs(h-waves)*17.)*(.42+.6*noise(u*vec2(96.,3.)+time*.23));
  vec3 dusk=mix(vec3(.015,.06,.73),vec3(1.,.34,.58),exp(-abs(h-.025)*7.2));
- float sun=distance(u,vec2(.18,.17));dusk+=vec3(1.,.54,-.14)*(exp(-sun*6.)+(.58+.06*sin(h*450.))*(1.-smoothstep(.091,.093,sun)));
+ float sun=distance(u,vec2(.18,.17));dusk+=vec3(1.,.54,-.14)*(exp(-sun*6.)+(1.-panoramic)*(.58+.06*sin(h*450.))*(1.-smoothstep(.091,.093,sun)));
  dusk+=vec3(.94,.26,.11)*smoothstep(.49,.76,noise(u*vec2(6.,38.))*.4+neb*.6)*exp(-abs(h-.12)*4.);
  dusk+=vec3(.26,.06,.005)*exp(-sun*4.);
  base=mix(base,dusk,port);
@@ -82,6 +84,16 @@ const sky = new T.ShaderMaterial({
  if(bank<0.)base=mix(base,vec3(.55,.22,.96)+.26*noise(tile*18.),.48);
  
  }
+ if(panoramic>.5){
+    vec2 tile=floor(u*77.)/77.;
+    float h0=tile.y+.40-.21*abs(tile.x)-.135*noise(tile*10.+vec2(4.,0.))-.038*noise(tile*41.);
+    vec3 edge=mix(vec3(1.,.42,.98),vec3(1.,.67,.46),port);
+    base+=.32*edge*exp(-abs(h0)*16.);
+    if(h0<.0){
+      vec3 bottom=mix(vec3(.36,.17,.87),vec3(.86,.29,.85),port);
+      base=mix(base,mix(bottom,edge,exp(h0*15.))*(.78+.33*noise(tile*39.)),.89);
+    }
+ }
  for(int i=0;i<2;i++){
  vec2 p=u*(i==0?48.:117.);float n=hash(floor(p));vec2 f=abs(fract(p)-.5);
  if(n>.87)base+=(1.-port*.67)*(.6+.4*sin(n*500.+time*1.3))*vec3(.82,.88,1.)*(exp(-length(f)*22.)*2.+step(.988,n)*(.4*exp(-length(f)*4.)+exp(-min(f.x,f.y)*55.-max(f.x,f.y)*4.)));
@@ -105,7 +117,7 @@ export const material = new T.ShaderMaterial({
  void main(){st=uv;col=tint;shade=ao;n=mat3(modelMatrix)*normal;
  vec4 p=modelMatrix*vec4(position,1.);eye=cameraPosition-p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform float zone,biome;uniform vec4 blast,fissure,ember;
+  fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform float zone,biome,panoramic;uniform vec4 blast,fissure,ember;
  uniform highp sampler2D sunDepth;
  uniform mat4 sunSpace;
  uniform float sunEnabled,detail;
@@ -294,6 +306,18 @@ export const material = new T.ShaderMaterial({
  vec3 f=w-blast.xyz;
  float branch=abs(f.y+.46*f.x+.32*sin(f.x*2.)+.21*cos(f.z*3.));
  c+=vec3(1.,.43,.03)*blast.w*exp(-length(f)*.32)*exp(-branch*7.);
+ }
+ if(panoramic>.5&&abs(w.z+3000.)<100.&&length(eye)>16.){
+    float gold=step(.74,col.r)*step(col.b,.16)*step(.25,col.g);
+    float warm=exp(-length(w.xy*vec2(.091,.045)));
+    c=mix(c,c*vec3(1.,.75,.64)+vec3(.26,.085,0.),gold);
+    c+=warm*vec3(.3,.069,.009)*shade;
+    c+=gold*vec3(.33,.125,.01)*pow(max(.0,dot(N,normalize(E+vec3(.44,.39,.1)))),16.);
+    c=mix(c,vec3(.97,.56,.16),.21*gold*warm);
+ }
+ if(panoramic>.5&&distance(w,vec3(41.,41.,-211.))<21.){
+    c=mix(vec3(1.,.57,.14),vec3(1.,1.,.56),.67+.28*N.y+.05*line);
+    fog=0.;
  }
  if(col.w>2.5)fog*=.25;
  

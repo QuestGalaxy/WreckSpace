@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070d43" />
+    <title>WreckSpace · Universe · Genesis</title>
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/game.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <link rel="stylesheet" href="/src/genesis/game.css" />
+  </head>
+  <body>
+    <main id="start">
+      <header>
+        <h1>Wreck<span>Space</span></h1>
+        <strong>Universe</strong>
+      </header>
+      <div id="launch">
+        <button class="gold" id="play" disabled>Initializing...</button
+        ><small id="edition">GENESIS &nbsp; / &nbsp; V40.5</small>
+      </div>
+    </main>
+    <section id="flight" hidden>
+      <aside>
+        <div>
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2 3 6v4q0 8 9 12 9-4 9-12V6Z" /></svg
+          ><i><b id="shield"></b></i><span id="hp"></span>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 2 2 7v10l10 5 10-5V7L12 2M2 7l10 5 10-5M12 12v10"
+            /></svg
+          ><span id="hold"></span><i><b id="load"></b></i>
+        </div>
+      </aside>
+      <button id="aim">
+        <small id="place"></small><strong id="goal"></strong
+        ><span id="info"></span>
+      </button>
+      <nav>
+        <button id="map" aria-label="Navigation">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3 3 21l9-5 9 5Z" />
+          </svg></button
+        ><button id="pause" aria-label="Pause">
+          <svg viewBox="0 0 24 24">
+            <path stroke-width="4" d="M8 5v14M16 5v14" />
+          </svg>
+        </button>
+      </nav>
+      <div id="reticle">
+        <svg viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="17" stroke-dasharray="6 7.35" />
+          <path d="M24 20v8M20 24h8" />
+        </svg>
+      </div>
+      <div id="toast" role="status"></div>
+      <div id="helm">
+        <button id="stick" aria-label="Steer"><b></b></button>
+        <button id="thrust" aria-label="Fly forward">
+          <svg viewBox="0 0 24 24"><path d="m4 12 8-8 8 8M4 20l8-8 8 8" /></svg>
+        </button>
+        <button id="brake" aria-label="Reverse">
+          <svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8" /></svg>
+        </button>
+        <button id="boost" aria-label="Boost">
+          <svg viewBox="0 0 24 24">
+            <path fill="currentColor" d="M14 2 4 14h7l-1 8 10-12h-7Z" />
+          </svg>
+        </button>
+        <button id="fire" aria-label="Fire">
+          <svg viewBox="0 0 48 48">
+            <circle cx="24" cy="24" r="14" />
+            <circle cx="24" cy="24" r="2" fill="white" />
+            <path d="M24 4v12M24 32v12M4 24h12M32 24h12" />
+          </svg>
+        </button>
+      </div>
+      <footer>
+        <button id="action"></button>
+        <div id="speed"></div>
+      </footer>
+      <div id="keyboard">
+        ↑ ↓ ← → &nbsp; Steer &nbsp;·&nbsp; W &nbsp; Boost &nbsp;·&nbsp; Space
+        &nbsp; Fire &nbsp;·&nbsp; F1 &nbsp; Keys
+      </div>
+    </section>
+    <dialog id="panel">
+      <div id="sheet"></div>
+      <div id="screenOptions">
+        <button id="full"></button><button id="install">Install app</button>
+        <p id="installHelp" hidden></p>
+      </div>
+    </dialog>
+    <script type="module" src="/src/genesis/main.ts"></script>
+  </body>
+</html>

@@ -617,52 +617,58 @@ import {
   solve,
 } from "./src/genesis/wilds";
 import { globeCenter } from "./src/genesis/horizon";
-function wildFlight() {
+function wildFlight(wide = false) {
   const f = new Flight(),
     e = f.s.expedition;
+  e.reborn = wide;
   e.expanded = e.enabled = e.launch = true;
   f.descend();
   e.launch = false;
   return f;
 }
-test("V79 | clues reveal destinations, all ten incidents are playable and persistent", () => {
-  let f = wildFlight();
-  assert.equal(known(f, 9), false);
-  for (let i = 0; i < mystery.length; i++) {
-    const before = f.s.galaxy.credits;
-    investigate(f, i);
-    for (
-      let j = 0;
-      j < 4800 && f.s.expedition.signal !== -1 && !f.blocked;
-      j++
-    ) {
-      f.step(1 / 60, {
-        ...idle,
-        fire: f.arrived && ![2, 3, 6, 7, 9].includes(i),
-      });
-      if (f.arrived && f.s.expedition.signal === i) {
-        if (i === 7) {
-          rune(f, 1);
-          assert.equal(f.s.expedition.order, 0);
-          rune(f, 0);
-          f = reload(f);
-          f.navigate();
-          assert.equal(f.s.expedition.order, 1);
-          rune(f, 2);
-          rune(f, 1);
-        } else interact(f);
+for (const wide of [false, true])
+  test(
+    (wide ? "V85" : "V79") +
+      " | clues reveal destinations, all ten incidents are playable and persistent",
+    () => {
+      let f = wildFlight(wide);
+      assert.equal(known(f, 9), false);
+      for (let i = 0; i < mystery.length; i++) {
+        const before = f.s.galaxy.credits;
+        investigate(f, i);
+        for (
+          let j = 0;
+          j < 4800 && f.s.expedition.signal !== -1 && !f.blocked;
+          j++
+        ) {
+          f.step(1 / 60, {
+            ...idle,
+            fire: f.arrived && ![2, 3, 6, 7, 9].includes(i),
+          });
+          if (f.arrived && f.s.expedition.signal === i) {
+            if (i === 7) {
+              rune(f, 1);
+              assert.equal(f.s.expedition.order, 0);
+              rune(f, 0);
+              f = reload(f);
+              f.navigate();
+              assert.equal(f.s.expedition.order, 1);
+              rune(f, 2);
+              rune(f, 1);
+            } else interact(f);
+          }
+        }
+        assert.ok(f.s.expedition.log & (1 << i), mystery[i].name);
+        const earned = f.s.galaxy.credits;
+        assert.ok(earned > before);
+        solve(f, i);
+        assert.equal(f.s.galaxy.credits, earned);
       }
-    }
-    assert.ok(f.s.expedition.log & (1 << i), mystery[i].name);
-    const earned = f.s.galaxy.credits;
-    assert.ok(earned > before);
-    solve(f, i);
-    assert.equal(f.s.galaxy.credits, earned);
-  }
-  assert.equal(f.s.crown.tour, false);
-  assert.ok(f.s.galaxy.dest > 0);
-  assert.equal(reload(f).s.expedition.log, 1023);
-});
+      assert.equal(f.s.crown.tour, false);
+      assert.ok(f.s.galaxy.dest > 0);
+      assert.equal(reload(f).s.expedition.log, 1023);
+    },
+  );
 test("V79 | edits survive tile eviction and the food web changes away from the hive", () => {
   const f = wildFlight();
   for (let i = 0; i < 40; i++) f.step(1 / 60, idle);
@@ -700,4 +706,125 @@ test("V79 | guided flight completes a polar orbit and lands", () => {
   }
   assert.ok(south);
   assert.ok(f.arrived && !f.blocked);
+});
+
+import {
+  records,
+  setCourse,
+  landmark,
+  thresholds,
+} from "./src/genesis/journal";
+import { centerOf } from "./src/genesis/continents";
+import { seasons } from "./src/genesis/seasons";
+
+function forestFlight() {
+  const f = new Flight(),
+    e = f.s.expedition;
+  e.reborn = e.expanded = e.enabled = true;
+  f.descend();
+  e.target = 1;
+  f.p.copy(surveySites[1].stop);
+  f.p.y += 3;
+  f.s.auto = false;
+  f.s.yaw = 0.34;
+  f.s.pitch = -Math.atan2(7, 58);
+  f.orient();
+  f.animate(0);
+  f.navigate();
+  return f;
+}
+test("V80 | edits to rooted terrain survive zone changes and compact saves", () => {
+  const f = forestFlight(),
+    b = f.bodies.get("exp/site1")!;
+  const c = b.cells.values().next().value!;
+  f.mine(b, c, b.world(c));
+  const data = f.save();
+  assert.ok(!data.bodies["exp/site1"]);
+  assert.ok(data.state.expedition.groveScars.length > 0);
+  const g = reload(f),
+    restored = g.bodies.get("exp/site1")!;
+  assert.equal(restored.cells.size, b.cells.size);
+  assert.ok(!restored.cells.has(key(c.x, c.y, c.z)));
+});
+test("V81 | expanded polar orbit returns to the north after crossing the southern limb", () => {
+  const f = forestFlight();
+  orbitPlanet(f);
+  let south = false;
+  for (
+    let j = 0;
+    j < 15500 && (!f.arrived || f.s.expedition.path.length) && !f.blocked;
+    j++
+  ) {
+    f.step(1 / 60, idle);
+    south ||= f.p.y < -32000;
+  }
+  assert.ok(south && f.arrived && !f.blocked);
+  assert.ok(centerOf(true).distanceTo(f.p) > 16000);
+});
+test("V82 | twelve encounters expire, repeat only in another epoch and pay once", () => {
+  const f = forestFlight(),
+    seen = new Set();
+  for (let i = 0; i < 12; i++) {
+    f.s.clock = i * 54 + 21;
+    seasons(f);
+    const e = f.s.expedition;
+    seen.add(e.storm);
+    f.p.fromArray(e.eventOrigin);
+    const before = f.s.galaxy.credits;
+    seasons(f);
+    seasons(f);
+    assert.equal(f.s.galaxy.credits, before + 18);
+    f.s.clock = (i + 1) * 54;
+    seasons(f);
+    assert.equal(e.storm, -1);
+  }
+  assert.equal(seen.size, 12);
+});
+test("V83 | local fractures only detach newly unsupported voxel groups", () => {
+  const b = new Body();
+  b.box(-16, -8, -7, 16, 16, 16, "wood");
+  b.box(0, 0, 0, 8, 1, 1, "wood");
+  b.box(7, -2, -2, 3, 5, 5, "grass");
+  b.put(20, 10, 4, "rose");
+  const cut = b.erase(key(4, 0, 0))!,
+    pieces = b.split(8, [cut]).pieces;
+  assert.equal(pieces.length, 1);
+  assert.ok(pieces[0].cells.size >= 75);
+  assert.ok(b.cells.has(key(20, 10, 4)));
+});
+test("V84 | all one hundred records, nine landmark types and six equipment milestones persist", () => {
+  const f = forestFlight(),
+    e = f.s.expedition;
+  assert.equal(new Set(records.map((r) => r.zone)).size, 12);
+  assert.equal(new Set(records.map((r) => r.name)).size, 100);
+  assert.equal(new Set(records.map((r) => r.k)).size, 9);
+  for (const r of records) {
+    assert.ok(landmark(r.id).cells.size > 200);
+    f.p.copy(r.stop);
+    f.speed = 0;
+    setCourse(f, r.id);
+    for (let n = 0; n < 125; n++) f.step(1 / 60, idle);
+    assert.equal(e.pages.length, r.id + 1);
+    assert.equal(e.perks, thresholds.filter((x) => x <= r.id + 1).length);
+    setCourse(f, r.id);
+    assert.equal(e.trackingPage, -1);
+  }
+  const g = reload(f);
+  assert.equal(g.s.expedition.pages.length, 100);
+  assert.equal(g.capacity, 95);
+});
+test("V85 | PIP recovers the tree, manual override and journal guidance coexist", () => {
+  const f = forestFlight(),
+    e = f.s.expedition;
+  e.task = 1;
+  for (let n = 0; n < 210; n++) f.step(1 / 60, idle);
+  assert.ok(e.cleared & 2);
+  setCourse(f, 8);
+  f.step(1 / 60, { ...idle, x: 1 });
+  assert.ok(!f.s.auto);
+  setCourse(f, 8);
+  for (let n = 0; n < 1800 && !e.pages.length; n++) f.step(1 / 60, idle);
+  assert.deepEqual(e.pages, [8]);
+  guide(f, 2);
+  assert.equal(e.trackingPage, -1);
 });

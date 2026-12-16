@@ -1,12 +1,14 @@
+import { centerOf, orbitRadius } from "./continents";
 import { Vector3 as V } from "three";
 import { Body, key, rng, tree, type M } from "../vox";
 import type { Flight } from "./sim";
 import type { View } from "../render";
 import { entry, summit } from "./crown";
-import { Crust, globeCenter } from "./horizon";
+import { Crust } from "./horizon";
 
 export const wilderness = () => ({
   expanded: false,
+  reborn: false,
   orbiting: false,
   lastDiscovery: -1,
   signal: -1,
@@ -46,28 +48,33 @@ const clues = [
   "A moving ridge",
   "A space fold",
 ];
-export const mystery = names.map((name, i) => {
-  const a = i * 2.4 + 0.66,
-    r = 890 + i * 117;
-  const p = summit
-    .clone()
-    .add(
-      new V(
-        Math.sin(a) * r,
-        i === 4 ? -920 : 36 - (r * r) / 6900,
-        Math.cos(a) * r,
-      ),
-    );
-  const stop = p.clone().add(new V(0, 3, 67));
-  return { name, clue: clues[i], p, stop };
-});
+const makeMysteries = (wide: boolean) =>
+  names.map((name, i) => {
+    const a = i * 2.4 + 0.66,
+      r = 890 + i * 117;
+    const p = summit
+      .clone()
+      .add(
+        new V(
+          Math.sin(a) * r,
+          i === 4 ? -920 : 36 - (r * r) / (wide ? 32000 : 6900),
+          Math.cos(a) * r,
+        ),
+      );
+    const stop = p.clone().add(new V(0, 3, 67));
+    return { name, clue: clues[i], p, stop };
+  });
+export const mystery = makeMysteries(false);
+const outerSignals = makeMysteries(true);
+export const signalsFor = (f: Flight) =>
+  f.s.expedition.reborn ? outerSignals : mystery;
 export function known(f: Flight, i: number) {
   const e = f.s.expedition;
   const count = mystery.filter((_, j) => e.log & (1 << j)).length;
   return (
     !!(e.surveyed & (1 << i)) ||
     i < count + 2 ||
-    mystery[i].p.distanceToSquared(f.p) < 430 ** 2
+    signalsFor(f)[i].p.distanceToSquared(f.p) < 430 ** 2
   );
 }
 export function investigate(f: Flight, index?: number) {
@@ -80,6 +87,7 @@ export function investigate(f: Flight, index?: number) {
     f.notice("All ten mysteries solved");
     return;
   }
+  e.trackingPage = -1;
   e.orbiting = false;
   e.signal = i;
   e.lastDiscovery = -1;
@@ -89,7 +97,7 @@ export function investigate(f: Flight, index?: number) {
   e.task = -1;
   e.parked = false;
   e.path = [];
-  const dest = mystery[i].stop;
+  const dest = signalsFor(f)[i].stop;
   if (f.p.distanceTo(dest) > 105) {
     if (f.p.y < -1100) returnArc(f);
     else if (f.p.distanceTo(entry) < 22)
@@ -111,7 +119,7 @@ export function investigate(f: Flight, index?: number) {
 export function mysteryAim(f: Flight) {
   const e = f.s.expedition,
     i = e.signal,
-    m = mystery[i];
+    m = signalsFor(f)[i];
   if (!m) return false;
   f.focus.copy(m.p);
   f.approach.copy(m.stop);
@@ -193,8 +201,8 @@ export function rune(f: Flight, n: number) {
   } else f.notice(e.order ? "Rune " + e.order + " of 3" : "Sequence reset");
   f.dirty = true;
 }
-function structure(i: number) {
-  const b = new Body(mystery[i].p.clone(), 1.6);
+function structure(i: number, p: V) {
+  const b = new Body(p.clone(), 1.6);
   const rand = rng(193 + i);
   const ring = i === 6 || i === 9;
   if (ring || i === 3) {
@@ -344,14 +352,15 @@ export class Wilds {
       return;
     }
     this.crust.tick(f);
-    for (const [i, m] of mystery.entries()) {
+    if (e.trackingPage >= 0) return;
+    for (const [i, m] of signalsFor(f).entries()) {
       const d = m.p.distanceToSquared(f.p),
         id = "wild/" + i;
       if (d > 810 ** 2) {
         if (!f.changes.has(id)) f.bodies.delete(id);
         continue;
       }
-      if (!f.bodies.has(id)) f.bodies.set(id, structure(i));
+      if (!f.bodies.has(id)) f.bodies.set(id, structure(i, m.p));
       if (d > 148 ** 2 || e.log & (1 << i)) continue;
       if (!(e.surveyed & (1 << i))) {
         e.surveyed |= 1 << i;
@@ -441,7 +450,7 @@ export class Wilds {
           v.cubes.addOne(bud.add(new V(0.22, 0.27, 0)), "jet", 0.23, a);
         }
     }
-    const m = mystery[e.signal];
+    const m = signalsFor(f)[e.signal];
     if (m && f.p.distanceToSquared(m.p) < 240 ** 2) {
       for (let n = 0; n < 48; n++) {
         const a = (n * Math.PI) / 24 + t;
@@ -481,8 +490,8 @@ export class Wilds {
     }
     const fall = f.s.clock - e.impact;
     if (e.impact && fall < 5 && fall >= 0) {
-      const p = mystery[0].p
-        .clone()
+      const p = signalsFor(f)[0]
+        .p.clone()
         .lerp(summit.clone().add(new V(-96, 49, -105)), 1 - fall / 5);
       for (let n = 0; n < 26; n++)
         v.cubes.addOne(
@@ -500,7 +509,7 @@ export class Wilds {
 export function returnArc(f: Flight) {
   const e = f.s.expedition;
   if (!e.expanded || f.p.y > -1100) return;
-  const radial = f.p.clone().sub(globeCenter).normalize();
+  const radial = f.p.clone().sub(centerOf(e.reborn)).normalize();
   const a = Math.acos(Math.min(1, Math.max(-1, radial.y)));
   const side = new V(radial.x, 0, radial.z);
   if (side.lengthSq() < 0.00001) side.set(1, 0, 0);
@@ -508,10 +517,10 @@ export function returnArc(f: Flight) {
   for (let n = 0; n <= 10; n++) {
     const phase = a * (1 - n / 10);
     e.path.push(
-      globeCenter
+      centerOf(e.reborn)
         .clone()
-        .addScaledVector(side, 4360 * Math.sin(phase))
-        .add(new V(0, 4360 * Math.cos(phase), 0))
+        .addScaledVector(side, orbitRadius(e.reborn) * Math.sin(phase))
+        .add(new V(0, orbitRadius(e.reborn) * Math.cos(phase), 0))
         .toArray(),
     );
   }
@@ -525,6 +534,7 @@ export function orbitPlanet(f: Flight) {
   e.tracking = false;
   e.task = -1;
   e.parked = false;
+  e.trackingPage = -1;
   e.target = 0;
   e.path = [];
   if (f.p.distanceTo(entry) < 22)
@@ -537,9 +547,9 @@ export function orbitPlanet(f: Flight) {
   for (let n = 0; n <= 40; n++) {
     const a = (n * Math.PI) / 20;
     e.path.push([
-      globeCenter.x + 4360 * Math.sin(a),
-      globeCenter.y + 4360 * Math.cos(a),
-      globeCenter.z,
+      centerOf(e.reborn).x + orbitRadius(e.reborn) * Math.sin(a),
+      centerOf(e.reborn).y + orbitRadius(e.reborn) * Math.cos(a),
+      centerOf(e.reborn).z,
     ]);
   }
   e.path.push(entry.toArray());

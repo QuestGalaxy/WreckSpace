@@ -1,15 +1,15 @@
+import { province, crustColors, centerOf } from "./continents";
 import { Vector3 as V } from "three";
 import { Body, rng, tree } from "../vox";
 import type { Flight } from "./sim";
 import type { View } from "../render";
 export const summit = new V(1450, 0, -3060);
 
-export const globeCenter = summit.clone().add(new V(0, -3520, 0));
-const radius = 3200,
-  span = 288;
+export const globeCenter = centerOf(false);
+const span = 288;
 // Deeper continuous shell under a streamed crust. Leave a shaft through both layers.
-export function globe() {
-  const b = new Body(globeCenter.clone(), 100);
+export function globe(wide = false) {
+  const b = new Body(centerOf(wide).clone(), wide ? 500 : 100);
   for (let x = -32; x <= 32; x++)
     for (let z = -32; z <= 32; z++)
       for (let y = -32; y <= 32; y++) {
@@ -17,7 +17,9 @@ export function globe() {
         if (r < 29.9 ** 2 || r > 31.6 ** 2) continue;
         if (
           y > 0 &&
-          (Math.hypot(x + 1, z - 3) < 2.3 || Math.hypot(x + 10, z + 9) < 2.4)
+          (wide
+            ? Math.hypot(x + 2, z + 2) < 1.6
+            : Math.hypot(x + 1, z - 3) < 2.3 || Math.hypot(x + 10, z + 9) < 2.4)
         )
           continue;
         const n =
@@ -28,17 +30,31 @@ export function globe() {
           x,
           y,
           z,
-          n < -0.65 ? "blue" : n < 0.24 ? "mint" : n > 1.6 ? "grass" : "leaf",
+          wide && n > 0
+            ? crustColors[province(x, z)]
+            : n < -0.65
+              ? "blue"
+              : n < 0.24
+                ? "mint"
+                : n > 1.6
+                  ? "grass"
+                  : "leaf",
         );
       }
   return b;
 }
-function terrain(X: number, Z: number) {
+function terrain(X: number, Z: number, wide: boolean) {
+  const radius = wide ? 16000 : 3200;
   const rand = rng(75387 + 157 * X + 8191 * Z);
   const h = Math.sqrt(
     Math.max(0, radius ** 2 - (X * span) ** 2 - (Z * span) ** 2),
   );
-  const b = new Body(globeCenter.clone().add(new V(X * span, h, Z * span)), 18);
+  const b = new Body(
+    centerOf(wide)
+      .clone()
+      .add(new V(X * span, h, Z * span)),
+    18,
+  );
   for (let x = -8; x < 8; x++)
     for (let z = -8; z < 8; z++) {
       const a = X * 16 + x,
@@ -58,26 +74,70 @@ function terrain(X: number, Z: number) {
         Math.sin(0.18 * a + 0.042 * d) +
         Math.cos(0.21 * d - 0.15 * a) +
         0.38 * Math.sin(d * 0.81 + a * 0.74);
-      const river = channel < 2.8;
+      const zone = province(a, d);
+      const outer = wide && a * a + d * d > 90 ** 2;
+      const river =
+        channel < 2.8 ||
+        (outer &&
+          (zone === 3 ||
+            Math.abs(
+              Math.sin(a * 0.021 + d * 0.013) + 0.4 * Math.sin(d * 0.062),
+            ) < 0.055));
       const y = Math.floor(
         (Math.sqrt(r) - h) / 18 +
-          (river ? 0 : 1.6 + height + Math.min(2, channel * 0.14)),
+          (river
+            ? 0
+            : 1.6 +
+              height * (outer && [2, 6].includes(zone) ? 2.6 : 1) +
+              Math.min(2, channel * 0.14)),
       );
       b.box(x, y - 3, z, 1, 3, 1, "deep");
       b.put(
         x,
         y,
         z,
-        lava < 1.4
-          ? "orange"
-          : river
-            ? "aqua"
-            : height > 1.7
-              ? "lime"
-              : height > 0.4
-                ? "grass"
-                : "leaf",
+        outer
+          ? river
+            ? "mint"
+            : crustColors[zone]
+          : lava < 1.4
+            ? "orange"
+            : river
+              ? "aqua"
+              : height > 1.7
+                ? "lime"
+                : height > 0.4
+                  ? "grass"
+                  : "leaf",
       );
+      if (outer && !river && rand() < 0.046) {
+        const size = 3 + Math.floor(rand() * 6);
+        if (zone === 0 || zone === 5 || zone === 8 || zone === 9) {
+          b.box(x, y + 1, z, 1, size, 1, "wood");
+          b.box(
+            x - 1,
+            y + size,
+            z - 1,
+            3,
+            1,
+            3,
+            zone === 8 ? "nova" : crustColors[zone],
+          );
+          b.put(x, y + size + 1, z, "hot");
+        } else if (zone === 4) {
+          b.box(x - 1, y + size + 7, z - 1, 3, 1, 3, "grass");
+          b.box(x, y + size + 4, z, 1, 3, 1, "rock");
+        } else if (zone !== 7)
+          b.box(
+            x,
+            y + 1,
+            z,
+            1,
+            size,
+            1,
+            zone === 1 ? "aqua" : crustColors[zone],
+          );
+      }
       if (!river && lava > 2 && rand() < 0.064) b.put(x, y + 1, z, "lime");
     }
   return b;
@@ -86,11 +146,17 @@ export class Crust {
   last = "";
   queue: string[] = [];
   tick(f: Flight) {
-    const p = f.p.clone().sub(globeCenter);
+    const wide = f.s.expedition.reborn;
+    const p = f.p.clone().sub(centerOf(wide));
     const X = Math.round(p.x / span),
       Z = Math.round(p.z / span);
-    const id =
-      p.y > 980 && p.y < 5050 && X * X + Z * Z < 144 ? X + ":" + Z : "off";
+    const id = (
+      wide
+        ? p.y > 7400 && p.lengthSq() < 17600 ** 2 && X * X + Z * Z < 2401
+        : p.y > 980 && p.y < 5050 && X * X + Z * Z < 144
+    )
+      ? X + ":" + Z
+      : "off";
     if (this.last !== id) {
       this.last = id;
       const wanted = new Set<string>();
@@ -113,7 +179,7 @@ export class Crust {
     for (let n = 0; n < 2 && this.queue.length; n++) {
       const k = this.queue.shift()!,
         [, x, z] = k.split("/");
-      const b = terrain(+x, +z);
+      const b = terrain(+x, +z, wide);
       if (b.cells.size) f.bodies.set(k, b);
     }
   }
@@ -138,7 +204,7 @@ function vine(b: Body, x: number, y: number, z: number, h: number) {
     if (a % 3 === 0) b.put(x + dx + 1, y - a, z, a >= h - 4 ? "pink" : "lime");
   }
 }
-export function vista(s: Site, i: number) {
+export function vista(s: Site, i: number, wide = false) {
   const b = new Body(s.p.clone(), 1.36),
     rand = rng(i + 756);
   b.q.copy(s.q);
@@ -235,6 +301,43 @@ export function vista(s: Site, i: number) {
       vine(b, x, h + 4, -4, 3 + Math.floor(rand() * 5));
     if (!forest && x % 3 === 0)
       b.box(x, h - 2, -6, 1, 3, 1, x < 0 ? "ice" : "pink");
+  }
+  if (wide && !forest) {
+    for (let z = -92; z < -28; z++)
+      for (let x = -36; x <= 36; x++) {
+        const edge = Math.abs(x + Math.sin(z * 0.1) * 6);
+        const h =
+          edge < 17
+            ? -9
+            : Math.floor(-8 + (edge - 17) * 1.45 + Math.sin(z * 0.23) * 4);
+        b.box(x, h - 3, z, 1, 3, 1, "deep");
+        b.put(x, h, z, edge < 17 ? "mint" : "rock");
+        if (edge > 18 && rand() < 0.045)
+          b.box(
+            x,
+            h + 1,
+            z,
+            2,
+            3 + Math.floor(rand() * 12),
+            2,
+            x > 0 ? "pink" : "ice",
+          );
+        if (edge > 13 || z < -67)
+          b.box(
+            x,
+            22 + Math.round(4 * Math.sin(z * 0.16) + Math.cos(x * 0.2) * 5),
+            z,
+            1,
+            3,
+            1,
+            "deep",
+          );
+      }
+    for (let j = -30; j < 31; j++) {
+      const h = Math.floor(13 - j * j * 0.014);
+      b.box(j, h, -62, 1, 6, 4, "rock");
+      if (j % 4 === 0) b.box(j, h - 4, -61, 1, 4, 1, "aqua");
+    }
   }
   return b;
 }

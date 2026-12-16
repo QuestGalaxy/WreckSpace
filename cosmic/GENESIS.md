@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V79 Alpha
+# WreckSpace Universe · Genesis V85 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -112,3 +112,14 @@ Use /?slot=11 for the new world. Existing V70 and V75 slots keep their old terra
 - Open PIP → Wild signals to follow a clue. Two are visible initially. Resolving one reveals another. Fly close to other sites to discover them independently. Encounter types include mining, a colony power restoration, flying through structures, and a rune puzzle. The portal selects a previously unvisited system when available. Each site pays one relic and credits once.
 - Orbit planet follows a polar circuit and returns to Crown Valley. Steering cancels guidance. A coarse global voxel shell underlies streamed 288 m terrain tiles in the northern region. Edited bodies are retained on save. The other hemisphere has lower detail. Population counts update every 30 seconds of game time. Individual animals run locally.
 - With Vite on port 5187 run node genesis-honeycore.mjs or IOS=1 node genesis-honeycore.mjs. Set GENESIS_URL to the deployed slot 11 link to test production. The browser test visits Crown Valley, Sunken hive, Crystal Caverns and the meteor crater, reloads, upgrades PIP and builds at Haven. Run npm test for all ten encounters, state persistence and a full orbit.
+
+## V80–V85 · Honeycore Reborn
+
+Open [Golden Forest](https://wreckspace-universe.vercel.app/?slot=12) to use the 32 km world. Slot 11 keeps the smaller world and its own save. Installed apps resume the last slot launched on that device. Launch the new link once before closing the app.
+
+- Fire at the amber core or tap Send PIP. After collection, use Surface routes to trace the echo. Steer to interrupt any route. Pause and choose Photo mode to hide the interface. Tap the image or press Escape to return.
+- PIP → Explorer’s journal shows three nearby uncharted signals. Pick a route or fly within 120 m to detect a landmark. Stay within 79 m at 12 m/s or less for two seconds to log it. Each of 100 locations pays once. The nine landmark families share a survey interaction. The ten Wild signals puzzles remain separate.
+- At 1, 5, 12, 25, 50 and 100 surveys the ship automatically gains longer recovery and scan range, extra cargo space, heat resistance, faster mining, warp speed and boost recovery respectively. The journal also displays PIP's local wildlife scans. Open Wildlife and drag a model or press the arrow keys.
+- The 12 geographic sectors share streamed terrain on the northern cap. The south has a coarser destructible shell. The ten near-base routes have their own detailed sites. Wildlife variants use six base forms across those ten sites. Passing events run on the flight clock. Get within 42 m of an event center to collect boost and credits.
+- Golden Forest stores edits as deleted cell keys against its deterministic seed. Preserve the seed and generation order when updating the generator or migrate slot 12. Local cuts check up to 2,048 cells per connected section and treat larger spans as rooted.
+- Run npm test and npm run genesis. With Vite on 127.0.0.1 port 5187, run node genesis-forest.mjs and IOS=1 node genesis-forest.mjs. GENESIS_URL overrides the test address. Both tests use isolated storage, touch input and an 844 × 390 viewport. WebKit emulation does not measure physical iPhone GPU or thermal behavior.

@@ -408,7 +408,10 @@ export class Habitat {
           const id = "crown/" + name;
           if (!f.bodies.has(id)) f.bodies.set(id, create());
         };
-        add("planet", f.s.expedition.expanded ? globe : planet);
+        add(
+          "planet",
+          f.s.expedition.expanded ? () => globe(f.s.expedition.reborn) : planet,
+        );
         if (f.s.expedition.expanded)
           for (let j = 0; j < 14; j++) add("isle" + j, () => isle(j));
         for (let i = 0; i < 44; i++) add("ring" + i, () => ringRock(i));

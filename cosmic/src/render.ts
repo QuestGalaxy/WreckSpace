@@ -11,6 +11,7 @@ export const zone = { value: 0 },
   time = { value: 0 };
 export const blast = { value: new T.Vector4(0, 0, 0, 0) };
 export const fissure = { value: new T.Vector4() };
+export const planetSize = { value: 3200 };
 export const biome = { value: 0 },
   ember = { value: new T.Vector4() };
 const sunDepth = { value: null as T.DepthTexture | null },
@@ -38,6 +39,7 @@ const uniforms = {
   blast,
   fissure,
   biome,
+  planetSize,
   ember,
 };
 const sky = new T.ShaderMaterial({
@@ -45,7 +47,7 @@ const sky = new T.ShaderMaterial({
   depthWrite: false,
   side: T.BackSide,
   vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec3 d;uniform vec4 frontierLight;uniform float zone,time,biome,detail,panoramic;
+  fragmentShader: `varying vec3 d;uniform vec4 frontierLight;uniform float planetSize,zone,time,biome,detail,panoramic;
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
  float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
@@ -125,7 +127,7 @@ export const material = new T.ShaderMaterial({
  }
  eye=cameraPosition-p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform vec4 frontierLight;uniform float time,zone,biome,panoramic;uniform vec4 blast,fissure,ember;
+  fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform vec4 frontierLight;uniform float planetSize,time,zone,biome,panoramic;uniform vec4 blast,fissure,ember;
  uniform vec4 emitters[6];uniform highp sampler3D bounceMap;uniform vec4 volume;
  uniform highp sampler2D sunDepth;
  uniform mat4 sunSpace;

@@ -1,8 +1,10 @@
+import { atmosphere, surface } from "./genesis/light";
 import { sparks } from "./sparks";
 import { Lens } from "./lens";
 import * as T from "three";
 import { Body, dirs, palette, M } from "./vox";
 
+export const frontierLight = { value: new T.Vector4() };
 export const panoramic = { value: 0 };
 export const zone = { value: 0 },
   time = { value: 0 };
@@ -15,6 +17,7 @@ const sunDepth = { value: null as T.DepthTexture | null },
   sunEnabled = { value: 0 };
 const detail = { value: 0 };
 const uniforms = {
+  frontierLight,
   panoramic,
   detail,
   sunDepth,
@@ -32,7 +35,7 @@ const sky = new T.ShaderMaterial({
   depthWrite: false,
   side: T.BackSide,
   vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec3 d;uniform float zone,time,biome,detail,panoramic;
+  fragmentShader: `varying vec3 d;uniform vec4 frontierLight;uniform float zone,time,biome,detail,panoramic;
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
  float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
@@ -85,6 +88,7 @@ const sky = new T.ShaderMaterial({
  
  }
  if(panoramic>.5){
+    ${atmosphere}
     vec2 tile=floor(u*77.)/77.;
     float h0=tile.y+.40-.21*abs(tile.x)-.135*noise(tile*10.+vec2(4.,0.))-.038*noise(tile*41.);
     vec3 edge=mix(vec3(1.,.42,.98),vec3(1.,.67,.46),port);
@@ -117,7 +121,7 @@ export const material = new T.ShaderMaterial({
  void main(){st=uv;col=tint;shade=ao;n=mat3(modelMatrix)*normal;
  vec4 p=modelMatrix*vec4(position,1.);eye=cameraPosition-p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform float zone,biome,panoramic;uniform vec4 blast,fissure,ember;
+  fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform vec4 frontierLight;uniform float time,zone,biome,panoramic;uniform vec4 blast,fissure,ember;
  uniform highp sampler2D sunDepth;
  uniform mat4 sunSpace;
  uniform float sunEnabled,detail;
@@ -140,6 +144,7 @@ export const material = new T.ShaderMaterial({
  vec2 a=min(st,1.-st);float edge=min(a.x,a.y);
  float aa=max(fwidth(edge),.005);
  float line=(1.-smoothstep(.0,.04+aa*.4,edge))*min(1.,.065/aa);
+ ${surface}
  c+=line*(.037+st.y*.125)-.08*(1.-smoothstep(.0,.012,edge));
  if(col.w>.5)c+=pow(max(0.,dot(normalize(E+L),N)),24.)*.66;
  if(col.w>2.5){
@@ -306,18 +311,6 @@ export const material = new T.ShaderMaterial({
  vec3 f=w-blast.xyz;
  float branch=abs(f.y+.46*f.x+.32*sin(f.x*2.)+.21*cos(f.z*3.));
  c+=vec3(1.,.43,.03)*blast.w*exp(-length(f)*.32)*exp(-branch*7.);
- }
- if(panoramic>.5&&abs(w.z+3000.)<100.&&length(eye)>16.){
-    float gold=step(.74,col.r)*step(col.b,.16)*step(.25,col.g);
-    float warm=exp(-length(w.xy*vec2(.091,.045)));
-    c=mix(c,c*vec3(1.,.75,.64)+vec3(.26,.085,0.),gold);
-    c+=warm*vec3(.3,.069,.009)*shade;
-    c+=gold*vec3(.33,.125,.01)*pow(max(.0,dot(N,normalize(E+vec3(.44,.39,.1)))),16.);
-    c=mix(c,vec3(.97,.56,.16),.21*gold*warm);
- }
- if(panoramic>.5&&distance(w,vec3(41.,41.,-211.))<21.){
-    c=mix(vec3(1.,.57,.14),vec3(1.,1.,.56),.67+.28*N.y+.05*line);
-    fog=0.;
  }
  if(col.w>2.5)fog*=.25;
  

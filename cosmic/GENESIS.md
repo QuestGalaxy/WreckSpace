@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V40.5
+# WreckSpace Universe · Genesis V40.9
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -17,6 +17,14 @@ Follow the initial course through Haven. Hold the crosshair or Space at each mar
 - E moves forward, S reverses, W boosts. Q toggles autopilot, A opens navigation and D activates the lower command. F1 opens controls. Esc pauses.
 - Progress lives in localStorage under wreckspace.universe.genesis.v1. A checkpoint bundles cargo, bank, ship, world edits, detached bodies and uncollected loot. A separate browser or PWA storage partition can have a separate save.
 - Pause and use Rescue if stranded. Rescue keeps cargo during this introductory campaign.
+
+## Honeyfall update
+
+- V40.6 adjusts surface shading for coloured bounce light, animated crystals, alloy highlights, corner shadows and storm light. Reduced motion suppresses camera recoil, pullback and the shock ring.
+- V40.7 expands Honeycore from roughly 86 m across to 168 m. Approach through Honeyfall Pass, then follow the three seams. Water and lava are breakable voxel columns with animated surfaces and spray. They do not simulate fluid transport. Distant dense objects use coarser geometry for drawing. Physics and saves always use the original cells.
+- V40.8 opens the fault in four waves over one second. Large separated bodies are persistent. The local collision solver samples six extreme points and transfers momentum between moving fragments. The smaller sparks and chips are temporary visual effects.
+- V40.9 adds two moons, seven mining outposts, five wrecks with salvage, four cargo formations, five flocks and three ion storms. Release boost inside a storm to recharge up to 13 points per second. Shoot a wreck's gold strip to collect its cargo.
+- Use /?slot=2 for an independent second save on the same origin. Return to / to continue the original save. Previously modified bodies keep their saved geometry. An already open installation may need all tabs and standalone windows closed before the new service worker takes over.
 
 ## Scope
 

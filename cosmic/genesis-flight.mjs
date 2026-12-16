@@ -81,8 +81,24 @@ try {
       await firing(true);
       await wait(1200);
       await firing(false);
-      await advance(212);
+      const flyTo = async (z) =>
+        p.evaluate((destination) => {
+          for (
+            let tick = 0;
+            tick < 18000 && flight.p.z > destination && !flight.blocked;
+            tick++
+          )
+            flight.step(1 / 60, { fire: false, x: 0, y: 0 });
+          return flight.p.z;
+        }, z);
+      assert.ok((await flyTo(-965)) <= -965);
+      await snap("storm");
+      assert.ok((await flyTo(-2690)) <= -2690);
       await snap("planet");
+      assert.ok((await flyTo(-2790)) <= -2790);
+      await snap("valley");
+      await wait(1450);
+      await snap("arch");
     }
     console.log("arrive", await advance());
     await wait(i === 0 ? 600 : 1250);
@@ -94,6 +110,10 @@ try {
     await p.waitForFunction((n) => flight.s.target !== n, i);
     await firing(false);
     await snap("done" + i);
+    if (i === 4) {
+      await wait(1060);
+      await snap("rift");
+    }
     console.log(i, "timings", await time());
     if (i === 1 || i === 4) {
       await wait(170);

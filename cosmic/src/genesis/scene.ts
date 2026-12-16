@@ -1,6 +1,17 @@
 import { Vector3 as V, Quaternion, MathUtils } from "three";
-import { View, panoramic, blast, time, zone, chase, solid } from "../render";
-import { type Cell, type M, rng } from "../vox";
+import {
+  View,
+  frontierLight,
+  panoramic,
+  blast,
+  time,
+  zone,
+  chase,
+  solid,
+} from "../render";
+import { weather } from "./frontier";
+import { distanceMeshes } from "./distance";
+import { key, rng, type M, type Body } from "../vox";
 import { colors, honeyZ } from "./world";
 import { Flight } from "./sim";
 import { fracture, note } from "../audio";
@@ -13,6 +24,8 @@ export function createScene(f: Flight) {
     canvas = view.renderer.domElement;
   const coarse = matchMedia("(pointer: coarse)").matches;
   const random = rng(817);
+  const meshAt = distanceMeshes();
+  const displayed = new WeakMap<Body, Body>();
   const trail: Chip[] = [],
     chips: Chip[] = [];
   const motes = Array.from(
@@ -68,26 +81,26 @@ export function createScene(f: Flight) {
         spin: Math.random() * 12 - 6,
       });
     }
-    if (big && cells.length > 400) {
-      for (let j = 0; j < 200; j++) {
+    if (big && s > 3) {
+      for (let j = 0; j < 304; j++) {
         const pos = p
           .clone()
           .add(
             new V(
               (Math.random() - 0.5) * 5,
-              (Math.random() - 0.5) * 53,
-              (Math.random() - 0.5) * 13,
+              (Math.random() - 0.5) * 68,
+              (Math.random() - 0.5) * 43,
             ),
           );
         const v = new V()
           .randomDirection()
           .multiplyScalar(2 + Math.random() * 7);
-        v.z += 3;
+        v.z += 9;
         chips.push({
           p: pos,
           v,
           life: 3 + Math.random() * 1.5,
-          r: 0.14 + Math.random() * 0.71,
+          r: 0.33 + Math.random() ** 2 * 2.38,
           m: j % 2 === 0 ? "amber" : j % 3 ? "rock" : "deep",
           spin: Math.random() * 6 - 3,
         });
@@ -119,7 +132,13 @@ export function createScene(f: Flight) {
         frames = spent = 0;
       }
     }
-    time.value += dt;
+    time.value += dt * (reduced.matches ? 0.35 : 1);
+    frontierLight.value.set(
+      weather(p.z),
+      s.fault / 60,
+      s.done[4] === 16 ? f.departure / 3 : 0,
+      MathUtils.smoothstep(-p.z, 1300, 2600),
+    );
     const t = time.value;
     zone.value =
       1 + 2 * (1 - MathUtils.smoothstep(Math.abs(p.z + 40), 40, 210));
@@ -131,7 +150,7 @@ export function createScene(f: Flight) {
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
     camera.position
-      .set(0, d * (title ? 0.195 : 0.216) + pull * 9, d + pull * 26)
+      .set(0, d * (title ? 0.195 : 0.216) + pull * 0.85, d + pull * 3.1)
       .applyQuaternion(q)
       .add(p);
     camera.quaternion.copy(q).multiply(roll);
@@ -220,7 +239,7 @@ export function createScene(f: Flight) {
           v: new V(0, 0, a ? 11 : 6).applyQuaternion(q),
           m: s.stars >= 8 ? "pink" : "aqua",
           life: 0.42,
-          r: a ? 0.21 : 0.14,
+          r: a ? 0.255 : 0.175,
           spin: 0.55,
         });
     }
@@ -238,6 +257,20 @@ export function createScene(f: Flight) {
     }
     for (const l of f.loot) {
       const m = colors[l.id % 100];
+      if (
+        !reduced.matches &&
+        l.age > 0.34 &&
+        l.p.distanceToSquared(p) < 96 ** 2
+      ) {
+        const tangent = l.p.clone().sub(p).normalize();
+        for (let j = 1; j <= 4; j++)
+          view.cubes.addOne(
+            l.p.clone().addScaledVector(tangent, j * 0.51),
+            m,
+            0.32 - 0.063 * j,
+            t,
+          );
+      }
       view.cubes.addOne(l.p, m, 0.74, l.age * 2);
       view.lights.addOne(l.p, m, 3.4, 0, 0.54);
     }
@@ -253,6 +286,7 @@ export function createScene(f: Flight) {
     for (const [id, b] of f.bodies) {
       if (!(
         id.startsWith("signal") ||
+        id.startsWith("ruin") ||
         id.startsWith("part") ||
         (s.scanner && id.startsWith("drift"))
       ))
@@ -301,7 +335,53 @@ export function createScene(f: Flight) {
       if (b.cells.get(7 * 512)?.oreId === 900)
         view.lights.addOne(b.world(new V(0, 7, 0)), "amber", 6, 0, 1.1);
     }
-    view.sync(f.nearby);
+    for (const [id, b] of f.bodies) {
+      if (b.p.distanceToSquared(p) > 100 ** 2) continue;
+      if (id.startsWith("cliff")) {
+        const side = Math.sign(b.p.x);
+        const lava = id === "cliff-1:1";
+        for (let j = 0; j < 22; j++) {
+          const y = 7 - ((j * 4.79 + t * (lava ? 5 : 11)) % 21),
+            z = (j % 3) - 1;
+          if (!b.cells.has(key(-11 * side, Math.round(y), z))) continue;
+          const pos = b.world(new V(-11.6 * side, y, z + 0.3 * Math.sin(j)));
+          view.cubes.addOne(
+            pos,
+            lava ? "amber" : "ice",
+            0.12 + (j % 5) * 0.04,
+            j,
+          );
+          if (j % 3 === 0)
+            view.lights.addOne(pos, lava ? "orange" : "aqua", 5, 0, 0.42);
+        }
+      }
+      if (id.startsWith("cargo") && !f.changes.has(id))
+        for (const side of [-1, 1])
+          view.lights.addOne(
+            b.world(new V(side * 2, 1, 6)),
+            "aqua",
+            2,
+            0,
+            0.84,
+          );
+    }
+    // The renderer builds distant geometry over several frames. Keep the
+    // previous mesh visible until every chunk of the replacement is ready.
+    const drawList: Body[] = [];
+    for (const b of f.nearby) {
+      const mesh = meshAt(b, camera.position);
+      const previous = displayed.get(b);
+      const staging =
+        !!previous &&
+        previous !== mesh &&
+        view.meshes.has(previous) &&
+        mesh.dirty.size > 0;
+      mesh.preparing = staging;
+      if (staging) drawList.push(previous);
+      else displayed.set(b, mesh);
+      drawList.push(mesh);
+    }
+    view.sync(drawList);
     view.draw();
   }
   return { view, draw, canvas };

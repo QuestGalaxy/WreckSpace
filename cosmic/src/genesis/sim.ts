@@ -1,3 +1,5 @@
+import { collide } from "./debris";
+import { traffic, valleyExit, valleyStart, weather } from "./frontier";
 import { Vector3 as V, Quaternion, Euler } from "three";
 import { Body, key, type Cell, type M, palette } from "../vox";
 import {
@@ -73,6 +75,7 @@ function unpack(r: Packed) {
 }
 function init() {
   return {
+    fault: 0,
     level: 0,
     cargo: [0, 0, 0, 0],
     bank: [0, 0, 0, 0],
@@ -335,7 +338,10 @@ export class Flight {
       const pt = this.locate(n);
       if (
         pt &&
-        (!this.loot.some((l) => l.p === pt) || this.anchor.distanceTo(pt) > 76)
+        // Do not turn to chase a drop that is already flying into the hold.
+        (!this.loot.some((l) => l.p === pt) ||
+          this.p.distanceTo(pt) >= 96 + 12 * s.magnet ||
+          this.anchor.distanceTo(this.p) > 105)
       )
         this.anchor.copy(pt);
       this.navKey = tag;
@@ -350,7 +356,7 @@ export class Flight {
             : this.anchor,
     );
     this.approach.copy(n < 0 ? dock : this.focus).z +=
-      n < 0 ? 0 : n < 2 ? 24 : n === 5 ? 88 : n >= 6 ? 37 : 56;
+      n < 0 ? 0 : n < 2 ? 24 : n === 5 ? 107 : n >= 6 ? 37 : n === 4 ? 77 : 66;
     this.routePoint.copy(this.approach);
     const z = this.p.z;
     if (n >= 6) {
@@ -370,6 +376,13 @@ export class Flight {
     if (n >= 2 && z < -355 && z > -408) this.routePoint.set(0, 0, -409);
     if (n >= 2 && z <= -408 && z > -2820) this.routePoint.set(0, 0, -2821);
     if (n >= 2 && z > -100 && z < -52) this.routePoint.set(0, 0, -101);
+    if (n >= 2 && z <= -2820 && z > valleyExit)
+      this.routePoint.set(0, 0, valleyExit - 0.8);
+    if (n < 0 && z < valleyStart && z > honeyZ - 100) {
+      if (z < valleyExit - 6 && Math.abs(this.p.x) > 4)
+        this.routePoint.set(0, 0, valleyExit - 5);
+      else this.routePoint.set(0, 0, valleyStart + 1);
+    }
     this.arrived =
       this.p.distanceTo(this.routePoint) < 2.6 &&
       this.routePoint.equals(this.approach);
@@ -403,13 +416,15 @@ export class Flight {
     this.nearby = [];
     for (const [id, b] of this.bodies) {
       if (!b.cells.size) continue;
-      if (id.startsWith("mite")) {
+      if (!this.changes.has(id) && traffic(id, b, t)) {
+        // Motion belongs to the intact craft. A hit transfers it to the debris solver.
+      } else if (id.startsWith("mite")) {
         const i = Number(id.slice(4)),
           a = i * 2.4 + t * (b.cells.size < 100 ? 0.25 : 0.58);
         b.p.set(
-          Math.cos(a) * 29,
-          Math.sin(a * 1.5) * 10 + 4,
-          honeyZ + 50 + i * 3,
+          Math.cos(a) * 9,
+          Math.sin(a * 1.5) * 3 + 6,
+          honeyZ + 102 + i * 10,
         );
         b.q.setFromAxisAngle(up, -a);
       } else if (b.v.lengthSq() > 0.00001 || Math.abs(b.spin) > 0.0001) {
@@ -427,6 +442,10 @@ export class Flight {
       if (b.p.distanceToSquared(this.p) < (id === "Honeycore" ? 455 : 255) ** 2)
         this.nearby.push(b);
     }
+    if (dt)
+      for (const [id, b] of this.bodies)
+        if (id.startsWith("part") && b.p.distanceToSquared(this.p) < 255 ** 2)
+          collide(b, this.nearby, dt);
   }
   ray(p: V, d: V, r: number) {
     let closest: ReturnType<Body["ray"]>;
@@ -454,15 +473,34 @@ export class Flight {
         (c) => Math.floor((c.oreId ?? -100) / 100) === through,
       )
     ) {
-      for (const [k, c] of b.cells) if (!c.x) removed.push(b.erase(k)!);
+      if (id === "Honeycore") {
+        this.s.fault = 1;
+        this.notice("Core exposed  ·  Fault spreading");
+      } else for (const [k, c] of b.cells) if (!c.x) removed.push(b.erase(k)!);
     }
+    this.separate(id, b, at, removed);
+  }
+  // Each wave removes actual structural cells. Persist the next wave for interrupted saves.
+  propagate() {
+    const b = this.bodies.get("Honeycore")!;
+    const stage = this.s.fault;
+    if (!stage) return;
+    this.s.fault = stage === 60 ? 0 : stage + 1;
+    if (stage % 15) return;
+    const lost: Cell[] = [];
+    for (const [k, c] of b.cells)
+      if (!c.x && Math.hypot(c.y, c.z) <= stage * 0.46) lost.push(b.erase(k)!);
+    if (lost.length)
+      this.separate("Honeycore", b, b.world(new V(0, 0, 6)), lost);
+  }
+  separate(id: string, b: Body, at: V, removed: Cell[]) {
     const { pieces, dust } = b.split(128);
     for (const part of pieces)
       if (part.cells.size > 5000) {
-        part.v.multiplyScalar(3.2);
-        b.v.multiplyScalar(3.2);
-        part.spin *= 0.46;
-        b.spin *= 0.46;
+        part.v.multiplyScalar(9);
+        b.v.multiplyScalar(9);
+        part.spin *= 1.18;
+        b.spin *= 1.18;
       }
     const big = pieces.some((a) => a.cells.size > 75);
     if (id === "Haven") {
@@ -532,8 +570,15 @@ export class Flight {
       l.p.addScaledVector(l.v, dt);
       l.v.multiplyScalar(Math.exp(-dt * 4));
       if (total(s.cargo) >= this.capacity) return true;
-      if (l.age > 0.34 && d < 78 + this.s.magnet * 12)
+      if (l.age > 0.34 && d < 96 + this.s.magnet * 12) {
+        const side = l.v.x >= 0 ? 1 : -1;
+        const lateral = l.p.clone().sub(this.p).cross(up);
+        l.p.addScaledVector(
+          lateral,
+          side * dt * Math.min(1.7, 15 / Math.max(d, 1)),
+        );
         l.p.lerp(this.p, 1 - Math.exp(-dt * (2.5 + Math.min(3, l.age))));
+      }
       if (d > 1.65) return true;
       const n = Math.floor(l.id / 100),
         i = l.id % 100;
@@ -567,14 +612,14 @@ export class Flight {
       this.track(-1);
   }
   shoot(aim: V) {
-    if (this.cooldown > 0 || this.departure > 0) return;
+    if (this.s.fault || this.cooldown > 0 || this.departure > 0) return;
     const start = this.p
       .clone()
       .add(new V(this.firing++ % 2 ? 1 : -1, 0, -1.35).applyQuaternion(this.q));
     this.shots.push({
       p: start,
       v: aim.clone().sub(start).normalize(),
-      life: 1.1,
+      life: 1.42,
     });
     this.cooldown = 0.145;
   }
@@ -582,13 +627,14 @@ export class Flight {
     const s = this.s;
     s.clock += dt;
     this.departure = Math.max(0, this.departure - dt);
+    this.propagate();
     this.animate(dt);
     this.navigate();
     const dir = this.routePoint.clone().sub(this.p),
       dist = dir.length();
     const manual = input.x || input.y || input.thrust || input.brake;
     if (manual) s.auto = false;
-    if (s.auto && !this.departure) {
+    if (s.auto && !this.departure && !s.fault) {
       const a = (
         dist < 1 || this.arrived || (navigatingSite(s.target) && dist < 45)
           ? this.focus
@@ -617,11 +663,15 @@ export class Flight {
     s.streak = Math.max(0, s.streak - dt);
     s.boost = Math.min(
       100,
-      Math.max(0, s.boost + dt * (this.boostOn && !s.streak ? -10 : 4)),
+      Math.max(
+        0,
+        s.boost +
+          dt * (this.boostOn && !s.streak ? -10 : 4 + 9 * weather(this.p.z)),
+      ),
     );
     const cruise = this.boostOn ? 16 : 10;
     const want =
-      s.auto && this.departure
+      s.auto && (this.departure || s.fault)
         ? 0
         : s.auto
           ? Math.min(cruise, dist * 2)
@@ -675,7 +725,7 @@ export class Flight {
       }
       this.speed = 0;
     } else this.p.addScaledVector(direction, travel);
-    if (this.p.z < honeyZ + 100) s.visited = true;
+    if (this.p.z < honeyZ + 130) s.visited = true;
     this.orient();
     this.cooldown -= dt;
     if (input.fire && this.cooldown <= 0 && !this.departure) {
@@ -701,6 +751,7 @@ export class Flight {
       this.shoot(aim);
     }
     this.shots = this.shots.filter((b) => {
+      if (this.s.fault) return false;
       const d = dt * 72;
       const hit = this.ray(b.p, b.v, d);
       if (hit) {

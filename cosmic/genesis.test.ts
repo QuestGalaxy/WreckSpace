@@ -1,3 +1,5 @@
+import { collide } from "./src/genesis/debris";
+import { distanceMeshes } from "./src/genesis/distance";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 as V } from "three";
@@ -99,4 +101,78 @@ test("cargo transfer, scanner and magnet cannot go below zero or charge twice", 
   assert.ok(f.refit("cargoLevel"));
   assert.equal(f.capacity, 100);
   assert.deepEqual(f.s.bank, [4, 1, 2, 2]);
+});
+
+test("a fracture resumes from the saved wave and separates the planet once", () => {
+  let f = new Flight();
+  f.s.fault = 1;
+  const count = () => f.bodies.get("Honeycore")!.cells.size;
+  let previous = count();
+  for (let wave = 0; wave < 4; wave++) {
+    for (let tick = 0; tick < 15; tick++) f.propagate();
+    assert.ok(count() < previous);
+    previous = count();
+    if (wave === 1) f = reload(f);
+  }
+  assert.equal(f.s.fault, 0);
+  const halves = [...f.bodies.values()].filter(
+    (b) => b.s === 4 && b.cells.size > 8000,
+  );
+  assert.equal(halves.length, 2);
+  assert.ok(halves[0].v.x * halves[1].v.x < 0);
+  f.propagate();
+  assert.equal(count(), previous);
+});
+
+test("debris rebounds from solid voxels, passes through holes and conserves pair momentum", () => {
+  const a = new Body(new V(0.99, 0, 0)),
+    b = new Body();
+  a.put(0, 0, 0, "rock");
+  b.put(0, 0, 0, "rock");
+  a.v.x = -2;
+  collide(a, [a, b], 1 / 60);
+  assert.ok(a.v.x > 0);
+  b.erase(0);
+  b.put(0, 2, 0, "rock");
+  b.put(0, -2, 0, "rock");
+  a.v.x = -2;
+  collide(a, [b], 1 / 60);
+  assert.equal(a.v.x, -2);
+  b.cells.clear();
+  b.put(0, 0, 0, "rock");
+  b.v.x = 1;
+  collide(a, [b], 1 / 60);
+  assert.ok(a.v.x > b.v.x);
+  assert.ok(Math.abs(a.v.x + b.v.x + 1) < 1e-6);
+});
+test("distance mesh follows motion, preserves source and invalidates on excavation", () => {
+  const b = new Body(new V(0, 0, 220));
+  b.box(-7, -7, -7, 15, 15, 15, "rock");
+  const lod = distanceMeshes(),
+    p = new V();
+  const proxy = lod(b, p);
+  assert.ok(proxy.cells.size < b.cells.size);
+  assert.equal(proxy.s, 2);
+  assert.equal(b.cells.size, 3375);
+  b.erase(0);
+  assert.notEqual(lod(b, p), proxy);
+  b.p.z = 100;
+  assert.equal(lod(b, p), b);
+});
+test("storm recharge, flock motion and looted wrecks survive the trip", () => {
+  const f = new Flight();
+  f.p.z = -985;
+  f.s.boost = 0;
+  const ray = f.bodies.get("ray0")!;
+  const start = ray.p.clone();
+  for (let j = 0; j < 60; j++) f.step(1 / 60, idle);
+  assert.ok(f.s.boost > 12);
+  assert.ok(ray.p.distanceTo(start) > 1);
+  const ruin = f.bodies.get("ruin0")!;
+  const cache = ruin.cells.get(key(0, 2, 3))!;
+  f.mine(ruin, cache, ruin.world(cache));
+  assert.ok(f.loot.length > 0);
+  const loaded = reload(f);
+  assert.ok(!loaded.bodies.get("ruin0")!.cells.has(key(0, 2, 3)));
+  assert.equal(loaded.loot.length, f.loot.length);
 });

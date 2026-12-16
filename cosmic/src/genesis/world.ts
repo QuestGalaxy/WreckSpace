@@ -1,3 +1,4 @@
+import { populate, terraces, radiusScale, planetZ } from "./frontier";
 import { Vector3 as V } from "three";
 import { Body, fighter, key, rng, tree, type M } from "../vox";
 import { crystal, house, island, tower } from "../world";
@@ -28,7 +29,7 @@ export const costs = [
 ];
 export const lengths = [16, 12, 16, 16, 16];
 export const dock = new V(0, 0, -80),
-  honeyZ = -3000;
+  honeyZ = planetZ;
 export const total = (n: number[]) => n.reduce((a, b) => a + b, 0);
 export function hull(level: number) {
   const b = fighter();
@@ -114,6 +115,7 @@ export function haven(level: number) {
     for (let z = -12; z <= 12; z += 4) b.box(26, 15, z, 17, 1, 1, "red");
     for (const x of [29, 39]) b.box(x, 2, -13, 1, 1, 27, "aqua");
   }
+  terraces(b);
   return b;
 }
 function vein(b: Body, id: number, x: number, y: number, z: number) {
@@ -182,7 +184,7 @@ function lode(id: number, cycle: number) {
   return b;
 }
 function planet() {
-  const b = new Body(new V(0, 0, honeyZ), 2.05);
+  const b = new Body(new V(0, 0, honeyZ), radiusScale);
   const rand = rng(891);
   for (let x = -23; x <= 23; x++)
     for (let z = -22; z <= 22; z++) {
@@ -191,18 +193,32 @@ function planet() {
         21 +
         0.68 * Math.sin(x * 1.8 + z) +
         0.84 * Math.sin(z * 0.41 + x * 0.33);
-      const h = Math.floor(Math.sqrt(Math.max(0, radius ** 2 - x * x - z * z)));
+      const ridge = Math.max(
+        0,
+        7 - Math.hypot(u - 9, z + 6) * 1.3,
+        5 - Math.hypot(u - 16, z - 4) * 1.45,
+      );
+      const h = Math.floor(
+        Math.sqrt(Math.max(0, radius ** 2 - x * x - z * z)) + ridge,
+      );
       if (!h) continue;
       for (let y = -h; y <= h; y++) {
         const r = Math.hypot(x, y, z);
         if (x === 0 && z > 6 && Math.abs(y) < 6) continue;
         if (z > 7 && u < 1.2 + Math.max(0, z - 9) * 0.21 && Math.abs(y) < 5)
           continue;
+        if (
+          Math.hypot(x + 1, y + 1) <
+            4.3 + 0.9 * Math.sin(z * 0.8) + 0.55 * Math.cos(x + y) &&
+          z > 7
+        )
+          continue;
+        if (z > 11 && Math.hypot(x, y) < 4 + (z - 11) * 0.58) continue;
         if (Math.hypot(u - 11, y - 1) < 3.4 && z >= 9) continue;
         if (Math.hypot(y + 4, z + 4) < 3.3 && u > 5) continue;
         const hot =
-          r < 12 ||
-          (u < 5 && y < h - 2) ||
+          r < 9 ||
+          (u < 2 && y < h - 2 && z < 9) ||
           Math.abs(Math.sin(x * 0.36) + y * 0.48 + 0.6 * Math.sin(z * 0.67)) <
             0.6;
         b.put(
@@ -231,7 +247,23 @@ function planet() {
           (u === 9 && z === 13)
         )
           tree(b, x, h, z, 4, true);
-        else if (rand() < 0.058)
+        else if (z % 4 === 0 && u % 4 === 0 && rand() < 0.82) {
+          const top = h + 2 + Math.floor(rand() * 3);
+          b.box(x, h, z, 1, top - h, 1, "wood");
+          for (let layer = 0; layer < 4; layer++) {
+            const radius = layer === 3 ? 0 : layer === 2 ? 1 : 2;
+            for (let dx = -radius; dx <= radius; dx++)
+              for (let dz = -radius; dz <= radius; dz++) {
+                if (dx * dx + dz * dz <= radius * radius + 1)
+                  b.put(
+                    x + dx,
+                    top + layer,
+                    z + dz,
+                    layer === 0 ? "leaf" : layer === 3 ? "lime" : "grass",
+                  );
+              }
+          }
+        } else if (rand() < 0.105)
           b.box(
             x,
             h,
@@ -243,16 +275,58 @@ function planet() {
           );
       }
     }
+  // Terraced ledges follow the outer shell and leave both mine entrances open.
+  for (const sign of [-1, 1])
+    for (let j = 0; j < 5; j++) {
+      const x = sign * [6, 14, 9, 16, 6][j],
+        y = [9, 5, -6, -9, 14][j];
+      const z = Math.floor(Math.sqrt(441 - x * x - y * y));
+      for (let a = -3; a <= 3; a++)
+        for (let k = -2; k <= 2; k++) {
+          const h = 2 + Math.round(rand() * 2);
+          b.box(x + a, y - h, z + k, 1, h, 1, rand() > 0.55 ? "rock" : "deep");
+          b.put(x + a, y, z + k, rand() < 0.55 ? "grass" : "lime");
+        }
+      for (let k = 1; k < 4; k++) b.put(x, y + k, z + 1, "wood");
+      for (let a = -2; a <= 2; a++)
+        for (let k = -2; k <= 2; k++)
+          if (a * a + k * k < 6)
+            b.box(
+              x + a,
+              y + 4,
+              z + k,
+              1,
+              Math.abs(a) + Math.abs(k) < 2 ? 2 : 1,
+              1,
+              rand() < 0.5 ? "grass" : "leaf",
+            );
+      b.box(x - 2, y + 1, z + 2, 1, 2, 1, "mint");
+      b.box(x + 2, y + 1, z + 2, 1, 1, 1, "pink");
+    }
+  // Crystal clusters frame the entrance without covering the centre seam.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const z = 10 + i * 2,
+        x = side * (4 + Math.floor(i * 0.6));
+      b.box(x, -5, z, side === 1 ? 3 : 2, 2, 2, "deep");
+      b.box(x, -3, z, 1, 1 + (i % 3), 1, i % 2 ? "ice" : "mint");
+      b.put(x, -2 + (i % 3), z, "aqua");
+    }
+  }
   b.box(-5, -2, -2, 11, 5, 6, "orange");
   b.box(-4, -1, 3, 9, 3, 2, "amber");
   for (const [id, x, z] of [
     [2, -11, 10],
     [3, 11, 10],
-    [4, 0, 3],
+    [4, 0, 6],
   ]) {
     vein(b, id, x, 0, z);
     b.box(x - 2, -1, z + 2, 4, 2, 1, "deep");
   }
+  // Recesses give the three geodes a visible opening from the approach plane.
+  for (const a of [...b.cells.values()])
+    if (a.z > 12 && Math.hypot(Math.abs(a.x) - 11, a.y + 1) < 3.1)
+      b.erase(key(a.x, a.y, a.z));
   return b;
 }
 function mite(i: number) {
@@ -309,7 +383,7 @@ export function generate(level: number, cycle: number) {
   const rand = rng(286);
   for (let i = 0; i < 19; i++) {
     const a = i * 2.39996,
-      d = 54 + rand() * 64;
+      d = 107 + rand() * 79;
     const b = island(
       new V(Math.cos(a) * d, Math.sin(a) * d * 0.85, honeyZ + rand() * 86 - 45),
       0.95,
@@ -319,6 +393,7 @@ export function generate(level: number, cycle: number) {
     crystal(b, 3, 0, 1, 4, "aqua");
     bodies.set("grove" + i, b);
   }
+  populate(bodies);
   return bodies;
 }
 export function drift(i: number) {

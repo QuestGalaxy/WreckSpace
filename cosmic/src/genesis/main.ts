@@ -1,4 +1,5 @@
 import { Vector3 as V } from "three";
+import { weather, valleyStart, valleyExit } from "./frontier";
 import { enterScreen } from "../screen";
 import { sound, score, hum, mix, levels } from "../audio";
 import { Flight, idle, type Save } from "./sim";
@@ -18,7 +19,8 @@ import { palette } from "../vox";
 const $ = (id: string) => document.getElementById(id)!;
 const panel = $("panel") as HTMLDialogElement,
   play = $("play") as HTMLButtonElement;
-const saveKey = "wreckspace.universe.genesis.v1";
+const alternate = new URLSearchParams(location.search).get("slot") === "2";
+const saveKey = "wreckspace.universe.genesis.v1" + (alternate ? ".2" : "");
 let previous: Save | undefined,
   failed = false,
   conflict = false;
@@ -492,7 +494,7 @@ function hud() {
     eta = Math.ceil(dist / 10);
   const mining = n >= 0 && n < 5 && f.arrived;
   const gate =
-    n >= 2 && n < 6 && f.p.z < -410 && f.p.z > -2840 && s.clock % 12 < 5;
+    n >= 2 && n < 6 && f.p.z < -410 && f.p.z > -2750 && s.clock % 12 < 5;
   set(
     "place",
     home ? "HAVEN" : n < 0 ? "HOMEBOUND" : n < 2 ? "SALVAGE BELT" : "HONEYCORE",
@@ -549,7 +551,25 @@ function hud() {
     set("goal", "Repair Radar  ·  " + s.cargo[1] + "/4 Gold");
   if (n < 0 && qty === 0 && !home) set("goal", "Return to Haven");
   if (f.departure > 0 && n === -1) set("goal", "Cargo secured");
+  if (s.fault) {
+    set("goal", "Honeycore  ·  Fault spreading");
+    set(
+      "info",
+      "Core breach  ·  " + Math.min(4, Math.ceil(s.fault / 15)) + "/4",
+    );
+  }
   if (!s.auto && !home) set("place", "FREE FLIGHT");
+  if (f.p.z < valleyStart && f.p.z > valleyExit) set("place", "HONEYFALL PASS");
+  if (weather(f.p.z) > 0.2) set("place", "ION STORM  /  BOOST RECHARGE");
+  for (const [id, b] of f.bodies)
+    if (
+      id.startsWith("ruin") &&
+      f.p.distanceToSquared(b.p) < 46 ** 2 &&
+      !f.changes.has(id)
+    ) {
+      set("place", "WRECK  /  SHOOT GOLD CACHE");
+      break;
+    }
   set("hp", String(s.shield));
   set("hold", qty + "/" + f.capacity);
   $("shield").style.width = s.shield + "%";
@@ -609,6 +629,10 @@ function hud() {
 let elapsed = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
+  if (document.hidden) {
+    last = now;
+    return;
+  }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (!started) {
@@ -646,6 +670,7 @@ function frame(now: number) {
 draw(0, true);
 play.disabled = false;
 play.textContent = previous ? "Continue" : "Start in Aurora";
+if (alternate) set("edition", "GENESIS  /  V40.9  ·  SAVE 2");
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

@@ -610,11 +610,20 @@ panel.addEventListener("keydown", (e) => {
     );
   }
 });
+// A short touch may begin and end between two fixed simulation steps.
+function brakeNow() {
+  s.auto = false;
+  s.galaxy.cruise = false;
+  f.charge = 0;
+  f.speed = Math.min(0, f.speed);
+  f.dirty = true;
+}
 addEventListener("keydown", (e) => {
   if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
+  if (e.code === "KeyS") brakeNow();
   if (e.code === "ArrowLeft" || e.code === "ArrowRight")
     tapSide(e.code === "ArrowLeft" ? -1 : 1);
   if (e.code === "Escape") open("pause");
@@ -633,6 +642,7 @@ for (const id of ["thrust", "boost", "brake", "fire"] as const) {
   e.onpointerdown = (ev) => {
     ev.preventDefault();
     e.setPointerCapture(ev.pointerId);
+    if (id === "brake") brakeNow();
     input[id] = true;
     e.classList.add("active");
   };

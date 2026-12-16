@@ -3,20 +3,22 @@
   "version": "1.0.0",
   "description": "WreckSpace · Cosmic Arcade",
   "scripts": {
-    "test": "tsx --test tests.ts",
+    "test": "tsx --test tests.ts genesis.test.ts",
     "build": "tsc --noEmit && vite build",
     "phone": "npm ci && npm run build && node phone.mjs",
     "dev": "vite",
     "bench": "node bench.mjs",
     "check": "tsc --noEmit",
     "qa": "node qa.mjs",
-    "postbuild": "node pwa.mjs"
+    "postbuild": "node pwa.mjs",
+    "genesis": "tsc --noEmit && vite build --config vite.genesis.ts && node genesis-pwa.mjs"
   },
   "license": "ISC",
   "type": "module",
   "dependencies": {
     "@fontsource/orbitron": "5.3.1",
     "@fontsource/russo-one": "5.3.1",
+    "simplex-noise": "^4.0.3",
     "three": "^0.187.0"
   },
   "devDependencies": {

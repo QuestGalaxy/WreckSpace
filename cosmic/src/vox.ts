@@ -40,6 +40,7 @@ export const key = (x: number, y: number, z: number) =>
   x + 512 * y + 262144 * z;
 export const dirs = [1, -1, 512, -512, 262144, -262144];
 export interface Cell {
+  oreId?: number;
   x: number;
   y: number;
   z: number;
@@ -189,6 +190,9 @@ export class Body {
       for (const k of g) {
         const a = this.erase(k)!;
         part.put(a.x - mid.x, a.y - mid.y, a.z - mid.z, a.m);
+        if (a.oreId !== undefined)
+          part.cells.get(key(a.x - mid.x, a.y - mid.y, a.z - mid.z))!.oreId =
+            a.oreId;
       }
       const side = Math.sign(mid.x) || 1;
       const impulse = Math.max(1, Math.min(3.2, Math.sqrt(520 / g.length)));

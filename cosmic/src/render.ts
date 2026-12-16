@@ -1,8 +1,12 @@
+import { cube, surface as cutTiles } from "./genesis/bevel";
+import { atmosphere, surface } from "./genesis/light";
 import { sparks } from "./sparks";
 import { Lens } from "./lens";
 import * as T from "three";
 import { Body, dirs, palette, M } from "./vox";
 
+export const frontierLight = { value: new T.Vector4() };
+export const panoramic = { value: 0 };
 export const zone = { value: 0 },
   time = { value: 0 };
 export const blast = { value: new T.Vector4(0, 0, 0, 0) };
@@ -13,7 +17,18 @@ const sunDepth = { value: null as T.DepthTexture | null },
   sunSpace = { value: new T.Matrix4() },
   sunEnabled = { value: 0 };
 const detail = { value: 0 };
+// xyzw stores world position and signed intensity (cool or rose).
+export const emitters = {
+  value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0)),
+};
+export const bounceMap = { value: null as T.Data3DTexture | null };
+export const volume = { value: new T.Vector4(0, 0, 0, 0) };
 const uniforms = {
+  bounceMap,
+  volume,
+  emitters,
+  frontierLight,
+  panoramic,
   detail,
   sunDepth,
   sunSpace,
@@ -30,10 +45,11 @@ const sky = new T.ShaderMaterial({
   depthWrite: false,
   side: T.BackSide,
   vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec3 d;uniform float zone,time,biome,detail;
+  fragmentShader: `varying vec3 d;uniform vec4 frontierLight;uniform float zone,time,biome,detail,panoramic;
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
  float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
+ ${atmosphere}
  vec3 r=normalize(d);vec2 u=vec2(atan(r.x,-r.z),asin(r.y));float h=u.y;
  float port=smoothstep(2.,3.,zone),reef=max(0.,1.-abs(zone-2.));
  vec3 base=mix(vec3(.015,.035,.34),vec3(.0,.37,1.),exp(-abs(h+.055)*3.5));
@@ -51,7 +67,7 @@ const sky = new T.ShaderMaterial({
  float waves=.205+.12*sin(u.x*4.+time*.1)+.05*sin(u.x*11.)+.05*noise(u*24.);
  base+=reef*vec3(.05,.98,.72)*exp(-abs(h-waves)*17.)*(.42+.6*noise(u*vec2(96.,3.)+time*.23));
  vec3 dusk=mix(vec3(.015,.06,.73),vec3(1.,.34,.58),exp(-abs(h-.025)*7.2));
- float sun=distance(u,vec2(.18,.17));dusk+=vec3(1.,.54,-.14)*(exp(-sun*6.)+(.58+.06*sin(h*450.))*(1.-smoothstep(.091,.093,sun)));
+ float sun=distance(u,vec2(.18,.17));dusk+=vec3(1.,.54,-.14)*(exp(-sun*6.)+(1.-panoramic)*(.58+.06*sin(h*450.))*(1.-smoothstep(.091,.093,sun)));
  dusk+=vec3(.94,.26,.11)*smoothstep(.49,.76,noise(u*vec2(6.,38.))*.4+neb*.6)*exp(-abs(h-.12)*4.);
  dusk+=vec3(.26,.06,.005)*exp(-sun*4.);
  base=mix(base,dusk,port);
@@ -101,11 +117,16 @@ const sky = new T.ShaderMaterial({
 });
 export const material = new T.ShaderMaterial({
   uniforms,
-  vertexShader: `attribute vec4 tint; attribute float ao;varying vec2 st;varying vec4 col;varying vec3 n;varying vec3 eye;varying float shade;
+  vertexShader: `uniform float panoramic,time; attribute vec4 tint; attribute float ao;varying vec2 st;varying vec4 col;varying vec3 n;varying vec3 eye;varying float shade;
  void main(){st=uv;col=tint;shade=ao;n=mat3(modelMatrix)*normal;
- vec4 p=modelMatrix*vec4(position,1.);eye=cameraPosition-p.xyz;
+ vec4 p=modelMatrix*vec4(position,1.);
+ if(panoramic>.5&&tint.w<.5&&tint.g>.59&&tint.r<.42&&tint.b<.8){
+   p.x+=.032*sin(time*1.65+p.y*.6+p.z*.37);
+ }
+ eye=cameraPosition-p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform float zone,biome;uniform vec4 blast,fissure,ember;
+  fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform vec4 frontierLight;uniform float time,zone,biome,panoramic;uniform vec4 blast,fissure,ember;
+ uniform vec4 emitters[6];uniform highp sampler3D bounceMap;uniform vec4 volume;
  uniform highp sampler2D sunDepth;
  uniform mat4 sunSpace;
  uniform float sunEnabled,detail;
@@ -113,6 +134,20 @@ export const material = new T.ShaderMaterial({
    vec3 tex=(sunSpace*vec4(p+n*.065,1.)).xyz*.5+.5;
    float margin=max(abs(tex.x-.5),abs(tex.y-.5));
    if(margin>.49||tex.z<0.||tex.z>1.)return 0.;
+   if(panoramic>.5){
+     // Bilinear PCF with a second wider kernel on high settings.
+     vec2 pixel=tex.xy*768.-.5;
+     vec2 base=(floor(pixel)+.5)/768.;
+     vec2 f=fract(pixel);
+     float occ=0.;
+     for(int k=0;k<4;k++){
+       vec2 o=vec2(float(k%2),float(k/2));
+       vec2 weights=mix(1.-f,f,o);
+       occ+=weights.x*weights.y*step(texture2D(sunDepth,base+o/768.).r+.0007,tex.z);
+       if(detail>.5)occ+=.15*step(texture2D(sunDepth,tex.xy+(o-.5)*2.8/768.).r+.00095,tex.z);
+     }
+     return occ/(1.+.6*detail)*(1.-smoothstep(.37,.49,margin));
+   }
    float value=0.;
    for(int i=0;i<4;i++){
     vec2 off=(vec2(float(i%2),float(i/2))-.5)/768.;
@@ -128,6 +163,7 @@ export const material = new T.ShaderMaterial({
  vec2 a=min(st,1.-st);float edge=min(a.x,a.y);
  float aa=max(fwidth(edge),.005);
  float line=(1.-smoothstep(.0,.04+aa*.4,edge))*min(1.,.065/aa);
+ ${surface}
  c+=line*(.037+st.y*.125)-.08*(1.-smoothstep(.0,.012,edge));
  if(col.w>.5)c+=pow(max(0.,dot(normalize(E+L),N)),24.)*.66;
  if(col.w>2.5){
@@ -318,14 +354,28 @@ const terrain = new T.ShaderMaterial({
  vec3 N=normalize(n)`,
     ),
 });
+// Transmission is restricted to the free-standing jewel clusters. The solid
+// world retains depth writes, including mineral veins embedded in rock.
+const crystalGlass = terrain.clone();
+crystalGlass.uniforms = terrain.uniforms;
+crystalGlass.fragmentShader = terrain.fragmentShader.replace(
+  "gl_FragColor=vec4(paint,1.);",
+  "gl_FragColor=vec4(paint,.52+.4*rim+.2*bevel);",
+);
+crystalGlass.transparent = true;
+crystalGlass.depthWrite = false;
+export const translucentBodies = new WeakSet<Body>();
 const axes = [
   [1, 0, 0],
   [0, 1, 0],
   [0, 0, 1],
 ];
+export const distant = new WeakSet<Body>();
 export function geometry(b: Body, keys: Iterable<number>) {
   // Count exposed faces once, including occlusion from adjacent chunks.
   const visible: number[] = [];
+  const chamfered: number[] = [];
+  const mineral = panoramic.value > 0 && b.s === 4 && !distant.has(b);
   let faces = 0;
   for (const k of keys) {
     let mask = 0;
@@ -335,17 +385,35 @@ export function geometry(b: Body, keys: Iterable<number>) {
         faces++;
       }
     }
-    if (mask) visible.push(k, mask);
+    // Keep occluded faces culled on large planes. Only salient corners
+    // of the full-resolution rock use the cut-cube mesh.
+    if (
+      mask &&
+      mineral &&
+      mask & 3 &&
+      mask & 12 &&
+      mask & 48 &&
+      chamfered.length < 26
+    ) {
+      chamfered.push(k);
+    } else if (mask) visible.push(k, mask);
   }
-  const pos = new Float32Array(faces * 12),
-    norm = new Float32Array(faces * 12),
-    uv = new Float32Array(faces * 8),
-    col = new Float32Array(faces * 16),
-    ao = new Float32Array(faces * 4),
+  // Only coalesce faces on distance proxies. Near geometry retains per-corner AO.
+  const greedy = distant.has(b);
+  const masks = greedy ? new Map<number, number>() : undefined;
+  if (masks)
+    for (let h = 0; h < visible.length; h += 2)
+      masks.set(visible[h], visible[h + 1]);
+  const extra = (chamfered.length * cube.vertices.length) / 3;
+  const pos = new Float32Array(faces * 12 + extra * 3),
+    norm = new Float32Array(faces * 12 + extra * 3),
+    uv = new Float32Array(faces * 8 + extra * 2),
+    col = new Float32Array(faces * 16 + extra * 4),
+    ao = new Float32Array(faces * 4 + extra),
     idx =
-      faces * 4 >= 65536
-        ? new Uint32Array(faces * 6)
-        : new Uint16Array(faces * 6);
+      faces * 4 + extra >= 65536
+        ? new Uint32Array(faces * 6 + extra)
+        : new Uint16Array(faces * 6 + extra);
   let vertex = 0,
     index = 0;
   for (let h = 0; h < visible.length; h += 2) {
@@ -362,7 +430,26 @@ export function geometry(b: Body, keys: Iterable<number>) {
             : 0;
     for (let d = 0; d < 6; d++) {
       const j = k + dirs[d];
-      if (!(visible[h + 1] & (1 << d))) continue;
+      if (!((masks?.get(k) ?? visible[h + 1]) & (1 << d))) continue;
+      let width = 1,
+        height = 1;
+      if (masks) {
+        const u = dirs[2 * (((d >> 1) + 1) % 3)],
+          v = dirs[2 * (((d >> 1) + 2) % 3)];
+        const matches = (i: number) =>
+          (masks.get(i) ?? 0) & (1 << d) && b.cells.get(i)?.m === m;
+        while (matches(k + u * width)) width++;
+        rows: while (height < 16) {
+          for (let i = 0; i < width; i++)
+            if (!matches(k + v * height + u * i)) break rows;
+          height++;
+        }
+        for (let i = 0; i < width; i++)
+          for (let j = 0; j < height; j++) {
+            const q = k + u * i + v * j;
+            masks.set(q, masks.get(q)! & ~(1 << d));
+          }
+      }
       const shadow =
         b.cells.has(j + 512 + 1) ||
         b.cells.has(j + 1024 + 2) ||
@@ -389,7 +476,12 @@ export function geometry(b: Body, keys: Iterable<number>) {
           for (let f = 0; f < 3; f++) {
             const coord = f === 0 ? x : f === 1 ? y : z;
             pos[vertex * 3 + f] =
-              (coord + 0.5 * (sg * N[f] + a * U[f] + e * W[f])) * b.s;
+              (coord +
+                0.5 *
+                  (sg * N[f] +
+                    (a < 0 ? -1 : 2 * width - 1) * U[f] +
+                    (e < 0 ? -1 : 2 * height - 1) * W[f])) *
+              b.s;
             norm[vertex * 3 + f] = sg * N[f];
           }
           uv[vertex * 2] = (a + 1) * 0.5;
@@ -408,6 +500,24 @@ export function geometry(b: Body, keys: Iterable<number>) {
       idx[index++] = i + (sg > 0 ? 3 : 2);
     }
   }
+  for (const k of chamfered) {
+    const { x, y, z, m } = b.cells.get(k)!,
+      rgb = palette[m];
+    norm.set(cube.normals, 3 * vertex);
+    uv.set(cube.uv, 2 * vertex);
+    for (let j = 0; j < cube.vertices.length; j += 3) {
+      pos[vertex * 3] = (cube.vertices[j] + x) * b.s;
+      pos[vertex * 3 + 1] = (cube.vertices[j + 1] + y) * b.s;
+      pos[vertex * 3 + 2] = (cube.vertices[j + 2] + z) * b.s;
+      col[vertex * 4] = (rgb >> 16) / 255;
+      col[vertex * 4 + 1] = ((rgb >> 8) & 255) / 255;
+      col[vertex * 4 + 2] = (rgb & 255) / 255;
+      col[vertex * 4 + 3] =
+        m === "amber" || m === "aqua" || m === "ice" ? 2 : m === "gold" ? 1 : 0;
+      ao[vertex] = 0.94;
+      idx[index++] = vertex++;
+    }
+  }
   const g = new T.BufferGeometry();
   for (const [name, arr, size] of [
     ["position", pos, 3],
@@ -416,8 +526,11 @@ export function geometry(b: Body, keys: Iterable<number>) {
     ["uv", uv, 2],
     ["ao", ao, 1],
   ] as const)
-    g.setAttribute(name, new T.BufferAttribute(arr, size));
-  g.setIndex(new T.BufferAttribute(idx, 1));
+    g.setAttribute(
+      name,
+      new T.BufferAttribute(arr.subarray(0, vertex * size), size),
+    );
+  g.setIndex(new T.BufferAttribute(idx.subarray(0, index), 1));
   return g;
 }
 export function solid(b: Body) {
@@ -456,7 +569,7 @@ export class Batch extends T.InstancedMesh {
     super(
       glow ? new T.PlaneGeometry() : new T.BoxGeometry(),
       glow ? aura : stone ? rubble : gem,
-      2048,
+      4608,
     );
     this.frustumCulled = false;
     this.count = 0;
@@ -470,7 +583,7 @@ export class Batch extends T.InstancedMesh {
     brightness = 1,
     height = size,
   ) {
-    if (this.count >= 2048) return;
+    if (this.count >= 4608) return;
     const a = this.obj;
     a.position.copy(p);
     a.scale.set(size, height, size);
@@ -577,12 +690,22 @@ export class View {
         }
         const keys = b.chunks.get(k);
         if (!keys?.size) continue;
-        const g = geometry(b, keys);
-        if (!g.index?.count) {
+        const g =
+          translucentBodies.has(b) ||
+          (panoramic.value > 0 && b.s < 1 && b.cells.size < 96 && b.spin !== 0)
+            ? cutTiles(
+                Array.from(keys, (k) => b.cells.get(k)!),
+                b.s,
+              )
+            : geometry(b, keys);
+        if (!(g.index?.count ?? g.getAttribute("position")?.count)) {
           g.dispose();
           continue;
         }
-        const mesh = new T.Mesh(g, terrain);
+        const mesh = new T.Mesh(
+          g,
+          translucentBodies.has(b) ? crystalGlass : terrain,
+        );
         mesh.layers.enable(1);
         this.scene.add(mesh);
         map.set(k, mesh);

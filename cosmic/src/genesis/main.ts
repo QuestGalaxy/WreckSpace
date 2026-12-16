@@ -1,0 +1,787 @@
+import { prepareTerrain } from "./prepare";
+import { regionAt } from "./regions";
+import { Vector3 as V } from "three";
+import { weather, valleyStart, valleyExit } from "./frontier";
+import { enterScreen } from "../screen";
+import { sound, score, hum, mix, levels } from "../audio";
+import { Flight, idle, type Save } from "./sim";
+import {
+  signals,
+  builds,
+  colors,
+  costs,
+  dock,
+  lengths,
+  names,
+  sites,
+  total,
+} from "./world";
+import { createScene } from "./scene";
+import { palette } from "../vox";
+const $ = (id: string) => document.getElementById(id)!;
+const panel = $("panel") as HTMLDialogElement,
+  play = $("play") as HTMLButtonElement;
+const slot = new URLSearchParams(location.search).get("slot");
+const alternate =
+  slot === "2" || slot === "3" || slot === "4" || slot === "5" || slot === "6";
+const saveKey =
+  "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
+let previous: Save | undefined,
+  failed = false,
+  conflict = false;
+try {
+  const raw = localStorage.getItem(saveKey);
+  if (raw) previous = JSON.parse(raw);
+} catch {
+  failed = true;
+}
+await prepareTerrain();
+const f = new Flight(previous),
+  s = f.s,
+  { draw, view, canvas, profile, orbit, timeScale } = createScene(f);
+const input = { ...idle },
+  keys = new Set<string>();
+let active = false,
+  started = false,
+  muted = false,
+  lastSave = 0,
+  msgUntil = 0,
+  last = 0;
+let freeLook = false;
+let quality = matchMedia("(pointer:coarse)").matches ? 0 : 1;
+const settingsKey = "wreckspace.flight.41";
+try {
+  const opts = JSON.parse(localStorage.getItem(settingsKey) || "{}");
+  if ([0, 1, 2, 3, 4].includes(opts.quality)) quality = opts.quality;
+  if ([0.65, 1, 1.35].includes(opts.sensitivity))
+    f.sensitivity = opts.sensitivity;
+  f.assist = opts.assist !== false;
+  freeLook = opts.freeLook === true;
+} catch {}
+profile(quality);
+levels.Music = 35;
+levels.Engine = 50;
+function save() {
+  if (!started || conflict) return;
+  try {
+    localStorage.setItem(saveKey, JSON.stringify(f.save()));
+    lastSave = s.clock;
+    f.dirty = false;
+    failed = false;
+  } catch {
+    failed = true;
+    lastSave = s.clock;
+    f.dirty = false;
+  }
+}
+function notice(text: string) {
+  $("toast").textContent = text;
+  msgUntil = s.clock + 2.1;
+}
+f.notice = notice;
+function reset() {
+  keys.clear();
+  orbit.held = false;
+  Object.assign(input, idle);
+  $("stick").firstElementChild!.setAttribute("style", "");
+  document
+    .querySelectorAll(".active")
+    .forEach((e) => e.classList.remove("active"));
+}
+function resume() {
+  if (conflict) {
+    location.reload();
+    return;
+  }
+  if (f.wreck) {
+    open("wreck");
+    return;
+  }
+  panel.close();
+  reset();
+  active = true;
+  last = performance.now();
+  sound(!muted);
+  $("flight").hidden = false;
+}
+play.onclick = () => {
+  if (matchMedia("(pointer:coarse)").matches) void enterScreen();
+  started = true;
+  $("start").hidden = true;
+  resume();
+  if (!previous) msgUntil = 3;
+};
+const button = (id: string, label: string, main = false, disabled = false) =>
+  '<button data-act="' +
+  id +
+  '" ' +
+  (main ? 'class="gold" ' : "") +
+  (disabled ? "disabled" : "") +
+  ">" +
+  label +
+  "</button>";
+function amounts(bank: number[]) {
+  return (
+    '<div class="resources">' +
+    bank
+      .map(
+        (v, i) =>
+          '<span><b style="color:#' +
+          palette[colors[i]].toString(16).padStart(6, "0") +
+          '">' +
+          v +
+          "</b>" +
+          names[i] +
+          "</span>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+const describe = (a: number[]) =>
+  a
+    .map((c, i) => (c ? c + " " + names[i] : ""))
+    .filter(Boolean)
+    .join(" + ");
+function open(kind: string) {
+  reset();
+  save();
+  active = false;
+  sound(false);
+  $("flight").hidden = true;
+  panel.dataset.kind = kind;
+  $("screenOptions").hidden = kind !== "pause";
+  let title = "",
+    sub = "Aurora  /  Cloudfall",
+    body = "",
+    actions = "";
+  const back = button("back", "Resume flight");
+  if (conflict) {
+    title = "Flight open in another tab";
+    body = "<p>Reload the latest save before continuing here.</p>";
+    actions = button("back", "Reload", true);
+  } else if (kind === "pause") {
+    title = "Flight paused";
+    sub = failed ? "Storage unavailable" : "Saved on this device";
+    body =
+      "<p>Genesis &nbsp; · &nbsp; " +
+      s.stored +
+      " cubes delivered &nbsp; · &nbsp; " +
+      s.stars +
+      "/16 flux</p>";
+    actions =
+      button("back", "Resume flight", true) +
+      '<div class="split">' +
+      button("map", "Navigation") +
+      button("guide", "Controls") +
+      button("sound", muted ? "Sound off" : "Sound on") +
+      button("recover", "Rescue") +
+      button(
+        "quality",
+        "Graphics · " +
+          ["Balanced", "High", "Ultra", "Performance", "Desktop Ultra"][
+            quality
+          ],
+      ) +
+      button(
+        "sensitivity",
+        "Steer · " +
+          (f.sensitivity === 1
+            ? "Normal"
+            : f.sensitivity < 1
+              ? "Soft"
+              : "Fast"),
+      ) +
+      button("assist", "Pilot assist · " + (f.assist ? "On" : "Off")) +
+      button("camera", freeLook ? "Drag · Look" : "Drag · Aim") +
+      "</div>";
+  } else if (kind === "guide") {
+    title = "Flight controls";
+    body =
+      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the chart. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
+    actions = back;
+  } else if (kind === "map") {
+    title = "Navigation";
+    body =
+      amounts(s.cargo) +
+      "<p>Hold " +
+      total(s.cargo) +
+      " / " +
+      f.capacity +
+      " &nbsp; · &nbsp; Flux " +
+      s.stars +
+      "/16</p>";
+    const belt = f.next(0),
+      honey = f.next(2);
+    actions = button(
+      "home",
+      "Haven  ·  " + Math.round(f.p.distanceTo(dock)) + " m",
+      !!total(s.cargo),
+    );
+    if (belt !== -1)
+      actions += button(
+        "belt",
+        sites[belt] + "  ·  " + (28 - s.done[0] - s.done[1]) + " remaining",
+        s.level < 3,
+      );
+    actions += button(
+      "honey",
+      s.level < 3
+        ? "Honeycore  ·  Build Radar"
+        : "Honeycore  ·  " + (honey === -1 ? "Explore" : sites[honey]),
+      s.level >= 3 && honey !== -1,
+      s.level < 3,
+    );
+    actions +=
+      button(
+        "signals",
+        "Lost signals  ·  " +
+          signals.filter((_, i) => f.found(i) === 3).length +
+          "/6",
+      ) +
+      button("free", "Free flight") +
+      back;
+  } else if (kind === "signals") {
+    title = "Lost signals";
+    body =
+      "<p>Optional detours. Open three glowing locks per site for salvage and a flight log. Tap a lock to fire.</p>";
+    actions =
+      signals
+        .map((a, i) => button("site" + i, a.name + " · " + f.found(i) + "/3"))
+        .join("") +
+      button("map", "Navigation") +
+      back;
+  } else if (kind === "refit") {
+    title = "Ship modules";
+    body =
+      amounts(s.bank) +
+      "<p>Scanner marks buried cargo. Magnet extends collection range. Cargo adds 10 slots.</p>";
+    actions =
+      (["scanner", "magnet", "cargoLevel"] as const)
+        .map((k) => {
+          const cost = f.price(k);
+          return button(
+            k,
+            (k === "cargoLevel"
+              ? "Cargo"
+              : k === "scanner"
+                ? "Scanner"
+                : "Magnet") +
+              " " +
+              (s[k] + (k === "cargoLevel" ? 2 : 1)) +
+              " · " +
+              describe(cost),
+            false,
+            cost.some((v, i) => v > s.bank[i]),
+          );
+        })
+        .join("") + button("dock", "Back to Haven");
+  } else if (kind === "dock") {
+    sub = "Haven  /  Station 01";
+    const qty = total(s.cargo);
+    title = qty
+      ? "Unload cargo"
+      : s.level === 5
+        ? "Cargo I online"
+        : "Station stores";
+    body = amounts(qty ? s.cargo : s.bank);
+    if (qty) actions = button("unload", "Unload " + qty + " cubes", true);
+    else if (s.level < 5) {
+      body +=
+        "<p>" +
+        builds[s.level] +
+        " needs " +
+        describe(costs[s.level]) +
+        ".</p>";
+      actions = button("build", "Build " + builds[s.level], true, !f.ready);
+    } else
+      body +=
+        "<p>First voyage complete. Twin cargo pods installed. Capacity 80 → 90. Return to explore your tunnels.</p>";
+    const n = f.next();
+    actions += button(
+      "leave",
+      n === -1
+        ? "Explore Honeycore"
+        : "Launch  ·  " + (n < 2 ? sites[n] : "Honeycore"),
+      !qty && !f.ready,
+    );
+    if (s.level >= 5)
+      actions +=
+        button("refit", "Ship modules") + button("signals", "Lost signals");
+    if (f.changes.has("Haven") || s.shield < 100)
+      actions += button("repair", "Repair station & hull");
+    actions += button("back", "Close");
+  } else {
+    title = kind === "wreck" ? "Hull disabled" : "Rescue beacon";
+    body =
+      "<p>Return to Haven with your current cargo. Your ship will be repaired. Excavation and discoveries are preserved.</p>";
+    actions = button("tow", "Return to Haven", true) + (f.wreck ? "" : back);
+  }
+  $("sheet").innerHTML =
+    "<small>" +
+    sub +
+    "</small><h2>" +
+    title +
+    "</h2>" +
+    body +
+    '<div class="rows">' +
+    actions +
+    "</div>";
+  if (!panel.open) panel.showModal();
+  panel.scrollTop = 0;
+  panel
+    .querySelector<HTMLButtonElement>("button:not(:disabled)")
+    ?.focus({ preventScroll: true });
+}
+panel.oncancel = (e) => {
+  e.preventDefault();
+  if (!f.wreck) resume();
+};
+panel.onclick = (e) => {
+  const id = (e.target as HTMLElement).closest("button")?.dataset.act;
+  if (!id) return;
+  if (id === "unload") {
+    f.unload();
+    open("dock");
+  } else if (id === "build") {
+    if (f.build()) {
+      f.animate(0);
+      draw(0);
+      open("dock");
+    }
+  } else if (["quality", "sensitivity", "assist", "camera"].includes(id)) {
+    if (id === "quality") {
+      quality = [1, 2, 4, 0, 3][quality];
+      profile(quality);
+    }
+    if (id === "sensitivity")
+      f.sensitivity = f.sensitivity === 1 ? 1.35 : f.sensitivity > 1 ? 0.65 : 1;
+    if (id === "camera") freeLook = !freeLook;
+    if (id === "assist") f.assist = !f.assist;
+    try {
+      localStorage.setItem(
+        settingsKey,
+        JSON.stringify({
+          quality,
+          sensitivity: f.sensitivity,
+          assist: f.assist,
+          freeLook,
+        }),
+      );
+    } catch {}
+    open("pause");
+  } else if (id === "sound") {
+    muted = !muted;
+    mix(!muted, !muted);
+    open("pause");
+  } else if (id === "tow" || id === "repair") {
+    f.recover();
+    if (id === "repair") f.rebuild();
+    f.s.target = -1;
+    f.navigate();
+    f.animate(0);
+    draw(0);
+    open("dock");
+  } else if (id === "scanner" || id === "magnet" || id === "cargoLevel") {
+    f.refit(id);
+    open("refit");
+  } else if (
+    ["signals", "refit", "dock", "recover", "guide", "map"].includes(id)
+  )
+    open(id);
+  else {
+    if (id === "free") s.auto = false;
+    if (id.startsWith("site")) f.track(6 + Number(id.slice(4)));
+    if (id === "home") f.track(-1);
+    if (id === "honey" || id === "belt" || id === "leave") {
+      const n = f.next(id === "belt" ? 0 : id === "honey" ? 2 : undefined);
+      f.track(n < 0 ? 5 : n);
+    }
+    resume();
+  }
+};
+function action() {
+  if (f.home && (s.target === -1 || !s.auto || total(s.cargo) > 0))
+    open("dock");
+  else if (s.target >= 6 && f.arrived && f.found(s.target - 6) === 3)
+    open("map");
+  else if (!s.auto) f.track(s.target);
+  else if (s.target === 5 && f.arrived) open("map");
+  else {
+    s.auto = false;
+    notice("Manual flight");
+  }
+}
+$("action").onclick = action;
+$("pause").onclick = () => open("pause");
+$("map").onclick = $("aim").onclick = () => open("map");
+addEventListener("keydown", (e) => {
+  if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  if (e.code === "ArrowLeft" || e.code === "ArrowRight")
+    tapSide(e.code === "ArrowLeft" ? -1 : 1);
+  if (e.code === "Escape") open("pause");
+  if (e.code === "F1") open("guide");
+  if (e.code === "KeyA") open("map");
+  if (e.code === "KeyQ") {
+    if (s.auto) s.auto = false;
+    else f.track(s.target);
+  }
+  if (e.code === "KeyD" || e.code === "Enter") action();
+});
+addEventListener("keyup", (e) => keys.delete(e.code));
+for (const id of ["thrust", "boost", "brake", "fire"] as const) {
+  const e = $(id);
+  e.onpointerdown = (ev) => {
+    ev.preventDefault();
+    e.setPointerCapture(ev.pointerId);
+    input[id] = true;
+    e.classList.add("active");
+  };
+  e.onlostpointercapture =
+    e.onpointercancel =
+    e.onpointerup =
+      () => {
+        input[id] = false;
+        e.classList.remove("active");
+      };
+}
+let lastTap = -1000,
+  lastSide = 0;
+function tapSide(side: number) {
+  const now = performance.now();
+  if (side === lastSide && now - lastTap < 285) {
+    f.evade(side);
+    lastTap = -1000;
+  } else lastTap = now;
+  lastSide = side;
+}
+let stick = -1;
+const pad = $("stick");
+function move(ev: PointerEvent) {
+  if (stick !== ev.pointerId) return;
+  const r = pad.getBoundingClientRect(),
+    x = ev.clientX - r.x - r.width / 2,
+    y = ev.clientY - r.y - r.height / 2,
+    k = Math.max(r.width * 0.32, Math.hypot(x, y));
+  const magnitude = Math.hypot(x, y) / k;
+  const gain =
+    magnitude < 0.13
+      ? 0
+      : Math.pow((magnitude - 0.13) / 0.87, 1.45) / magnitude;
+  input.x = (x / k) * gain;
+  input.y = (y / k) * gain;
+  (pad.firstElementChild as HTMLElement).style.transform =
+    "translate(" +
+    input.x * r.width * 0.31 +
+    "px," +
+    input.y * r.height * 0.31 +
+    "px)";
+}
+pad.onpointerdown = (e) => {
+  e.preventDefault();
+  if (stick !== -1) return;
+  stick = e.pointerId;
+  pad.setPointerCapture(stick);
+  move(e);
+  if (Math.abs(input.x) > 0.45) tapSide(Math.sign(input.x));
+};
+pad.onpointermove = move;
+pad.onlostpointercapture = () => {
+  stick = -1;
+  input.x = input.y = 0;
+  pad.firstElementChild!.setAttribute("style", "");
+};
+let drag = -1,
+  x = 0,
+  y = 0,
+  dragged = false;
+$("flight").onpointerdown = (e) => {
+  if (drag !== -1 || (e.target as HTMLElement).closest("button") || !active)
+    return;
+  dragged = false;
+  drag = e.pointerId;
+  $("flight").setPointerCapture(drag);
+  x = e.clientX;
+  y = e.clientY;
+};
+$("flight").onpointermove = (e) => {
+  if (drag !== e.pointerId || !active) return;
+  if (!dragged && Math.hypot(e.clientX - x, e.clientY - y) < 6) return;
+  dragged = true;
+  if (freeLook) {
+    orbit.held = true;
+    orbit.yaw -= ((e.clientX - x) * 4) / innerWidth;
+    orbit.pitch = Math.max(
+      -1.1,
+      Math.min(1.1, orbit.pitch - ((e.clientY - y) * 2) / innerHeight),
+    );
+    x = e.clientX;
+    y = e.clientY;
+    return;
+  }
+  s.auto = false;
+  s.yaw -= ((e.clientX - x) * f.sensitivity * 1.52) / innerWidth;
+  s.pitch = Math.max(
+    -1.54,
+    Math.min(
+      1.54,
+      s.pitch - ((e.clientY - y) * f.sensitivity * 0.89) / innerHeight,
+    ),
+  );
+  x = e.clientX;
+  y = e.clientY;
+};
+$("flight").onpointerup = (e) => {
+  if (e.pointerId !== drag || dragged || !active) return;
+  const dir = new V(
+    (e.clientX / innerWidth) * 2 - 1,
+    1 - (e.clientY / innerHeight) * 2,
+    0.5,
+  )
+    .unproject(view.camera)
+    .sub(view.camera.position)
+    .normalize();
+  const origin = view.camera.position
+    .clone()
+    .addScaledVector(
+      dir,
+      Math.max(0, view.camera.position.distanceTo(f.p) - 1),
+    );
+  const hit = f.ray(origin, dir, 80);
+  f.shoot(hit?.point ?? origin.addScaledVector(dir, 70));
+};
+$("flight").onlostpointercapture = (e) => {
+  if (e.pointerId === drag) {
+    drag = -1;
+    orbit.held = false;
+  }
+};
+addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch") document.body.classList.add("touch");
+});
+function suspend() {
+  if (active) open("pause");
+}
+addEventListener("blur", suspend);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) suspend();
+});
+addEventListener("pagehide", save);
+addEventListener("storage", (e) => {
+  if (e.key === saveKey) {
+    conflict = true;
+    open("pause");
+  }
+});
+canvas.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault();
+  suspend();
+});
+canvas.addEventListener("webglcontextrestored", () => location.reload());
+function set(id: string, text: string) {
+  if ($(id).textContent !== text) $(id).textContent = text;
+}
+function hud() {
+  const n = s.target,
+    qty = total(s.cargo),
+    home = f.home && (n === -1 || !s.auto || qty > 0);
+  const dist = Math.round(f.p.distanceTo(f.approach)),
+    eta = Math.ceil(dist / 10);
+  const mining = n >= 0 && n < 5 && f.arrived;
+  const gate =
+    n >= 2 && n < 6 && f.p.z < -410 && f.p.z > -2750 && s.clock % 12 < 5;
+  set(
+    "place",
+    home ? "HAVEN" : n < 0 ? "HOMEBOUND" : n < 2 ? "SALVAGE BELT" : "HONEYCORE",
+  );
+  set(
+    "goal",
+    home
+      ? "Dock at Haven"
+      : f.blocked
+        ? "Fire to clear the path"
+        : mining
+          ? "Hold fire  ·  " + f.label
+          : n < 0
+            ? "Deliver " + qty + " cubes"
+            : n < 2
+              ? "Restore power  ·  " +
+                Math.min(8, s.cargo[0] + s.bank[0]) +
+                "/8 Iron"
+              : n === 5
+                ? "Free exploration"
+                : f.label + "  ·  " + (n - 1) + "/3",
+  );
+  set(
+    "info",
+    home
+      ? qty + " cubes in hold"
+      : mining
+        ? s.done[n] + " / " + lengths[n] + " collected"
+        : gate
+          ? "Shoot gold for boost  ·  " + s.stars + "/16 flux"
+          : f.label +
+            "  ·  " +
+            dist +
+            " m  ·  " +
+            Math.floor(eta / 60) +
+            ":" +
+            String(eta % 60).padStart(2, "0"),
+  );
+  if (n >= 6 && !home) {
+    const found = f.found(n - 6);
+    set("place", "LOST SIGNAL  /  0" + (n - 5));
+    set("goal", f.label + "  ·  " + found + "/3");
+    set(
+      "info",
+      found === 3
+        ? signals[n - 6].log
+        : dist < 60
+          ? "Tap gold locks  ·  " + signals[n - 6].hint
+          : "Find 3 flight logs  ·  " + dist + " m",
+    );
+  }
+  if (s.target === 4 && f.arrived) set("goal", "Hold fire  ·  Split Honeycore");
+  if (n === 1 && !mining)
+    set("goal", "Repair Radar  ·  " + s.cargo[1] + "/4 Gold");
+  if (n < 0 && qty === 0 && !home) set("goal", "Return to Haven");
+  if (f.departure > 0 && n === -1) set("goal", "Cargo secured");
+  if (s.fault) {
+    set("goal", "Honeycore  ·  Fault spreading");
+    set(
+      "info",
+      "Core breach  ·  " + Math.min(4, Math.ceil(s.fault / 15)) + "/4",
+    );
+  }
+  if (!s.auto && !home) set("place", "FREE FLIGHT");
+  if (n >= 2 && n <= 5 && f.p.z < -380 && f.p.z > -2780)
+    set("place", regionAt(f.p.z).name.toUpperCase());
+  if (f.p.z > -85 && s.auto && n === 0) set("place", "HAVEN  /  DEPARTURE");
+  if (f.p.z < valleyStart && f.p.z > valleyExit) set("place", "HONEYFALL PASS");
+  if (weather(f.p.z) > 0.2) set("place", "ION STORM  /  BOOST RECHARGE");
+  for (const [id, b] of f.bodies)
+    if (
+      id.startsWith("ruin") &&
+      f.p.distanceToSquared(b.p) < 46 ** 2 &&
+      !f.changes.has(id)
+    ) {
+      set("place", "WRECK  /  SHOOT GOLD CACHE");
+      break;
+    }
+  const raid = f.raid();
+  if (raid?.attackers.length && !mining) {
+    set("place", "DISTRESS SIGNAL");
+    set("info", "Tap pink raiders  ·  " + raid.attackers.length + " left");
+  }
+  set("hp", String(s.shield));
+  set("hold", qty + "/" + f.capacity);
+  $("shield").style.width = s.shield + "%";
+  $("load").style.width = (100 * qty) / f.capacity + "%";
+  set(
+    "speed",
+    Math.round(Math.abs(f.speed)) +
+      " M/S   ·   BOOST " +
+      Math.ceil(s.boost) +
+      "%",
+  );
+  set(
+    "action",
+    home
+      ? "Dock  ›"
+      : n >= 6 && f.arrived && f.found(n - 6) === 3
+        ? "Navigation"
+        : !s.auto
+          ? "Resume course"
+          : n === 5 && f.arrived
+            ? "Navigation"
+            : s.auto
+              ? "Autopilot  ✓"
+              : "Set course",
+  );
+  $("action").classList.toggle("gold", home);
+  if (s.clock > msgUntil)
+    set(
+      "toast",
+      failed
+        ? "Storage unavailable · Progress will not save"
+        : !s.auto && n < 5 && !home
+          ? ""
+          : s.clock < 6
+            ? "Find Iron to power Haven"
+            : s.clock < 10
+              ? "Hold the crosshair or Space to mine"
+              : "",
+    );
+  const aim = new V();
+  if (
+    mining &&
+    s.auto &&
+    f.focus
+      .clone()
+      .sub(f.p)
+      .normalize()
+      .dot(new V(0, 0, -1).applyQuaternion(f.q)) > 0.95
+  )
+    aim.copy(f.focus);
+  else aim.set(0, 0, -36).applyQuaternion(f.q).add(f.p);
+  aim.project(view.camera);
+  $("reticle").hidden =
+    orbit.held || Math.abs(orbit.yaw) > 0.33 || Math.abs(orbit.pitch) > 0.33;
+  $("reticle").style.top = 50 - aim.y * 50 + "%";
+  $("reticle").style.left = 50 + aim.x * 50 + "%";
+  $("reticle").style.color = mining ? "#fff79a" : "white";
+}
+let elapsed = 0;
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  if (document.hidden) {
+    last = now;
+    return;
+  }
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (!started) {
+    draw(dt, true);
+    return;
+  }
+  if (!active) return;
+  const controls = {
+    x: input.x + Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft")),
+    y: input.y + Number(keys.has("ArrowDown")) - Number(keys.has("ArrowUp")),
+    fire: input.fire || keys.has("Space"),
+    boost: input.boost || keys.has("KeyW"),
+    thrust:
+      input.thrust ||
+      keys.has("KeyE") ||
+      Math.hypot(input.x, input.y) > 0.25 ||
+      [...keys].some((k) => k.startsWith("Arrow")),
+    brake: input.brake || keys.has("KeyS"),
+  };
+  const simulationDelta = dt * timeScale(dt);
+  elapsed += simulationDelta;
+  while (elapsed >= 1 / 60) {
+    f.step(1 / 60, controls);
+    elapsed -= 1 / 60;
+  }
+  if (f.wreck) {
+    open("wreck");
+    return;
+  }
+  if (s.clock - lastSave >= 5 || (!failed && f.dirty)) save();
+  hum(f.speed);
+  score(s.visited ? 1 : 3);
+  draw(simulationDelta, false, dt);
+  hud();
+}
+draw(0, true);
+// Include the normally hidden debris pass in shader warmup before the first hit.
+view.renderer.compile(view.scene, view.camera);
+play.disabled = false;
+play.textContent = previous ? "Continue" : "Start in Aurora";
+if (alternate) set("edition", "GENESIS  /  V52 ALPHA  ·  SAVE " + slot);
+if (failed) set("edition", "Storage unavailable · Playing without saves");
+if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
+requestAnimationFrame(frame);

@@ -1,0 +1,62 @@
+# WreckSpace Universe · Genesis V52 Alpha
+
+The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
+
+- npm ci installs the locked dependencies.
+- npm run dev -- --host 127.0.0.1 --port 5187 starts Vite. Open http://127.0.0.1:5187/genesis.html.
+- npm test covers the legacy simulation and Genesis.
+- npm run genesis type-checks and writes the standalone PWA to artifacts/v40/dist. Serve that directory as the domain root.
+- With the dev server running, node genesis-flight.mjs plays both deliveries through Cargo I. IOS=1 node genesis-flight.mjs uses mobile-sized WebKit. These scripts advance long trips with the development simulation hook. Production excludes the hook.
+- GENESIS_URL=https://wreckspace-universe.vercel.app/ node genesis-smoke.mjs runs the first delivery in real time using Chrome touch input, then reopens the cached app offline. The script uses a fresh Playwright context.
+
+## Flight
+
+Follow the initial course through Haven. Hold the crosshair or Space at each marked seam. Unload at Haven, build Power, Refinery and Radar, then launch for Honeycore. Mine Sunlip, Amber Vault and Wax Arch. The final vein releases the planetary fault. Return to install the Hangar and Cargo I. Navigation also offers six optional signal sites, each with three recoverable records. Tap the bright locks to fire directly.
+
+- Arrows or left thumb steer and accelerate. Drag to aim without thrust.
+- E moves forward, S reverses, W boosts. Q toggles autopilot, A opens navigation and D activates the lower command. F1 opens controls. Esc pauses.
+- Progress lives in localStorage under wreckspace.universe.genesis.v1. A checkpoint bundles cargo, bank, ship, world edits, detached bodies and uncollected loot. A separate browser or PWA storage partition can have a separate save.
+- Pause and use Rescue if stranded. Rescue keeps cargo during this introductory campaign.
+
+## V41
+
+- Set Graphics to Mobile, High or Ultra in Pause. The renderer budgets 500, 1500 or 4000 impact fragments and adjusts resolution with frame time. A slower GPU can drop shadows and bloom.
+- Drag defaults to Aim. Choose Look to orbit the camera with a finger or mouse while keeping the current course. Release to recenter. Steering has three sensitivity options. Pilot assist helps brake near rocks and leads nearby patrols on taps.
+- Double tap the left or right edge of the stick or the corresponding arrow to dodge for 15 boost. A centered stick keeps autopilot engaged.
+- Follow the convoy through four giant ring systems. Watch for whales, passing comets and meteor strikes. Shoot the exposed amber at impact sites. At a distress call, tap both pink patrols to recover shields and boost.
+- Open /?slot=3 for an independent V41 flight. The default save and second slot remain available. Return using the same address to continue.
+- Tests cover the campaign and the new assist, evasion, interception and meteor states. The mobile WebKit run uses an emulated viewport and advances long cruise legs on the simulation clock.
+
+## Honeyfall update
+
+- V40.6 adjusts surface shading for coloured bounce light, animated crystals, alloy highlights, corner shadows and storm light. Reduced motion suppresses camera recoil, pullback and the shock ring.
+- V40.7 expands Honeycore from roughly 86 m across to 168 m. Approach through Honeyfall Pass, then follow the three seams. Water and lava are breakable voxel columns with animated surfaces and spray. They do not simulate fluid transport. Distant dense objects use coarser geometry for drawing. Physics and saves always use the original cells.
+- V40.8 opens the fault in four waves over one second. Large separated bodies are persistent. The local collision solver samples six extreme points and transfers momentum between moving fragments. The smaller sparks and chips are temporary visual effects.
+- V40.9 adds two moons, seven mining outposts, five wrecks with salvage, four cargo formations, five flocks and three ion storms. Release boost inside a storm to recharge up to 13 points per second. Shoot a wreck's gold strip to collect its cargo.
+- Use /?slot=2 for an independent second save on the same origin. Return to / to continue the original save. Previously modified bodies keep their saved geometry. An already open installation may need all tabs and standalone windows closed before the new service worker takes over.
+
+## Scope
+
+One playable planet, a belt, the home station and six optional salvage sites. The direct guided loop takes around eleven minutes. An exploratory route depends on detours. The full galaxy, later building tiers and cross-device sync are outside this preview.
+
+## V50 Alpha
+
+Open /?slot=4 to start separately. The default save and slots 2 and 3 remain accessible. The ten visual regions share the same route from Haven to Honeycore. Fly through Prism Reef to mine the tilted crystals or follow the marked seams directly. Rays and whales react to nearby flight, boost and shots.
+
+The ship uses beveled hull cells, moving engine and control surfaces and a separate canopy. The sky follows viewing direction. Higher quality settings use half-float targets when supported. A large fracture can briefly slow the action unless reduced motion is enabled. Detached rock can knock chips off nearby debris. The flight test captures the reef and fracture as well as the return to Haven.
+
+## V51 Alpha
+
+Open /?slot=5 for a separate save. Earlier saves keep their modified bodies. Use the pause menu to cycle graphics settings. Balanced is the touch default and High is the desktop default. Ultra and Desktop Ultra increase the pixel and debris budgets. Performance skips the shadow and postprocessing passes. Frame-time adaptation remains active.
+
+Haven has a new customs tower and passing freighters. Prism Reef adds luminous shoals, uneven terraces, a domed observatory and smaller islands. The flight through Honeyfall Pass now leads to an eroded mineral seam. The five ringed bodies on the horizon are destructible scenery, not additional campaigns.
+
+The ship and free-standing crystal clusters use beveled geometry. Other rock surfaces use perturbed normals. Two thrusters and up to four nearby crystal cores contribute local shading. The sun shafts sample the rendered image and the soft shadow pass filters a depth map. Light bounce, reflections and caustics are approximations. Use real device measurements when tuning the quality budgets.
+
+## V52 Alpha
+
+Use /?slot=6 to try the new terrain independently. The seed produces the same 64³ density field in a module worker or its synchronous fallback. Modified V51 bodies load their saved grids. The route remains Haven, the belt and Honeycore. Small gardens and optional cave caches flank the main approach.
+
+The 32³ light volume tracks the ship and propagates three emissive channels into empty cells. This is a local approximation, not a path tracer. High and Ultra profiles also sample resolved depth for contact shadows. Cut corners are budgeted per full-resolution mineral chunk. Distance proxies merge exposed faces, leaving the collision lattice untouched. The main fault subdivides selected removed cubes into smaller physical fragments. Cosmetic dust has a separate particle budget.
+
+In development, window.frameStats samples mean and peak frame times, geometry and texture counts, triangles and render scale every 90 active frames. These counts are not a byte measurement of GPU memory. The browser flight script accelerates long transits only. For a real-time mobile-sized launch and offline reload, pass the production URL with the desired slot to genesis-smoke.mjs.

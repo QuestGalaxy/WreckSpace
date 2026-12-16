@@ -825,6 +825,8 @@ test("V85 | PIP recovers the tree, manual override and journal guidance coexist"
   setCourse(f, 8);
   for (let n = 0; n < 1800 && !e.pages.length; n++) f.step(1 / 60, idle);
   assert.deepEqual(e.pages, [8]);
+  const bearing = records[8].p.clone().sub(f.p).normalize();
+  assert.ok(new V(0, 0, -1).applyQuaternion(f.q).dot(bearing) > 0.99);
   guide(f, 2);
   assert.equal(e.trackingPage, -1);
 });

@@ -1187,6 +1187,19 @@ export class Flight {
         .clone()
         .sub(this.p)
         .normalize();
+      // Frame the landmark during the final descent while the autopilot
+      // continues to fly toward the safe stand-off point.
+      if (
+        s.expedition.trackingPage >= 0 &&
+        !s.expedition.path.length &&
+        dist < 170
+      ) {
+        const weight = Math.min(1, (170 - dist) / 110);
+        a.lerp(
+          this.focus.clone().sub(this.p).normalize(),
+          weight * weight * (3 - 2 * weight),
+        ).normalize();
+      }
       // Keep the limb in frame while the autopilot follows its tangent.
       if (
         s.expedition.orbiting &&

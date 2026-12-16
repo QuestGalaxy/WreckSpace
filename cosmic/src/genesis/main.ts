@@ -1692,6 +1692,24 @@ function hud() {
   if (page && s.crown.tour) {
     compass.hidden = true;
     const d = page.p.distanceTo(f.p);
+    if (!s.auto && d > 95) {
+      const delta = page.p
+        .clone()
+        .sub(view.camera.position)
+        .applyQuaternion(view.camera.quaternion.clone().invert());
+      const projected = page.p.clone().project(view.camera);
+      const x = delta.z >= 0 ? Math.sign(delta.x || 1) : projected.x;
+      compass.hidden = false;
+      compass.style.left = Math.min(81, Math.max(19, 50 + x * 50)) + "%";
+      compass.style.top =
+        delta.z >= 0
+          ? "45%"
+          : Math.min(59, Math.max(26, 50 - 50 * projected.y)) + "%";
+      set(
+        "compass",
+        (x < -0.7 ? "‹ " : "") + "◇ " + range(d) + (x > 0.7 ? " ›" : ""),
+      );
+    }
     set("place", provinces[page.zone].toUpperCase() + "  /  FIELD SURVEY");
     set("goal", d < 120 ? page.name : "Uncharted signal · " + range(d));
     set(

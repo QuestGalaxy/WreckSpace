@@ -1,3 +1,5 @@
+import { chart, market, initial, range } from "./atlas";
+import { systems, eventStatus, deliver, upgrade, nearest } from "./galaxy";
 import { prepareTerrain } from "./prepare";
 import { regionAt } from "./regions";
 import { Vector3 as V } from "three";
@@ -23,7 +25,12 @@ const panel = $("panel") as HTMLDialogElement,
   play = $("play") as HTMLButtonElement;
 const slot = new URLSearchParams(location.search).get("slot");
 const alternate =
-  slot === "2" || slot === "3" || slot === "4" || slot === "5" || slot === "6";
+  slot === "2" ||
+  slot === "3" ||
+  slot === "4" ||
+  slot === "5" ||
+  slot === "6" ||
+  slot === "7";
 const saveKey =
   "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
@@ -143,6 +150,22 @@ const describe = (a: number[]) =>
     .map((c, i) => (c ? c + " " + names[i] : ""))
     .filter(Boolean)
     .join(" + ");
+let selected = 0,
+  angle = 0;
+function atlas() {
+  selected = initial(f);
+  open("atlas");
+}
+function cruise() {
+  s.auto = false;
+  s.galaxy.cruise = !s.galaxy.cruise;
+  notice(s.galaxy.cruise ? "Cruise on  ·  Steer freely" : "Cruise off");
+  f.dirty = true;
+}
+function follow() {
+  if (s.galaxy.dest >= 0) f.course(s.galaxy.dest);
+  else f.track(s.target);
+}
 function open(kind: string) {
   reset();
   save();
@@ -198,8 +221,26 @@ function open(kind: string) {
   } else if (kind === "guide") {
     title = "Flight controls";
     body =
-      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the chart. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
+      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the galaxy chart. C toggles free cruise. Brake to stop cruise. Jump to a system or fly there. Enter the glowing ring for credits and trade near the port. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
     actions = back;
+  } else if (kind === "atlas") {
+    title = "Galaxy chart";
+    sub =
+      "Aurora  /  " +
+      systems.filter((_, i) => s.galaxy.visitedMask & (1 << i)).length +
+      " of 10 surveyed   ·   " +
+      s.galaxy.credits +
+      " CR";
+    body = chart(f, selected, angle, button);
+    actions =
+      button("map", "Missions") +
+      button("cruise", s.galaxy.cruise ? "Stop cruise" : "Free cruise") +
+      back;
+  } else if (kind === "market") {
+    title = systems[f.localPort].name;
+    sub = "Exchange";
+    body = market(f, button);
+    actions = button("atlas", "Galaxy chart") + back;
   } else if (kind === "map") {
     title = "Navigation";
     body =
@@ -213,11 +254,19 @@ function open(kind: string) {
       "/16</p>";
     const belt = f.next(0),
       honey = f.next(2);
-    actions = button(
-      "home",
-      "Haven  ·  " + Math.round(f.p.distanceTo(dock)) + " m",
-      !!total(s.cargo),
-    );
+    actions =
+      button("atlas", "Galaxy chart  ·  10 systems", true) +
+      button(
+        "deploy",
+        "Place beacon  ·  4 CR",
+        false,
+        s.galaxy.credits < 4 || s.galaxy.beacons.length >= 20,
+      ) +
+      button(
+        "home",
+        "Haven  ·  " + Math.round(f.p.distanceTo(dock)) + " m",
+        !!total(s.cargo),
+      );
     if (belt !== -1)
       actions += button(
         "belt",
@@ -338,8 +387,56 @@ panel.oncancel = (e) => {
   if (!f.wreck) resume();
 };
 panel.onclick = (e) => {
-  const id = (e.target as HTMLElement).closest("button")?.dataset.act;
+  const id = (e.target as Element)
+    .closest("[data-act]")
+    ?.getAttribute("data-act");
   if (!id) return;
+  if (id === "atlas") {
+    atlas();
+    return;
+  }
+  if (id.startsWith("pick") || ["east", "west", "next", "prev"].includes(id)) {
+    if (id.startsWith("pick")) selected = Number(id.slice(4));
+    if (id === "next" || id === "prev")
+      selected = (selected + (id === "next" ? 1 : 9)) % 10;
+    if (id === "east" || id === "west")
+      angle += ((id === "east" ? 1 : -1) * Math.PI) / 6;
+    open("atlas");
+    return;
+  }
+  if (
+    id === "deliver" ||
+    id === "market" ||
+    id === "sell" ||
+    id === "buy" ||
+    id === "expand"
+  ) {
+    if (f.localPort < 0) return;
+    if (id === "deliver") deliver(f);
+    if (id === "expand") upgrade(f, f.localPort);
+    if (id === "buy" || id === "sell") f.trade(f.localPort, id === "buy");
+    open("market");
+    return;
+  }
+  if (id === "deploy") {
+    if (f.deploy()) notice("Beacon placed");
+    resume();
+    return;
+  }
+  if (id === "cruise") {
+    cruise();
+    resume();
+    return;
+  }
+  if (id === "jump" || id === "course") {
+    if (f.course(selected, id === "jump")) {
+      save();
+      resume();
+      draw(0);
+      hud();
+    }
+    return;
+  }
   if (id === "unload") {
     f.unload();
     open("dock");
@@ -390,9 +487,15 @@ panel.onclick = (e) => {
   )
     open(id);
   else {
-    if (id === "free") s.auto = false;
+    if (id === "free") {
+      s.auto = false;
+      s.galaxy.cruise = false;
+    }
     if (id.startsWith("site")) f.track(6 + Number(id.slice(4)));
-    if (id === "home") f.track(-1);
+    if (id === "home") {
+      if (s.galaxy.dest >= 0 || Math.hypot(f.p.x, f.p.y) > 250) f.course(0);
+      else f.track(-1);
+    }
     if (id === "honey" || id === "belt" || id === "leave") {
       const n = f.next(id === "belt" ? 0 : id === "honey" ? 2 : undefined);
       f.track(n < 0 ? 5 : n);
@@ -405,7 +508,16 @@ function action() {
     open("dock");
   else if (s.target >= 6 && f.arrived && f.found(s.target - 6) === 3)
     open("map");
-  else if (!s.auto) f.track(s.target);
+  else if (s.galaxy.dest === 9 && f.arrived && f.next(2) >= 0)
+    f.track(f.next(2));
+  else if (
+    s.galaxy.dest >= 0 &&
+    (!s.auto || f.arrived) &&
+    f.localPort === s.galaxy.dest
+  )
+    open("market");
+  else if (s.galaxy.cruise) cruise();
+  else if (!s.auto) follow();
   else if (s.target === 5 && f.arrived) open("map");
   else {
     s.auto = false;
@@ -414,7 +526,19 @@ function action() {
 }
 $("action").onclick = action;
 $("pause").onclick = () => open("pause");
-$("map").onclick = $("aim").onclick = () => open("map");
+$("map").onclick = atlas;
+$("aim").onclick = () => open("map");
+panel.addEventListener("keydown", (e) => {
+  if (
+    (e.key === "Enter" || e.key === " ") &&
+    (e.target as Element).matches("g[data-act]")
+  ) {
+    e.preventDefault();
+    (e.target as Element).dispatchEvent(
+      new MouseEvent("click", { bubbles: true }),
+    );
+  }
+});
 addEventListener("keydown", (e) => {
   if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
@@ -424,10 +548,11 @@ addEventListener("keydown", (e) => {
     tapSide(e.code === "ArrowLeft" ? -1 : 1);
   if (e.code === "Escape") open("pause");
   if (e.code === "F1") open("guide");
-  if (e.code === "KeyA") open("map");
+  if (e.code === "KeyA") atlas();
+  if (e.code === "KeyC") cruise();
   if (e.code === "KeyQ") {
     if (s.auto) s.auto = false;
-    else f.track(s.target);
+    else follow();
   }
   if (e.code === "KeyD" || e.code === "Enter") action();
 });
@@ -715,6 +840,65 @@ function hud() {
               ? "Hold the crosshair or Space to mine"
               : "",
     );
+  const destination = s.galaxy.dest,
+    local = f.localPort;
+  const compass = $("compass");
+  compass.hidden = true;
+  if ((destination >= 0 || !s.auto) && !home && !s.fault) {
+    const idx = local >= 0 ? local : nearest(f.p);
+    const ev = eventStatus(f, idx);
+    const port =
+      destination >= 0 && local === destination && (!s.auto || f.arrived);
+    const honey = port && f.arrived && destination === 9 && f.next(2) >= 0;
+    const inRange = local >= 0 && !ev.paid && (!s.auto || port);
+    set(
+      "place",
+      s.galaxy.cruise ? "FREE CRUISE" : s.auto ? "AUTOPILOT" : "FREE FLIGHT",
+    );
+    set(
+      "goal",
+      port
+        ? systems[idx].name
+        : destination >= 0
+          ? systems[destination].name +
+            " · " +
+            range(f.p.distanceTo(f.approach))
+          : systems[idx].name + " sector",
+    );
+    set(
+      "info",
+      honey
+        ? "Choose Mine to target the next seam"
+        : inRange
+          ? ev.name + " · Fly through ring"
+          : port && idx > 0 && idx < 9
+            ? "Fire at the glowing ore · Sell nearby"
+            : s.galaxy.credits + " CR  ·  Open chart to explore",
+    );
+    if (honey) set("action", "Mine Honeycore");
+    else if (port) set("action", "Local exchange");
+    else if (s.galaxy.cruise) set("action", "Stop cruise");
+    if (inRange || (destination >= 0 && !port)) {
+      const pt = inRange ? ev.point : f.approach;
+      const delta = pt
+        .clone()
+        .sub(view.camera.position)
+        .applyQuaternion(view.camera.quaternion.clone().invert());
+      const projected = pt.clone().project(view.camera);
+      const xx = delta.z >= 0 ? (delta.x >= 0 ? 1 : -1) : projected.x,
+        yy = delta.z >= 0 ? 0 : projected.y;
+      compass.hidden = false;
+      compass.style.left = Math.min(84, Math.max(16, 50 + xx * 50)) + "%";
+      compass.style.top = Math.min(65, Math.max(27, 50 - yy * 50)) + "%";
+      set(
+        "compass",
+        (xx < -0.71 ? "‹ " : "") +
+          (inRange ? "◇ " : "") +
+          range(pt.distanceTo(f.p)) +
+          (xx > 0.71 ? " ›" : ""),
+      );
+    }
+  }
   const aim = new V();
   if (
     mining &&
@@ -781,7 +965,7 @@ draw(0, true);
 view.renderer.compile(view.scene, view.camera);
 play.disabled = false;
 play.textContent = previous ? "Continue" : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V52 ALPHA  ·  SAVE " + slot);
+if (alternate) set("edition", "GENESIS  /  V60 ALPHA  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

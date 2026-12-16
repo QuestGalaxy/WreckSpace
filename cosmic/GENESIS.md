@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V52 Alpha
+# WreckSpace Universe · Genesis V60 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -60,3 +60,15 @@ Use /?slot=6 to try the new terrain independently. The seed produces the same 64
 The 32³ light volume tracks the ship and propagates three emissive channels into empty cells. This is a local approximation, not a path tracer. High and Ultra profiles also sample resolved depth for contact shadows. Cut corners are budgeted per full-resolution mineral chunk. Distance proxies merge exposed faces, leaving the collision lattice untouched. The main fault subdivides selected removed cubes into smaller physical fragments. Cosmetic dust has a separate particle budget.
 
 In development, window.frameStats samples mean and peak frame times, geometry and texture counts, triangles and render scale every 90 active frames. These counts are not a byte measurement of GPU memory. The browser flight script accelerates long transits only. For a real-time mobile-sized launch and offline reload, pass the production URL with the desired slot to genesis-smoke.mjs.
+
+## V53–V60 Alpha
+
+Use /?slot=7 for an independent save. Earlier slots use their existing checkpoint and start with an empty survey ledger. Launch, tap the navigation arrow or press A, and choose a system. Jump arrives immediately. Fly there uses a corridor above Haven with a guided approach to the Honeycore arch. The chart rotates in 30 degree increments. Steer to take over, or use Free cruise or C to maintain thrust. Brake cancels cruise. The Missions panel retains the delivery route, optional signals and beacon placement.
+
+- V53 changes the core lighting, ejecta and recoil of the two large fragments. Jump to Honeycore, select Mine Honeycore and hold fire at the three seams to expose the fault.
+- V54 places ten ports in a shared 3D coordinate system. Eight outlying systems use large coarse voxel shells with smaller local terrain and ore bodies. This is a flight preview with detailed areas around the ports.
+- V55 and V56 add local creatures, ships and five factions. First surveys pay 12 credits. Sell local ore, buy supplies or deliver three units of the requested import. Reputation improves local prices. Spend credits to build up to three towers at each outer outpost.
+- V57 and V58 cycle twelve local phenomena every 105 seconds of simulation. Each has a visual pattern and a shared ring objective. Enter the ring for eight credits once per cycle. Some encounters also replenish supplies or change traffic. Nearby streams emit short-lived particles that react to terrain and boost.
+- V59 and V60 save survey progress, reputation, port levels, beacons and mining changes in the current local slot. Remote deposits renew after ten active minutes. The original campaign veins have independent progression. There is no online synchronization or background simulation.
+
+With the dev server running, node genesis-atlas.mjs checks the chart, Prism Reef mining, trading, settlement growth, reload, Honeycore and cruise. Set GENESIS_URL to test the deployed preview in a fresh browser context.

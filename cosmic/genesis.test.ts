@@ -347,3 +347,74 @@ test("V52 distant faces merge across a slab without closing a hole", () => {
   slab.dispose();
   perforated.dispose();
 });
+
+import {
+  deliver,
+  order,
+  phenomenon,
+  systems,
+  upgrade,
+} from "./src/genesis/galaxy";
+test("All ports can be surveyed once and preserve an independent chart", () => {
+  const f = new Flight();
+  for (let i = 1; i < 10; i++) {
+    assert.ok(f.course(i, true));
+    assert.equal(f.localPort, i);
+    assert.ok(f.arrived);
+    assert.ok(f.course(i, true));
+    assert.equal(f.s.galaxy.credits, 12 * i);
+  }
+  const copy = reload(f);
+  assert.equal(copy.s.galaxy.visitedMask, 1023);
+  assert.equal(copy.s.galaxy.dest, 9);
+  assert.ok(copy.p.equals(systems[9].p));
+});
+test("The Haven corridor clears the Honeycore arch and steering takes control", () => {
+  const f = new Flight();
+  f.course(9);
+  for (let i = 0; i < 9000 && !f.arrived; i++) f.step(1 / 60, idle);
+  assert.ok(f.arrived);
+  f.course(0);
+  f.step(1 / 60, { ...idle, x: 1 });
+  assert.equal(f.s.auto, false);
+  f.s.galaxy.cruise = true;
+  f.step(1 / 60, { ...idle, brake: true });
+  assert.equal(f.s.galaxy.cruise, false);
+});
+test("Ring rewards, faction orders, builds and beacons survive reload", () => {
+  const f = new Flight();
+  f.course(4, true);
+  f.p.copy(phenomenon(4, f.s.clock));
+  f.animate(0);
+  f.animate(0);
+  assert.equal(f.s.galaxy.credits, 20);
+  const deal = order(f, 4);
+  f.s.cargo[deal.ore] = 3;
+  assert.ok(deliver(f));
+  assert.ok(!deliver(f));
+  assert.ok(upgrade(f, 4));
+  assert.ok(f.deploy());
+  assert.ok(!f.trade(2, true));
+  const again = reload(f);
+  assert.equal(again.s.galaxy.rank[4], 1);
+  assert.equal(again.s.galaxy.reputation[systems[4].faction], 2);
+  assert.equal(again.s.galaxy.credits, 4 + deal.reward);
+  assert.ok(again.bodies.has("beacon0"));
+});
+test("Mined remote deposits recover after ten minutes of active simulation", () => {
+  const f = new Flight();
+  f.course(4, true);
+  const id = "sys4/ore",
+    b = f.bodies.get(id)!,
+    count = b.cells.size;
+  const ore = [...b.cells.values()].find((c) => c.oreId !== undefined)!;
+  f.mine(b, ore, b.world(ore));
+  f.course(1, true);
+  const copy = reload(f);
+  copy.course(4, true);
+  assert.ok(copy.bodies.get(id)!.cells.size < count);
+  copy.s.clock += 601;
+  copy.animate(0);
+  assert.equal(copy.bodies.get(id)!.cells.size, count);
+  assert.ok(!copy.changes.has(id));
+});

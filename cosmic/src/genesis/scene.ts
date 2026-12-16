@@ -1,3 +1,6 @@
+import { occurrence } from "./galaxy";
+import { ambience } from "./ambient";
+import { biome } from "../render";
 import { makeLightGrid } from "./radiance";
 import { airframe } from "./ship";
 import { Euler, Vector3 as V, Quaternion, MathUtils } from "three";
@@ -28,8 +31,9 @@ export function createScene(f: Flight) {
   const view = new View(),
     camera = view.camera,
     canvas = view.renderer.domElement;
-  camera.far = 5500;
-  view.bg.scale.setScalar(10.5);
+  const ambient = ambience();
+  camera.far = 192000;
+  view.bg.scale.setScalar(390);
   const grid = makeLightGrid();
   bounceMap.value = grid.map;
   const coarse = matchMedia("(pointer: coarse)").matches;
@@ -245,8 +249,17 @@ export function createScene(f: Flight) {
       }
     }
     time.value += dt * (reduced.matches ? 0.35 : 1);
+    const sector = f.ecology.active;
+    const eclipse =
+      sector >= 0 && occurrence(s.clock, sector) % 12 === 11
+        ? Math.sin((Math.PI * (s.clock % 105)) / 105)
+        : 0;
     frontierLight.value.set(
-      weather(p.z),
+      Math.max(
+        eclipse,
+        weather(p.z) *
+          (1 - MathUtils.smoothstep(Math.hypot(p.x, p.y), 115, 550)),
+      ),
       s.fault / 60,
       s.done[4] === 16 ? f.departure / 3 : 0,
       MathUtils.smoothstep(-p.z, 1300, 2600),
@@ -256,14 +269,17 @@ export function createScene(f: Flight) {
     const spacing = grid.update(p, t, f.nearby);
     if (spacing)
       volume.value.set(grid.origin.x, grid.origin.y, grid.origin.z, spacing);
+    biome.value =
+      f.ecology.active > 0 && f.ecology.active < 9 ? f.ecology.active : 0;
     zone.value =
-      1 + 2 * (1 - MathUtils.smoothstep(Math.abs(p.z + 40), 40, 210));
+      1 +
+      2 * (1 - MathUtils.smoothstep(Math.hypot(p.x, p.y, p.z + 40), 40, 210));
     const fast = f.boostOn && f.speed > 2 && !reduced.matches;
     const reveal =
       !reduced.matches && s.done[4] === 16
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
-    const next = baseFov + (fast ? 2.4 : 0) + reveal * 3;
+    const next = baseFov + (fast ? 2.4 : 0) + reveal * 1.7;
     camera.fov += (next - camera.fov) * (1 - Math.exp(-dt * 6));
     camera.updateProjectionMatrix();
     if (!dt || reduced.matches || follow.angleTo(q) > 0.78) follow.copy(q);
@@ -293,8 +309,8 @@ export function createScene(f: Flight) {
     camera.position
       .set(
         0,
-        d * (title ? 0.198 : 0.282) + pull * 0.55,
-        d + pull * 0.85 + (fast ? 0.34 : 0),
+        d * (title ? 0.198 : 0.282) + pull * 0.21,
+        d - pull * 0.4 + (fast ? 0.34 : 0),
       )
       .applyQuaternion(look)
       .add(p);
@@ -400,6 +416,30 @@ export function createScene(f: Flight) {
       }
     }
     if (large && age < 2.7 && blast.value.z < -2890) {
+      // A widening haze of small, cool fragments outside the hot core.
+      for (let k = 0; k < 112; k++) {
+        const phi = k * 2.39996,
+          radius = (12 + (k % 24)) * age;
+        const point = new V(
+          Math.sin(phi) * radius,
+          Math.cos(phi) * radius * 0.74,
+          -2970 + age * ((k % 21) - 14),
+        );
+        view.stones.addOne(
+          point,
+          k % 3 ? "deep" : "rock",
+          (0.19 + (k % 8) * 0.103) * (1 - age / 2.7),
+          t * 4 + phi,
+        );
+        if (k % 4 === 0)
+          view.lights.addOne(
+            point,
+            "orange",
+            5 + age * 9,
+            0,
+            0.13 * (1 - age / 2.7),
+          );
+      }
       for (let j = 0; j < 62; j++) {
         const pos = new V(
           Math.sin(j * 58.3) * age * 8,
@@ -692,6 +732,7 @@ export function createScene(f: Flight) {
       else displayed.set(b, mesh);
       drawList.push(mesh);
     }
+    ambient(f, view, dt);
     view.sync(drawList);
     view.draw();
   }

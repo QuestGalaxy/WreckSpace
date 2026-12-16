@@ -69,7 +69,13 @@ export const atmosphere = `
    float ancient=1.-smoothstep(28.,147.,abs(cameraPosition.z+2460.));
    sky+=vec3(.62,.02,.43)*neon*(cloud+.39*shafts);
    sky+=vec3(.56,.31,.09)*ancient*filament*glow;
+   float hive=1.-smoothstep(100.,420.,length(cameraPosition-vec3(0.,0.,-3000.)));
+   sky=mix(sky,sky*vec3(.51,.71,1.08)+vec3(.04,.06,.34)*glow,hive);
    sky=mix(sky,sky*.4,storm);
+   if(biome>.5){
+     vec3 tint=biome<1.5?vec3(1.,.35,.04):biome<2.5?vec3(.11,.93,.52):biome<3.5?vec3(.31,.68,1.):biome<4.5?vec3(.04,1.,.86):biome<5.5?vec3(1.,.14,.02):biome<6.5?vec3(1.,.07,.62):biome<7.5?vec3(.21,.06,.66):vec3(1.,.7,.15);
+     sky=sky*(.45+.66*tint)+tint*(cloud*.8+glow*.21);
+   }
    sky+=vec3(.025,.91,.74)*exp(-abs(curtain)*14.)*shafts*(storm+.32*frontierLight.w+reef*.95);
    sky+=vec3(.47,.05,.96)*exp(-abs(curtain+.12)*8.)*storm;
    // Star fields on intersecting planes, faded at grazing angles.
@@ -218,13 +224,16 @@ export const surface = `
       vec3 hotEdge=vec3(1.0,.27,.015)*exp(-abs(w.x)*.046-abs(w.y)*.055);
       paint+=hotEdge*afterglow*(.33+abs(N.x))*(1.-.84*step(.66,albedo.b));
    }
-   if(abs(w.z+3000.)<120.&&dist>16.){
+   if(abs(w.z+3100.)<220.&&abs(w.x)<240.&&dist>16.){
      float gold=step(.77,albedo.r)*step(albedo.b,.16)*step(.24,albedo.g);
      float heat=exp(-length(w.xy*vec2(.044,.058)));
      float magma=.55+.26*sin(.91*w.y+time*2.+sin(w.z))+.13*sin(w.z+w.x);
      paint=mix(paint,vec3(1.,.08+.42*magma+.22*albedo.g,.009)+bevel*.14+gloss*.34+albedo*.1,gold*.92);
      paint+=vec3(1.,.31,.024)*heat*(.05+.12*abs(N.x)+gold*.27+afterglow*.33)*(1.-.73*step(.64,albedo.b));
-     paint+=gold*(.19*line+.115*rim+.18*max(0.,N.y)+.1*gloss);
+     float pulse=.75+.25*sin(time*3.+w.x*.81+w.y);
+     paint+=gold*(.23*line+.115*rim+.18*max(0.,N.y)+.1*gloss);
+     paint+=gold*vec3(.51,.37,.065)*pulse*(.48+fault+.6*afterglow);
+     paint+=vec3(.94,.34,.015)*afterglow*max(0.,-sign(w.x)*N.x)*exp(-abs(w.x)*.017);
      float honey=clamp(.27+.36*st.y+.17*st.x+.2*step(st.x,st.y)+.13*N.y,0.,1.);
      paint.gb*=1.-gold*(.12+.08*sin(w.z*.63+w.x*.26));
      paint+=gold*vec3(1.,.69,.12)*(.24*honey+.41*gloss+.21*fault);
@@ -287,7 +296,8 @@ export const surface = `
      paint=mix(paint,vec3(.22,.12,.72),.23*(1.-N.y));
    }
    paint=pow(max(paint,vec3(0.)),vec3(1.08,1.045,1.03));
-   if(dist>500.)haze=.5+.5*smoothstep(3750.,4300.,dist);
+   if(dist>500.)haze=.46+.25*smoothstep(4000.,28000.,dist);
+   if(abs(w.z+3100.)<225.&&abs(w.x)<230.)haze*=.58;
    paint=mix(paint,mix(vec3(.24,.33,.91),vec3(1.,.52,.55),sunset),haze);
    if(distance(w,vec3(41.,32.,-211.))<24.)paint=vec3(1.,.83+.13*N.y,.31+.12*N.y);
    gl_FragColor=vec4(paint,1.);

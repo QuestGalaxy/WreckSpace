@@ -634,3 +634,143 @@ dialog[data-kind="dock"]::backdrop {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+dialog[data-kind="atlas"] {
+  width: min(940px, 96vw);
+  padding: clamp(12px, 2vw, 24px);
+  background: radial-gradient(ellipse at 18% 30%, #20366b, #0a1232 68%);
+  border-color: #71dafa70;
+}
+dialog[data-kind="atlas"] h2 {
+  font-size: 1.35em;
+  margin: 0.16em 0 0.25em;
+}
+dialog[data-kind="atlas"] .rows {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.stargrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(212px, 1fr);
+  gap: 14px;
+  margin-top: 8px;
+}
+.orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 25% 20%, #04467877, transparent 50%),
+    radial-gradient(ellipse at 74% 78%, #5c298899, transparent 47%), #070f2a;
+  border: 1px solid #79d8ff44;
+}
+.orbit svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: min(46dvh, 370px);
+  touch-action: none;
+  stroke: none;
+  fill: none;
+}
+.orbit g {
+  cursor: pointer;
+}
+.orbit g:focus-visible circle {
+  stroke: white;
+}
+.orbit text {
+  font: 12px "Russo One";
+  paint-order: stroke;
+  stroke: #0c1135;
+  stroke-width: 3px;
+}
+.axes {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  display: flex;
+  gap: 3px;
+}
+.axes button {
+  padding: 0;
+  font-size: 1.18em;
+  background: #0c193cac;
+}
+.course {
+  align-self: center;
+  display: grid;
+  gap: 6px;
+}
+.course p,
+.facts {
+  font: 600 0.9em/1.4 system-ui;
+  color: #cedbff;
+  margin: 0 0 4px;
+}
+.course small {
+  font-size: 0.7em;
+}
+dialog[data-kind="atlas"] button {
+  font-size: 0.88em;
+  min-height: 40px;
+  padding: 6px;
+}
+#compass {
+  position: absolute;
+  pointer-events: none;
+  color: #ffec8a;
+  background: #130f3dcc;
+  border: 1px solid #ffeb7d99;
+  padding: 4px 10px;
+  border-radius: 18px;
+  transform: translate(-50%, -50%);
+  font: 700 11px system-ui;
+  white-space: nowrap;
+}
+@media (max-aspect-ratio: 1/1) {
+  .stargrid {
+    grid-template-columns: 1fr;
+  }
+  .orbit svg {
+    max-height: 34dvh;
+  }
+  .course {
+    gap: 5px;
+  }
+}
+@media (max-height: 445px) and (orientation: landscape) {
+  dialog[data-kind="atlas"] {
+    padding: 10px 14px;
+    max-height: 97dvh;
+  }
+  dialog[data-kind="atlas"] #sheet > h2 {
+    display: none;
+  }
+  .stargrid {
+    margin-top: 4px;
+  }
+  .course {
+    gap: 3px;
+  }
+  .course p {
+    margin: 0;
+  }
+  .orbit svg {
+    max-height: 59dvh;
+  }
+  dialog[data-kind="atlas"] button {
+    min-height: 36px;
+  }
+}
+
+dialog[data-kind="atlas"] .course .split {
+  grid-template-columns: 1fr 1fr;
+}
+.orbit text {
+  font-size: 14px;
+}
+dialog[data-kind="market"] .split {
+  grid-template-columns: repeat(3, 1fr);
+}

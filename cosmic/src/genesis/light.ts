@@ -110,7 +110,21 @@ export const atmosphere = `
      float silk=exp(-abs(ray.y-wave)*23.)*(.55+.45*noise(vec2(curtain.x*90.,time*.43)));
      sky+=vec3(.02,.79,.67)*silk*(.62-.3*sin(.026*time+.28));
      sky+=vec3(.23,.15,.47)*exp(-abs(ray.y+.09)*13.);
-     if(biome>18.5)sky*=vec3(.66,.54,.85);
+     if(biome==19.)sky*=vec3(.66,.54,.85);
+     if(biome==20.){
+       vec3 loc=cameraPosition-vec3(1450.,-3520.,-3060.);
+       float alt=length(loc)-3200.;
+       float band=dot(normalize(loc),ray)+sqrt(max(0.,1.-pow(3200./max(3200.,length(loc)),2.)));
+       float halo=exp(-abs(band)*21.);
+       float high=smoothstep(280.,850.,alt);
+       sky=mix(sky,sky*vec3(.21,.27,.55),high);
+       sky+=vec3(.04,.61,1.)*(halo*.9+.29*exp(-abs(band)*6.));
+       float sdist=length(ray-normalize(vec3(.05,.029,-1.)));
+       sky+=vec3(1.,.57,.21)*(exp(-sdist*9.)+1.-smoothstep(.045,.048,sdist))*(1.-high*.76);
+     }
+     if(biome==11.) sky=mix(sky,vec3(.77,.62,.91)+vec3(.27,.16,.0)*glow,.68);
+     if(biome==12.)sky=sky*vec3(.44,.59,.97)+vec3(.06,.1,.2);
+
    }
    gl_FragColor=vec4(sky,1.);
    return;
@@ -342,7 +356,7 @@ export const surface = `
    paint=mix(paint,mix(vec3(.24,.33,.91),vec3(1.,.52,.55),sunset),haze);
    if(distance(w,vec3(41.,32.,-211.))<24.)paint=vec3(1.,.83+.13*N.y,.31+.12*N.y);
    if(biome>9.5&&dist>15.){
-     float dark=step(18.5,biome);
+     float dark=biome==19.?1.:0.;
      float strand=sin(w.y*.22+w.x*.33+.6*sin(w.z*.7+time*.28));
      float flora=step(albedo.b,.16)*step(.31,albedo.g)*step(albedo.r,.64);
      float water=step(.54,albedo.g)*step(.6,albedo.b)*step(albedo.r,.28);
@@ -370,13 +384,51 @@ export const surface = `
      if(biome==11.)paint+=vec3(.42,.16,.0)*flora;
      paint*=mix(vec3(1.),vec3(.5,.34,.84),dark);
      paint+=vec3(.12,.76,.87)*dark*rim;
+     if(biome==10.&&vein>.5){
+       float glint=pow(max(0.,dot(ref,normalize(vec3(.35,.39,.65)))),18.);
+       paint+=vec3(1.,.76,.13)*(.53*glint+.26*bevel+.1*shimmer);
+     }
      vec3 r=normalize(-eye);
      float lightBeam=pow(.5+.5*sin((r.x+.34*r.y)*36.+sin(r.y*2.+time*.1)*.55),6.);
      float scatter=smoothstep(21.,108.,dist)*(.38+.51*lightBeam);
      float shaft=lightBeam*day*max(0.,dot(r,solar))*smoothstep(22.,132.,dist);
      paint+=vec3(.19,.12,.021)*shaft*(.36+.64*ao);
-     paint=mix(paint,vec3(.19,.24,.86),.44*smoothstep(87.,320.,dist));
+     float mist=smoothstep(80.,340.,dist);
+     paint=mix(paint,vec3(.19,.24,.86),.39*mist);
+     if(biome==20.&&dist>175.){
+       vec3 radial=normalize(w-vec3(1450.,-3520.,-3060.));
+       float horizon=pow(1.-clamp(dot(radial,E),0.,1.),4.)*(1.-smoothstep(3320.,3460.,distance(w,vec3(1450.,-3520.,-3060.))));
+       vec3 land=albedo*(.48+.54*max(0.,N.y)+.32*sunlit)*(.47+.53*ao)+.075*env;
+       float coast=step(.24,albedo.g)*step(.15,albedo.b)*step(albedo.r,.16);
+       land+=coast*vec3(.03,.22,.26)*(.55+.35*shimmer);
+       paint=mix(paint,land,smoothstep(175.,520.,dist)*.84*(1.-smoothstep(3360.,3550.,distance(w,vec3(1450.,-3520.,-3060.)))));
+       paint=mix(paint,vec3(.35,.77,1.),.6*horizon);
+       paint+=vec3(.08,.25,.37)*horizon;
+     }
+     if(biome==11.){
+       paint=mix(paint,vec3(.61,.26,.07)*(.38+exposure)+vec3(.32,.16,.036)*bevel,step(.19,albedo.r)*step(albedo.g,.12)*step(albedo.b,.05));
+       paint=mix(paint,vec3(.42,.62,.055)*(.45+.66*exposure)+vec3(.61,.39,.017)*max(0.,N.y),flora*.68);
+       paint+=vec3(.17,.123,.048)*(.5+ao)*day;
+       paint=mix(paint,vec3(.91,.63,.58),.52*smoothstep(50.,188.,dist));
+     }
+     if(biome==12.||biome==11.){
+       float pool=step(albedo.r,.07)*step(.36,albedo.g)*step(.21,albedo.b)*step(.67,N.y);
+       vec2 ripple=vec2(sin(w.z*4.5+time*2.4+w.x*.81),cos(w.x*2.6-w.z*1.2-time*2.));
+       vec3 reflection=reflect(-E,normalize(N+vec3(ripple.x,0.,ripple.y)*.065));
+       float sheen=pow(max(0.,dot(reflection,normalize(vec3(.12,.28,-1.)))),26.);
+       vec3 lake=mix(vec3(.005,.19,.32),vec3(.03,.87,.89),.31+.29*rim+.14*shimmer);
+       lake+=vec3(.2,.65,.89)*(.55*sheen+.15*rim)+vec3(.28,.17,.36)*pow(.5+.5*ripple.x,8.);
+       paint=mix(paint,lake,pool*.94);
+       float glass=step(.67,albedo.b)*step(.48,albedo.g)*step(albedo.r,.29);
+       vec3 facetEnv=mix(vec3(.01,.24,.59),vec3(.24,1.,.95),.42+.3*N.x+.19*shimmer+.15*N.y);
+       paint=mix(paint,facetEnv+vec3(.68,1.,1.)*(.45*bevel+.22*line+.9*gloss+.28*rim),glass*(1.-pool)*.68);
+       paint+=vec3(.11,.24,.29)*water*exp(-.036*abs(w.y-cameraPosition.y+14.));
+     }
      paint+=mix(vec3(.13,.09,.27),vec3(.71,.39,.17),vein*.7)*scatter*.58;
+   }
+   if(biome>=10.&&dist<15.){
+     vec3 reflection=mix(vec3(.07,.51,.88),vec3(1.,.47,.14),smoothstep(-.35,.54,ref.y));
+     paint+=reflection*(.21*rim+.15*bevel+.24*gloss);
    }
    gl_FragColor=vec4(paint,1.);
    return;

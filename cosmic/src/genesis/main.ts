@@ -1,3 +1,12 @@
+import {
+  orbitPlanet,
+  known,
+  mystery,
+  investigate,
+  interact,
+  objective,
+  rune,
+} from "./wilds";
 import { secrets } from "./reborn";
 import {
   guide,
@@ -42,7 +51,7 @@ if (slot === null && query.has("resume")) {
   try {
     slot =
       localStorage.getItem(recentSlot) ??
-      (localStorage.getItem("wreckspace.universe.genesis.v1") ? null : "10");
+      (localStorage.getItem("wreckspace.universe.genesis.v1") ? null : "11");
   } catch {}
 }
 const alternate =
@@ -54,7 +63,8 @@ const alternate =
   slot === "7" ||
   slot === "8" ||
   slot === "9" ||
-  slot === "10";
+  slot === "10" ||
+  slot === "11";
 const saveKey =
   "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
@@ -70,7 +80,8 @@ await prepareTerrain();
 const f = new Flight(previous),
   s = f.s;
 const ex = s.expedition;
-if ((slot === "9" || slot === "10") && !previous) {
+if ((slot === "9" || slot === "10" || slot === "11") && !previous) {
+  ex.expanded = slot === "11";
   ex.enabled = ex.launch = true;
   ex.gate = 1;
   f.descend();
@@ -205,6 +216,10 @@ function cruise() {
 function follow() {
   if (s.crown.tour) {
     if (ex.enabled) {
+      if (ex.signal >= 0) {
+        investigate(f);
+        return;
+      }
       guide(f, ex.target);
       return;
     }
@@ -269,6 +284,55 @@ function open(kind: string) {
     body =
       "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>P opens PIP-01 and surface routes. R parks the ship. Q toggles autopilot. A opens the galaxy chart. C toggles free cruise. Brake to stop cruise. Hold boost in deep space to charge warp. Choose Honeycore and Descend to reach Crown Valley. Jump to a system or fly there. Enter the glowing ring for credits and trade near the port. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
     actions = back;
+  } else if (kind === "wild") {
+    title = "Wild signals";
+    sub =
+      "Honeycore  /  " +
+      mystery.filter((_, i) => ex.log & (1 << i)).length +
+      " of 10 solved · " +
+      ex.colonies +
+      (ex.colonies === 1 ? " colony · " : " colonies · ") +
+      ex.bloom +
+      " blooms";
+    body =
+      '<div class="zonegrid">' +
+      mystery
+        .map((m, i) =>
+          !known(f, i)
+            ? ""
+            : button(
+                "find" + i,
+                '<i style="--tone:#ffe773"></i><span>' +
+                  (ex.surveyed & (1 << i) ? m.name : m.clue) +
+                  "<small>" +
+                  (ex.log & (1 << i)
+                    ? "Recovered"
+                    : i === 0
+                      ? "PIP · Impact site"
+                      : "Unidentified") +
+                  "</small></span><em>" +
+                  range(f.p.distanceTo(m.p)) +
+                  "</em>",
+                false,
+                !!(ex.log & (1 << i)) || f.inbound,
+              ),
+        )
+        .join("") +
+      "</div>";
+    actions =
+      button("survey", "Surface routes") +
+      button("scan", "Scan nearby") +
+      button("orbitPlanet", "Orbit planet", false, f.inbound) +
+      back;
+  } else if (kind === "runes") {
+    title = "Ancient Vault";
+    sub = "Synchronize · " + ex.order + " of 3";
+    body = "<p>The glyphs glow in sequence. Amber, then pink, then aqua.</p>";
+    actions =
+      button("rune0", "Amber") +
+      button("rune1", "Aqua") +
+      button("rune2", "Pink") +
+      back;
   } else if (kind === "survey" || kind === "pip") {
     const count = zones.filter((_, i) => ex.cleared & (1 << i)).length;
     sub =
@@ -351,7 +415,9 @@ function open(kind: string) {
         (0.45 + ex.rank * 0.45 + ex.items[4] * 0.25).toFixed(1) +
         "/s</p>";
       actions =
-        button("scan", "Scan", true) +
+        (ex.expanded && s.crown.tour
+          ? button("wild", "Wild signals", true)
+          : button("scan", "Scan", true)) +
         button(
           "upgradePip",
           ex.rank === 5 ? "Max level" : "Upgrade · " + ex.rank * 12 + " CR",
@@ -563,6 +629,26 @@ panel.onclick = (e) => {
     .closest("[data-act]")
     ?.getAttribute("data-act");
   if (!id) return;
+  if (id === "orbitPlanet") {
+    orbitPlanet(f);
+    resume();
+    return;
+  }
+  if (id === "wild") {
+    open("wild");
+    return;
+  }
+  if (id.startsWith("find")) {
+    investigate(f, Number(id.slice(4)));
+    resume();
+    return;
+  }
+  if (id.startsWith("rune")) {
+    rune(f, Number(id.slice(4)));
+    if (ex.signal === 7) open("runes");
+    else resume();
+    return;
+  }
   if (id === "survey" || id === "pip") {
     open(id);
     return;
@@ -742,6 +828,21 @@ function park() {
   notice(ex.parked ? "Parked  ·  Steer to launch" : "Free flight");
 }
 function action() {
+  if (s.crown.tour && ex.orbiting) {
+    open("wild");
+    return;
+  }
+  if (s.crown.tour && ex.signal < 0 && ex.lastDiscovery >= 0) {
+    open("wild");
+    return;
+  }
+  if (s.crown.tour && ex.signal >= 0) {
+    if (ex.signal === 7 && f.arrived && s.auto) open("runes");
+    else if (!s.auto || (f.arrived && [3, 6, 9].includes(ex.signal)))
+      interact(f);
+    else open("wild");
+    return;
+  }
   if (ex.enabled && s.crown.tour) {
     if (ex.cleared & (1 << ex.target)) {
       open("survey");
@@ -1322,19 +1423,61 @@ function hud() {
       );
     }
     $("action").classList.toggle("gold", ready || !s.auto);
-    if (!s.auto && !ready && d > 55) {
-      const delta = z.p
+    const m = mystery[ex.signal];
+    if (ex.orbiting) {
+      set("place", "HONEYCORE / ORBIT");
+      set(
+        "goal",
+        "Polar orbit · " +
+          Math.round(100 * Math.max(0, 1 - (ex.path.length - 1) / 41)) +
+          "%",
+      );
+      set("info", "Steer to break away · Returns to Crown Valley");
+      set("action", "Wild signals");
+    }
+    if (!m && ex.lastDiscovery >= 0) {
+      set("goal", mystery[ex.lastDiscovery].name + " explored");
+      set("info", "Relic secured · PIP has new coordinates");
+      set("action", "Wild signals");
+    }
+    if (m) {
+      set("place", "HONEYCORE / WILDS");
+      set(
+        "goal",
+        (ex.surveyed & (1 << ex.signal) ? m.name : m.clue) +
+          " · " +
+          (ex.signal === 2 && f.arrived
+            ? Math.floor(ex.rescue * 20) + "%"
+            : range(f.p.distanceTo(m.p))),
+      );
+      set("info", f.blocked ? "Path blocked · Steer clear" : objective(f));
+      set(
+        "action",
+        !s.auto
+          ? "Guide"
+          : f.arrived && ex.signal === 7
+            ? "Runes"
+            : f.arrived && [3, 6, 9].includes(ex.signal)
+              ? "Cross"
+              : "Wild signals",
+      );
+    }
+    if (!s.auto && (m || (ex.lastDiscovery < 0 && !ready && d > 55))) {
+      const delta = (m?.p ?? z.p)
         .clone()
         .sub(view.camera.position)
         .applyQuaternion(view.camera.quaternion.clone().invert());
-      const point = z.p.clone().project(view.camera);
+      const point = (m?.p ?? z.p).clone().project(view.camera);
       const xx = delta.z > 0 ? Math.sign(delta.x || 1) : point.x;
       compass.hidden = false;
       compass.style.left = Math.min(81, Math.max(19, 50 + xx * 50)) + "%";
       compass.style.top = Math.min(59, Math.max(26, 50 - 50 * point.y)) + "%";
       set(
         "compass",
-        (xx < -0.7 ? "‹ " : "") + "◇ " + range(d) + (xx > 0.7 ? " ›" : ""),
+        (xx < -0.7 ? "‹ " : "") +
+          "◇ " +
+          range(m ? f.p.distanceTo(m.p) : d) +
+          (xx > 0.7 ? " ›" : ""),
       );
     }
   }
@@ -1411,7 +1554,7 @@ play.textContent = previous
     : s.crown.tour
       ? "Descend to Honeycore"
       : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V75 ALPHA  ·  SAVE " + slot);
+if (alternate) set("edition", "GENESIS  /  V79 ALPHA  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

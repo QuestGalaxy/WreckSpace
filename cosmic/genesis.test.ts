@@ -606,3 +606,98 @@ test("V75 | PIP can mine while the shield is damaged and resume repairs", () => 
   assert.ok(f.s.expedition.cleared & 4);
   assert.ok(f.s.shield > 58);
 });
+
+import {
+  investigate,
+  interact,
+  rune,
+  known,
+  mystery,
+  succession,
+  solve,
+} from "./src/genesis/wilds";
+import { globeCenter } from "./src/genesis/horizon";
+function wildFlight() {
+  const f = new Flight(),
+    e = f.s.expedition;
+  e.expanded = e.enabled = e.launch = true;
+  f.descend();
+  e.launch = false;
+  return f;
+}
+test("V79 | clues reveal destinations, all ten incidents are playable and persistent", () => {
+  let f = wildFlight();
+  assert.equal(known(f, 9), false);
+  for (let i = 0; i < mystery.length; i++) {
+    const before = f.s.galaxy.credits;
+    investigate(f, i);
+    for (
+      let j = 0;
+      j < 4800 && f.s.expedition.signal !== -1 && !f.blocked;
+      j++
+    ) {
+      f.step(1 / 60, {
+        ...idle,
+        fire: f.arrived && ![2, 3, 6, 7, 9].includes(i),
+      });
+      if (f.arrived && f.s.expedition.signal === i) {
+        if (i === 7) {
+          rune(f, 1);
+          assert.equal(f.s.expedition.order, 0);
+          rune(f, 0);
+          f = reload(f);
+          f.navigate();
+          assert.equal(f.s.expedition.order, 1);
+          rune(f, 2);
+          rune(f, 1);
+        } else interact(f);
+      }
+    }
+    assert.ok(f.s.expedition.log & (1 << i), mystery[i].name);
+    const earned = f.s.galaxy.credits;
+    assert.ok(earned > before);
+    solve(f, i);
+    assert.equal(f.s.galaxy.credits, earned);
+  }
+  assert.equal(f.s.crown.tour, false);
+  assert.ok(f.s.galaxy.dest > 0);
+  assert.equal(reload(f).s.expedition.log, 1023);
+});
+test("V79 | edits survive tile eviction and the food web changes away from the hive", () => {
+  const f = wildFlight();
+  for (let i = 0; i < 40; i++) f.step(1 / 60, idle);
+  const [id, body] = [...f.bodies].find(([id]) => id.startsWith("land/"))!;
+  const c = body.cells.values().next().value!;
+  f.mine(body, c, body.world(c));
+  const count = body.cells.size;
+  f.p.copy(globeCenter).add(new V(0, -4050, 0));
+  f.animate(0);
+  assert.equal(
+    [...f.bodies.keys()].filter((x) => x.startsWith("land/")).length,
+    1,
+  );
+  f.s.clock = 360;
+  succession(f);
+  assert.ok(f.s.expedition.colonies > 1);
+  f.bodies.get("crown/bee0")!.cells.clear();
+  f.s.clock += 360;
+  succession(f);
+  assert.equal(f.s.expedition.bloom, 0);
+  const g = reload(f);
+  assert.equal(g.bodies.get(id)?.cells.size, count);
+  assert.equal(g.s.expedition.bloom, 0);
+});
+
+import { orbitPlanet } from "./src/genesis/wilds";
+test("V79 | guided flight completes a polar orbit and lands", () => {
+  const f = wildFlight();
+  orbitPlanet(f);
+  let south = false;
+  for (let j = 0; j < 12000 && !f.arrived && !f.blocked; j++) {
+    f.step(1 / 60, idle);
+    if (f.p.y < -7400) south = true;
+    assert.ok(f.p.distanceToSquared(f.pilot.drone.p) < 12 ** 2);
+  }
+  assert.ok(south);
+  assert.ok(f.arrived && !f.blocked);
+});

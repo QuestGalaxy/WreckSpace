@@ -190,9 +190,20 @@ export class Wildlife {
       return;
     const alert = this.alarm > 0 || f.boostOn;
     const group = [0, 0, 2, 3, 4, 1, 5, 3, 2, 5][i];
+    const eco = f.s.expedition;
+    const night = Math.sin(0.026 * t + 0.28) < 0;
+    const preySpot = local(
+      site,
+      14 + 3 * Math.sin(t * 0.7),
+      5 + Math.sin(t) * 2,
+      13 + Math.cos(t * 0.64) * 6,
+    );
+
     for (let j = 0; j < 9; j++) {
-      const k =
-        j === 8
+      const hunter = eco.expanded && j === 7 && eco.predators >= 2;
+      const k = hunter
+        ? 4
+        : j === 8
           ? 3
           : j < 5
             ? group === 3 || group === 5
@@ -203,6 +214,20 @@ export class Wildlife {
             : j % 3;
       const id = "exp/wild/" + i + "/" + kinds[k] + j;
       if (f.changes.has(id)) continue;
+      if (eco.expanded) {
+        if (j === 7) {
+          const previous =
+            "exp/wild/" + i + "/" + (hunter ? "crawler" : "guard") + j;
+          if (!f.changes.has(previous)) f.bodies.delete(previous);
+        }
+        if (
+          (j > 0 && j < 5 && eco.grazers < j * 2) ||
+          (k === 2 && i !== 2 && !night)
+        ) {
+          f.bodies.delete(id);
+          continue;
+        }
+      }
       let b = f.bodies.get(id);
       if (!b) {
         b = fauna(k);
@@ -241,6 +266,14 @@ export class Wildlife {
         const hit = wall?.ray(local(site, 0, y + (alert ? 2 : 0), z), dir, 45);
         if (hit) dest.copy(hit.point).addScaledVector(dir, -0.67);
       }
+      if (hunter) dest.lerp(preySpot, 0.75 + 0.18 * Math.sin(t * 0.61));
+      if (
+        eco.expanded &&
+        k === 0 &&
+        eco.predators >= 2 &&
+        dest.distanceToSquared(preySpot) < 36
+      )
+        dest.y += 5;
       if (dest.distanceToSquared(f.p) < 81) dest.y += 12;
       if (!dt || b.p.distanceToSquared(dest) > 160 ** 2) b.p.copy(dest);
       else b.p.lerp(dest, 1 - Math.exp(-(close ? dt : 1 / 12) * 4));
@@ -300,6 +333,35 @@ export function atmosphere(f: Flight, view: View, t: number) {
         0.6,
       );
     }
+  }
+  if (f.s.expedition.expanded && f.p.distanceToSquared(hub) > 245 ** 2) {
+    for (let j = 0; j < 25; j++) {
+      const ang = j * 2.4 + t * 0.007,
+        r = 540 + 38 * (j % 12);
+      const center = hub
+        .clone()
+        .add(
+          new V(
+            Math.sin(ang) * r,
+            -31 + 68 * Math.sin(j * 1.7),
+            Math.cos(ang) * r,
+          ),
+        );
+      if (center.distanceToSquared(f.p) > 1500 ** 2) continue;
+      for (let k = -6; k < 7; k++) {
+        const h = 1 + Math.round((6 - Math.abs(k)) * 0.43 + Math.sin(k + j));
+        for (let y = 0; y < h; y++) vCloud(center, k, y, h);
+      }
+    }
+  }
+  function vCloud(p: V, x: number, y: number, h: number) {
+    view.cubes.addOne(
+      p.clone().add(new V(x * 10, y * 10, Math.sin(x) * 8)),
+      y === h - 1 ? "haze" : "cloud",
+      12,
+      0,
+      1.02,
+    );
   }
   const phase = t % 38;
   if (!f.pilot.reduced && phase < 5)

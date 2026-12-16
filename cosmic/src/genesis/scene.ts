@@ -99,7 +99,10 @@ export function createScene(f: Flight) {
     baseFov = 42;
   function profile(i: number) {
     mode = i;
-    view.lens.configure(view.renderer, [0, 1, 2, 0, 2][i]);
+    view.lens.configure(
+      view.renderer,
+      [f.s.expedition.expanded ? 1 : 0, 1, 2, 0, 2][i],
+    );
     scale = 1;
     view.ultra = i !== 3 && i !== 0;
     view.quality = i === 3 ? 2 : 0;
@@ -304,6 +307,7 @@ export function createScene(f: Flight) {
     if (s.expedition.enabled && f.habitat.active) {
       const n = localSite(p);
       if (n >= 0) biome.value = 10 + n;
+      else if (s.expedition.expanded && s.crown.tour) biome.value = 20;
     }
     zone.value =
       1 +
@@ -313,7 +317,13 @@ export function createScene(f: Flight) {
       !reduced.matches && s.done[4] === 16
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
-    const next = baseFov + (fast ? 3 + f.charge * 4 : 0) + reveal * 1.7;
+    const next =
+      baseFov +
+      (s.expedition.expanded && (biome.value === 11 || biome.value === 12)
+        ? 6
+        : 0) +
+      (fast ? 3 + f.charge * 4 : 0) +
+      reveal * 1.7;
     camera.fov += (next - camera.fov) * (1 - Math.exp(-dt * 6));
     camera.updateProjectionMatrix();
     if (!dt || reduced.matches || follow.angleTo(q) > 0.78) follow.copy(q);
@@ -357,7 +367,20 @@ export function createScene(f: Flight) {
     camera.updateMatrixWorld();
     const sun = view.lens.material.uniforms.sunUV.value;
     const dawn = f.bodies.get("Dawn");
-    if (dawn?.cells.size && zone.value > 2) {
+    if (s.expedition.expanded && s.crown.tour) {
+      sun
+        .set(0.45, Math.sin(0.026 * t + 0.28), -0.8)
+        .normalize()
+        .multiplyScalar(1500)
+        .add(camera.position)
+        .project(camera);
+      const visible =
+        sun.z > 0 &&
+        sun.z < 1 &&
+        Math.abs(sun.x) < 1.4 &&
+        Math.abs(sun.y) < 1.4;
+      sun.set(0.5 + sun.x * 0.5, 0.5 + sun.y * 0.5, visible ? 1 : 0);
+    } else if (dawn?.cells.size && zone.value > 2) {
       sun.copy(dawn.p).project(camera);
       const visible =
         sun.z > 0 && sun.z < 1 && Math.abs(sun.x) < 1 && Math.abs(sun.y) < 1;
@@ -567,11 +590,13 @@ export function createScene(f: Flight) {
     }
     for (const l of f.loot) {
       const m =
-        l.id >= 720 && l.id < 730
-          ? "nova"
-          : l.id >= 700 && l.id < 710
-            ? tints[fieldSites[l.id - 700].tier]
-            : colors[l.id % 100];
+        l.id >= 740 && l.id < 750
+          ? "hot"
+          : l.id >= 720 && l.id < 730
+            ? "nova"
+            : l.id >= 700 && l.id < 710
+              ? tints[fieldSites[l.id - 700].tier]
+              : colors[l.id % 100];
       if (
         !reduced.matches &&
         l.age > 0.34 &&

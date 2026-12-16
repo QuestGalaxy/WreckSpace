@@ -1,3 +1,5 @@
+import { returnArc, wilderness, Wilds, mysteryAim } from "./wilds";
+import { vista, spray, globeCenter } from "./horizon";
 import { Wildlife, vault, secrets, atmosphere } from "./reborn";
 import { Vector3 as V, Quaternion } from "three";
 import { Body, key, rng, tree, type M } from "../vox";
@@ -7,6 +9,7 @@ import type { Flight } from "./sim";
 import type { View } from "../render";
 
 export const expedition = () => ({
+  ...wilderness(),
   echoes: 0,
   tracking: false,
   enabled: false,
@@ -98,6 +101,10 @@ export function guide(f: Flight, i: number) {
   if (!sites[i] || f.s.fault) return;
   const e = f.s.expedition;
   if (!f.s.crown.tour) f.descend();
+  e.orbiting = false;
+  e.lastDiscovery = -1;
+  e.signal = -1;
+  e.crossing = 0;
   e.enabled = true;
   e.task = -1;
   e.launch = false;
@@ -109,7 +116,8 @@ export function guide(f: Flight, i: number) {
   if (f.p.distanceTo(p) > 110) {
     if (i && f.p.distanceTo(entry) < 22)
       e.path.push([entry.x, entry.y - 12, entry.z - 42]);
-    if (f.p.y < 190) e.path.push([f.p.x, 225, f.p.z]);
+    if (e.expanded && f.p.y < -1100) returnArc(f);
+    else if (f.p.y < 190) e.path.push([f.p.x, 225, f.p.z]);
     if (i === 0) {
       if (f.p.distanceTo(entry) > 45) e.path.push([entry.x, entry.y, entry.z]);
     } else e.path.push([p.x, 225, p.z]);
@@ -122,12 +130,17 @@ export function guide(f: Flight, i: number) {
   f.dirty = true;
 }
 export function autopilot(f: Flight) {
+  if (mysteryAim(f)) return;
   const e = f.s.expedition,
     site = sites[e.target];
   const echo = f.bodies.get("exp/vault" + e.target);
   f.focus.copy(e.tracking && echo ? echo.p : site.p);
   f.approach.copy(site.stop);
-  if (e.path.length && f.routePoint.fromArray(e.path[0]).distanceTo(f.p) < 3)
+  if (
+    e.path.length &&
+    f.routePoint.fromArray(e.path[0]).distanceTo(f.p) <
+      (e.orbiting && e.path.length <= 41 ? 48 : 3)
+  )
     e.path.shift();
   if (e.path.length) f.routePoint.fromArray(e.path[0]);
   else f.routePoint.copy(site.stop);
@@ -151,6 +164,9 @@ export function trace(f: Flight) {
 }
 export function scan(f: Flight) {
   const e = f.s.expedition;
+  e.orbiting = false;
+  e.signal = -1;
+  e.crossing = 0;
   e.scan = 7;
   const next = sites
     .map((s, i) => ({ i, d: s.p.distanceToSquared(f.p) }))
@@ -205,7 +221,7 @@ export function award(f: Flight, site: number, grade: number) {
     f.notice("All 10 sites recovered  ·  +150 CR");
   }
 }
-function cache(i: number) {
+function cache(i: number, natural = false) {
   const s = sites[i],
     b = new Body(s.p.clone(), 0.82);
   b.q.copy(s.q);
@@ -238,6 +254,27 @@ function cache(i: number) {
                 : "gold",
         );
       }
+  if (natural && (i === 1 || i === 2)) {
+    for (const c of b.cells.values()) {
+      const d = Math.abs(c.x) + Math.abs(c.y) * 0.56;
+      c.m =
+        d < 2
+          ? "hot"
+          : i === 1
+            ? d < 4
+              ? "amber"
+              : "wood"
+            : c.x > 1
+              ? "pink"
+              : "aqua";
+    }
+    for (let j = -4; j <= 4; j++) {
+      const h = 6 + Math.round(2 * Math.sin(j * 1.28));
+      b.box(j, -9, -1, 1, 8, 3, i === 1 ? "wood" : "blue");
+      b.box(j, 2, -1, 1, h, 2, i === 1 ? "leaf" : j < 0 ? "ice" : "pink");
+      b.put(j, 2 + h, -1, i === 1 ? "lime" : "jet");
+    }
+  }
   b.cells.get(key(0, 0, 5))!.oreId = 700 + i;
   return b;
 }
@@ -439,6 +476,7 @@ function bot(rank: number) {
 export class Pilot {
   reduced = false;
   wild = new Wildlife();
+  frontier = new Wilds();
   celebrate = 0;
   blink = false;
   repairing = false;
@@ -460,6 +498,7 @@ export class Pilot {
       this.drone = bot(e.rank);
     }
     const active = f.habitat.active;
+    this.frontier.tick(f, dt);
     this.celebrate = Math.max(0, this.celebrate - dt);
     const i = active ? localSite(f.p) : -1;
     this.wild.tick(f, i, sites[i], dt);
@@ -486,9 +525,12 @@ export class Pilot {
       } else {
         for (let i = 1; i < sites.length; i++) {
           if (!f.bodies.has("exp/site" + i))
-            f.bodies.set("exp/site" + i, region(i));
+            f.bodies.set(
+              "exp/site" + i,
+              e.expanded && i < 3 ? vista(sites[i], i) : region(i),
+            );
           if (!f.bodies.has("exp/cache" + i) && !(e.cleared & (1 << i)))
-            f.bodies.set("exp/cache" + i, cache(i));
+            f.bodies.set("exp/cache" + i, cache(i, e.expanded));
         }
       }
     }
@@ -539,7 +581,8 @@ export class Pilot {
       .applyQuaternion(f.q)
       .add(ship);
     if (active) {
-      const radius = ship.distanceTo(center);
+      const gravityCenter = e.expanded ? globeCenter : center;
+      const radius = ship.distanceTo(gravityCenter) - (e.expanded ? 2830 : 0);
       const air = Math.min(1, Math.max(0, (690 - radius) / 190));
       e.heat = Math.max(
         0,
@@ -557,12 +600,12 @@ export class Pilot {
       ) {
         const g = ship
           .clone()
-          .sub(center)
+          .sub(gravityCenter)
           .normalize()
           .multiplyScalar(-dt * 1.25 * air);
         if (!f.ray(ship, g.clone().normalize(), 2.5)) ship.add(g);
       }
-      if (!f.s.auto && f.s.crown.tour && !f.inbound) {
+      if (e.signal < 0 && !f.s.auto && f.s.crown.tour && !f.inbound) {
         const nearby = localSite(ship);
         if (
           nearby >= 0 &&
@@ -666,6 +709,7 @@ export class Pilot {
     if (!e.enabled) return;
     list.push(this.drone);
     atmosphere(f, view, t);
+    this.frontier.draw(f, view, t);
     for (const [id, b] of f.bodies) {
       if (
         !id.startsWith("exp/wild/") ||
@@ -729,6 +773,8 @@ export class Pilot {
       const biome = localSite(f.p);
       if (biome >= 0) {
         const s = sites[biome];
+        if (e.expanded && (biome === 1 || biome === 2))
+          spray(view, s, biome, t);
         for (let j = 0; j < 100; j++) {
           const a = j * 2.399 + t * 0.085,
             k = (t * 0.11 + j * 0.618) % 1;

@@ -72,7 +72,7 @@ export const atmosphere = `
    float hive=1.-smoothstep(100.,420.,length(cameraPosition-vec3(0.,0.,-3000.)));
    sky=mix(sky,sky*vec3(.51,.71,1.08)+vec3(.04,.06,.34)*glow,hive);
    sky=mix(sky,sky*.4,storm);
-   if(biome>.5){
+   if(biome>.5&&biome<9.5){
      vec3 tint=biome<1.5?vec3(1.,.35,.04):biome<2.5?vec3(.11,.93,.52):biome<3.5?vec3(.31,.68,1.):biome<4.5?vec3(.04,1.,.86):biome<5.5?vec3(1.,.14,.02):biome<6.5?vec3(1.,.07,.62):biome<7.5?vec3(.21,.06,.66):vec3(1.,.7,.15);
      sky=sky*(.45+.66*tint)+tint*(cloud*.8+glow*.21);
    }
@@ -100,6 +100,12 @@ export const atmosphere = `
      vec3 airlight=vec3(.006,.025,.17)+sky*vec3(.085,.17,.32)+clouds*.43+vec3(.006,.13,.62)*day+vec3(.77,.23,.08)*sunsetGlow*glow;
      airlight+=vec3(.09,.28,.54)*exp(-abs(ray.y+.13)*18.)*field;
      sky=mix(sky,airlight+vec3(1.,.69,.24)*(exp(-sd*6.)+1.-smoothstep(.061,.064,sd))*day,air);
+   }
+   if(biome>9.5){
+     vec3 aurora=biome==19.?vec3(.36,.045,.82):biome==18.?vec3(.91,.15,.016):biome==11.?vec3(1.,.42,.06):biome==12.?vec3(.04,.87,.92):biome==15.?vec3(.45,.7,1.):vec3(.47,.2,.9);
+     float ribbon=exp(-abs(ray.y-.18+.13*sin(ray.x*4.+ray.z*3.+time*.15)+.25*(field-.54))*12.);
+     sky=mix(sky,sky*.5+aurora*(.09+.54*ribbon+.24*cloud),.63);
+     if(biome>18.5)sky*=vec3(.66,.54,.85);
    }
    gl_FragColor=vec4(sky,1.);
    return;
@@ -330,6 +336,28 @@ export const surface = `
    }
    paint=mix(paint,mix(vec3(.24,.33,.91),vec3(1.,.52,.55),sunset),haze);
    if(distance(w,vec3(41.,32.,-211.))<24.)paint=vec3(1.,.83+.13*N.y,.31+.12*N.y);
+   if(biome>9.5&&dist>15.){
+     float dark=step(18.5,biome);
+     float strand=sin(w.y*.22+w.x*.33+.6*sin(w.z*.7+time*.28));
+     float flora=step(albedo.b,.16)*step(.31,albedo.g)*step(albedo.r,.64);
+     float water=step(.54,albedo.g)*step(.6,albedo.b)*step(albedo.r,.28);
+     float vein=step(.8,albedo.r)*step(albedo.b,.2);
+     float shimmer=sin(.53*w.x+.4*w.z+time*1.5+sin(w.x*.9-time));
+     paint*=1.-.23*shadow;
+     paint+=flora*vec3(.29,.38,.012)*(.28+.28*strand+.48*max(0.,N.y));
+     paint+=water*vec3(.02,.27,.38)*(.22+.22*shimmer+.49*gloss);
+     if(biome==13.||biome==18.){
+       paint=mix(paint,vec3(.97,.19+.17*shimmer,.018)+vec3(.39,.37,.009)*pow(.5+.5*strand,4.)+gloss*.48,vein*.8);
+       paint+=vec3(.86,.18,.03)*exp(-dist*.024)*(.28+.32*rim);
+     }
+     if(biome==11.)paint+=vec3(.42,.16,.0)*flora;
+     paint*=mix(vec3(1.),vec3(.5,.34,.84),dark);
+     paint+=vec3(.12,.76,.87)*dark*rim;
+     vec3 r=normalize(-eye);
+     float lightBeam=pow(.5+.5*sin((r.x+.34*r.y)*36.+sin(r.y*2.+time*.1)*.55),6.);
+     float scatter=smoothstep(21.,108.,dist)*(.38+.51*lightBeam);
+     paint+=mix(vec3(.21,.14,.33),vec3(.71,.39,.17),vein*.7)*scatter*.58;
+   }
    gl_FragColor=vec4(paint,1.);
    return;
  }`;

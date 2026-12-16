@@ -8,6 +8,7 @@ fs.writeFileSync(
     ...manifest,
     name: "WreckSpace Universe",
     short_name: "Universe",
+    start_url: "/?resume=1",
   }),
 );
 await import("./pwa.mjs");

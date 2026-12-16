@@ -106,6 +106,8 @@ function planet() {
       for (let y = -31; y <= 31; y++) {
         const d = x * x + y * y + z * z;
         if (d < 24 ** 2 || d > 32 ** 2) continue;
+        // Access shaft through the upper shell to the molten chamber.
+        if (y > 0 && Math.hypot(x + 5.5, z - 15.5) < 3.8) continue;
         const h =
           Math.sin(x * 0.35 + z * 0.16) +
           Math.cos(z * 0.42 - y * 0.31) +

@@ -1,3 +1,10 @@
+import {
+  expedition,
+  autopilot,
+  Pilot,
+  sites as fieldSites,
+  award,
+} from "./expedition";
 import { Habitat, season, install, entry, landing, summit } from "./crown";
 import {
   systems,
@@ -88,6 +95,7 @@ function init() {
   return {
     galaxy: systemState(),
     crown: season(),
+    expedition: expedition(),
     fault: 0,
     level: 0,
     cargo: [0, 0, 0, 0],
@@ -169,11 +177,15 @@ export class Flight {
   ping = (id: number) => {};
   ecology = new Ecology();
   habitat = new Habitat();
+  pilot = new Pilot();
   glide = new V();
   charge = 0;
   descend(reset = true) {
     if (this.s.fault) return false;
     if (reset) {
+      this.s.expedition.target = 0;
+      this.s.expedition.path = [];
+      this.s.expedition.parked = false;
       this.p.copy(entry);
       this.s.yaw = 0;
       this.s.pitch = -0.49;
@@ -264,6 +276,7 @@ export class Flight {
   }
   get capacity() {
     return (
+      this.s.expedition.items[0] * 5 +
       (this.s.level >= 5 ? 90 + this.s.cargoLevel * 10 : 80) +
       5 * this.s.crown.modules[0]
     );
@@ -489,6 +502,10 @@ export class Flight {
   navigate() {
     const s = this.s,
       n = s.target;
+    if (s.crown.tour && s.expedition.enabled) {
+      autopilot(this);
+      return;
+    }
     if (s.crown.tour) {
       this.approach.copy(landing);
       this.routePoint.copy(landing);
@@ -648,6 +665,7 @@ export class Flight {
     this.stream();
     this.ecology.tick(this);
     this.habitat.tick(this, dt);
+    this.pilot.tick(this, dt);
     if (dt) this.meteorPass(dt);
     const t = this.s.clock;
     this.nearby = [];
@@ -692,25 +710,27 @@ export class Flight {
       }
       if (
         b.p.distanceToSquared(this.p) <
-        (id.startsWith("crown/")
-          ? id.endsWith("planet") ||
-            id.endsWith("moon") ||
-            id.startsWith("crown/ring")
-            ? 2300
-            : id.includes("bee")
-              ? 240
-              : 1600
-          : id.startsWith("globe")
-            ? b.s * 20 + 7000
-            : id.includes("/continent")
-              ? 4800
-              : id.startsWith("sys")
-                ? 650
-                : id.startsWith("horizon")
-                  ? 4500
-                  : id === "Honeycore" || id.startsWith("giant")
-                    ? 455
-                    : 255) **
+        (id.startsWith("exp/")
+          ? 940
+          : id.startsWith("crown/")
+            ? id.endsWith("planet") ||
+              id.endsWith("moon") ||
+              id.startsWith("crown/ring")
+              ? 2300
+              : id.includes("bee")
+                ? 240
+                : 1600
+            : id.startsWith("globe")
+              ? b.s * 20 + 7000
+              : id.includes("/continent")
+                ? 4800
+                : id.startsWith("sys")
+                  ? 650
+                  : id.startsWith("horizon")
+                    ? 4500
+                    : id === "Honeycore" || id.startsWith("giant")
+                      ? 455
+                      : 255) **
           2
       )
         this.nearby.push(b);
@@ -762,6 +782,12 @@ export class Flight {
       cell,
       id === "crown/vein" ? 3.55 : b.s > 100 ? 0.99 : r,
     );
+    if (
+      id.startsWith("exp/cache") &&
+      removed.some((c) => c.oreId !== undefined)
+    ) {
+      for (const k of b.cells.keys()) removed.push(b.erase(k)!);
+    }
     if (id === "crown/vein") {
       for (const ore of removed) {
         if (ore.oreId !== 601 || crown.spent.includes(ore.x)) continue;
@@ -873,7 +899,12 @@ export class Flight {
         part.spin *= 1.5;
       }
     }
-    if (id === "Haven" || id.startsWith("crown/") || id.startsWith("works")) {
+    if (
+      id === "Haven" ||
+      id.startsWith("exp/") ||
+      id.startsWith("crown/") ||
+      id.startsWith("works")
+    ) {
       b.v.set(0, 0, 0);
       b.spin = 0;
     }
@@ -943,6 +974,15 @@ export class Flight {
       const d = l.p.distanceTo(this.p);
       l.p.addScaledVector(l.v, dt);
       l.v.multiplyScalar(Math.exp(-dt * 4));
+      if (l.id >= 700 && l.id < 710) {
+        if (l.age > 0.32 && d < (s.expedition.assist ? 125 : 95))
+          l.p.lerp(this.p, 1 - Math.exp(-dt * 3.2));
+        if (d > 1.65) return true;
+        const n = l.id - 700;
+        if (!(s.expedition.cleared & (1 << n)))
+          award(this, n, fieldSites[n].tier);
+        return false;
+      }
       if (total(s.cargo) >= this.capacity) return true;
       if (
         l.age > 0.34 &&
@@ -1021,7 +1061,11 @@ export class Flight {
       v: aim.clone().sub(start).normalize(),
       life: 1.42,
     });
-    this.cooldown = 0.145 / (1 + Math.min(1, this.s.crown.modules[7] * 0.12));
+    this.cooldown =
+      0.145 /
+      (1 +
+        this.s.expedition.items[2] * 0.1 +
+        Math.min(1, this.s.crown.modules[7] * 0.12));
   }
   step(dt: number, input: Input) {
     const s = this.s;
@@ -1043,6 +1087,7 @@ export class Flight {
     const dir = this.routePoint.clone().sub(this.p),
       dist = dir.length();
     const manual = input.x || input.y || input.thrust || input.brake;
+    if (manual || input.boost) s.expedition.parked = false;
     if (manual) s.auto = false;
     if (s.auto && !this.departure && !s.fault) {
       const a = (
@@ -1053,7 +1098,14 @@ export class Flight {
         .clone()
         .sub(this.p)
         .normalize();
-      const angle = Math.atan2(-a.x, -a.z) - s.yaw;
+      const pitch = Math.asin(a.y);
+      const angle =
+        s.expedition.enabled && s.crown.tour && Math.abs(a.y) > 0.98
+          ? Math.atan2(
+              this.approach.x - this.focus.x,
+              this.approach.z - this.focus.z,
+            ) - s.yaw
+          : Math.atan2(-a.x, -a.z) - s.yaw;
       s.yaw += Math.max(
         -2.5 * dt,
         Math.min(
@@ -1061,7 +1113,7 @@ export class Flight {
           Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 5),
         ),
       );
-      s.pitch += (Math.asin(a.y) - s.pitch) * Math.min(1, dt * 5);
+      s.pitch += (pitch - s.pitch) * Math.min(1, dt * 5);
     } else {
       const gain = this.sensitivity * (this.boostOn ? 1.24 : 1.65);
       const smooth = (curr: number, val: number) =>
@@ -1098,7 +1150,10 @@ export class Flight {
           dt *
             (this.boostOn && !s.streak
               ? -10
-              : 4 + mods[2] * 1.5 + 9 * weather(this.p.z)),
+              : 4 +
+                s.expedition.items[1] +
+                mods[2] * 1.5 +
+                9 * weather(this.p.z)),
       ),
     );
     if (input.brake) s.galaxy.cruise = false;
@@ -1116,12 +1171,23 @@ export class Flight {
       (s.auto && (s.galaxy.dest >= 0 || s.crown.tour)) ||
       (!s.auto && s.galaxy.cruise);
     const cruise =
-      s.auto && s.crown.tour
-        ? Math.min(128, 17 + dist * 0.29)
-        : (this.boostOn ? 16 : 10) +
-          (transit
-            ? range * (this.boostOn ? 195 + this.charge ** 3 * 165 : 116)
-            : 0);
+      s.expedition.enabled && s.crown.tour && !s.auto
+        ? (this.boostOn ? 34 : 18) +
+          (s.galaxy.cruise || input.boost
+            ? Math.min(
+                1,
+                Math.max(0, (this.p.distanceTo(this.approach) - 50) / 300),
+              ) *
+              (this.boostOn
+                ? 145 + this.charge ** 3 * (180 + s.expedition.items[5] * 45)
+                : 78)
+            : 0)
+        : s.auto && s.crown.tour
+          ? Math.min(128, 17 + dist * 0.29)
+          : (this.boostOn ? 16 : 10) +
+            (transit
+              ? range * (this.boostOn ? 195 + this.charge ** 3 * 165 : 116)
+              : 0);
     let want =
       s.auto && (this.departure || s.fault)
         ? 0
@@ -1132,6 +1198,10 @@ export class Flight {
             : input.thrust || input.boost || s.galaxy.cruise
               ? cruise
               : 0;
+    if (s.expedition.enabled && s.crown.tour && s.expedition.gate > 0.35)
+      want = 0;
+    if (s.expedition.enabled && s.expedition.heat > 0.65 && !s.auto)
+      want = Math.min(want, 90);
     if (this.assist && !s.auto && want > 0) {
       const wall = this.ray(
         this.p,

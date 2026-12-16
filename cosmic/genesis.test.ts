@@ -512,3 +512,43 @@ test("District upgrades only spend banked gold and unlock working services", () 
   f.step(1 / 60, idle);
   assert.ok(f.s.shield > 60 && f.s.bank[0] === 1 && f.s.galaxy.credits === 1);
 });
+
+import {
+  guide,
+  sites as surveySites,
+  upgradePip,
+  scan,
+} from "./src/genesis/expedition";
+test("Honeycore expedition | manual and PIP recovery, bonuses and save continuity", () => {
+  const f = new Flight(),
+    e = f.s.expedition;
+  e.enabled = true;
+  e.launch = true;
+  e.gate = 1;
+  f.descend();
+  e.launch = false;
+  for (const [i, site] of surveySites.entries()) {
+    guide(f, i);
+    for (let n = 0; n < 4500 && (!f.arrived || n < 2) && !f.blocked; n++)
+      f.step(1 / 60, idle);
+    assert.ok(f.arrived, site.name);
+    e.task = i % 2 ? i : -1;
+    for (let n = 0; n < 315; n++)
+      f.step(1 / 60, { ...idle, fire: i % 2 === 0 });
+    assert.ok(e.cleared & (1 << i), site.name);
+    if (i === 0) {
+      scan(f);
+      assert.notEqual(e.target, 0);
+      assert.equal(f.s.auto, false);
+    }
+  }
+  assert.equal(e.cycles, 1);
+  assert.deepEqual(e.items, [1, 2, 2, 2, 2, 1]);
+  assert.equal(f.capacity, 85);
+  const before = f.s.galaxy.credits;
+  for (let i = 0; i < 6; i++) upgradePip(f);
+  const g = reload(f);
+  assert.equal(g.s.expedition.rank, 5);
+  assert.equal(g.s.galaxy.credits, before - 120);
+  assert.equal(g.s.expedition.cleared, 1023);
+});

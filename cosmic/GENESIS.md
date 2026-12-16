@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V65 Alpha
+# WreckSpace Universe · Genesis V70 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -85,3 +85,12 @@ Use /?slot=8 in landscape to start a fresh save above Honeycore. Existing slots 
 Crown Valley is a focused region on a layered voxel shell. The highest detail is concentrated around the valley. Surface lighting follows a stylized solar cycle. Detached pieces use bounded collision checks. There is no full planetary gravity or global fluid solver.
 
 From cosmic, run node genesis-crown.mjs or IOS=1 node genesis-crown.mjs against the local dev server. GENESIS_URL may point to the deployed /?slot=8 link. The test uses a fresh browser context, flies the descent in real time, mines, builds two districts, reloads and takes manual control.
+
+## V66–70 · Honeycore expedition
+
+Open /?slot=9 to start in the orbital bay. The installed Universe app uses /?resume=1 to resume the last slot played in its own storage partition. The original campaign at / and the V65 flight at /?slot=8 keep separate saves.
+
+- Open hangar, then steer manually or select Guide to hive. Hold fire on the seam to recover eleven gold. Steer to leave guidance. R parks, P opens the companion menu. High speed in dense air adds heat and limits thrust until the hull cools.
+- Surface routes covers ten landmarks on one voxel planet. Scan highlights the closest unfinished site. Recover a cache by firing at the colored core or sending PIP within 85 m with a clear line of sight. Return to Haven from Surface routes to build with gold.
+- Each discovery earns 4 CR. Each site grants its relic once. Six grades grant credits and permanent stacking effects. Recovering all ten grants 150 additional CR once. The four drone upgrades cost 12, 24, 36 and 48 CR. Assist adds nearby salvage collection, terrain warnings, shield repair and commanded extraction.
+- Run node genesis-expedition.mjs with Vite on port 5187. Set IOS=1 for WebKit or GENESIS_URL to the deployed slot 9 link. This test uses a fresh browser context, follows real-time routes, fires at the seam, commands extraction, upgrades PIP, reloads the save and builds at Haven.

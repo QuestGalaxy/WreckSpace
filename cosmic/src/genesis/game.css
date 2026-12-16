@@ -826,3 +826,125 @@ dialog[data-kind="works"] {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+#pip {
+  color: #83fff9;
+  border-color: #72ffddab;
+}
+dialog:is([data-kind="survey"], [data-kind="pip"]) {
+  width: min(94vw, 760px);
+  background:
+    radial-gradient(at 8% 10%, #123854, transparent 62%),
+    linear-gradient(125deg, #0d1840, #24194a);
+  max-height: 96dvh;
+}
+.zonegrid,
+.relics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.zonegrid button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 6px 12px;
+  background: #090f2d77;
+  border-color: #8cc9ff40;
+  font-size: 0.94em;
+  box-shadow: none;
+}
+.zonegrid i {
+  width: 19px;
+  height: 19px;
+  background: var(--tone);
+  box-shadow:
+    inset -4px -4px #16093850,
+    0 0 14px color-mix(in srgb, var(--tone) 55%, transparent);
+  transform: rotate(30deg) skew(-7deg);
+  border: 1px solid #ffffff80;
+  border-radius: 4px;
+}
+.zonegrid em {
+  margin-left: auto;
+  color: #ffe788;
+  font: 600 0.9em system-ui;
+}
+.zonegrid small,
+.relics small {
+  display: block;
+  font: 500 0.83em system-ui;
+  letter-spacing: 0.03em;
+  color: #b1c9ef;
+  text-transform: none;
+}
+.relics {
+  grid-template-columns: repeat(3, 1fr);
+}
+.relics div {
+  padding: 10px;
+  background: #040e2b85;
+  border-radius: 8px;
+}
+.relics small {
+  margin-bottom: 5px;
+  color: #98ffff;
+}
+.relics div:nth-child(2) small {
+  color: #beff91;
+}
+.relics div:nth-child(4) small {
+  color: #faaaff;
+}
+.relics div:nth-child(5) small {
+  color: #ffdd66;
+}
+.relics div:nth-child(6) small {
+  color: #ff88ac;
+}
+dialog:is([data-kind="survey"], [data-kind="pip"]) .rows {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-height: 480px) {
+  dialog:is([data-kind="survey"], [data-kind="pip"]) {
+    padding: 10px 15px;
+  }
+  dialog:is([data-kind="survey"], [data-kind="pip"]) h2 {
+    font-size: 1.2em;
+    margin: 4px 0 7px;
+  }
+  .zonegrid button {
+    padding: 4px 10px;
+    min-height: 40px;
+  }
+  .relics div {
+    padding: 5px 9px;
+  }
+  dialog[data-kind="pip"] p {
+    margin: 4px 0;
+  }
+}
+@media (max-width: 545px) {
+  .zonegrid {
+    grid-template-columns: 1fr;
+  }
+  .relics {
+    grid-template-columns: 1fr 1fr;
+  }
+  dialog:is([data-kind="survey"], [data-kind="pip"]) .rows {
+    grid-template-columns: 1fr 1fr;
+  }
+  nav {
+    gap: 3px;
+  }
+  nav button {
+    min-width: 32px;
+    min-height: 32px;
+    width: 32px;
+    height: 32px;
+  }
+  #aim {
+    top: calc(var(--y) + 46px);
+    width: 90vw;
+  }
+}

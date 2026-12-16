@@ -1,3 +1,4 @@
+import { localSite, tints, sites as fieldSites } from "./expedition";
 import { motes as crownEffects } from "./crown";
 import { occurrence } from "./galaxy";
 import { ambience } from "./ambient";
@@ -273,6 +274,10 @@ export function createScene(f: Flight) {
       volume.value.set(grid.origin.x, grid.origin.y, grid.origin.z, spacing);
     biome.value =
       f.ecology.active > 0 && f.ecology.active < 9 ? f.ecology.active : 0;
+    if (s.expedition.enabled && f.habitat.active) {
+      const n = localSite(p);
+      if (n >= 0) biome.value = 10 + n;
+    }
     zone.value =
       1 +
       2 * (1 - MathUtils.smoothstep(Math.hypot(p.x, p.y, p.z + 40), 40, 210));
@@ -534,7 +539,10 @@ export function createScene(f: Flight) {
         );
     }
     for (const l of f.loot) {
-      const m = colors[l.id % 100];
+      const m =
+        l.id >= 700 && l.id < 710
+          ? tints[fieldSites[l.id - 700].tier]
+          : colors[l.id % 100];
       if (
         !reduced.matches &&
         l.age > 0.34 &&
@@ -737,6 +745,7 @@ export function createScene(f: Flight) {
     }
     ambient(f, view, dt);
     crownEffects(f, view, t);
+    f.pilot.draw(f, view, t, drawList);
     view.sync(drawList);
     view.draw();
   }

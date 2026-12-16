@@ -119,6 +119,19 @@ export class Flight {
   s = init();
   p = new V();
   q = new Quaternion();
+  sensitivity=1
+  assist=true
+  turnX=0
+  turnY=0
+  dodge=0
+  dodgeSide=1
+  evade(side:number){
+    if(this.dodge||this.s.boost<15||this.departure)return
+    this.s.auto=false
+    this.dodge=.4
+    this.dodgeSide=side
+    this.s.boost-=15
+  }
   departure = 0;
   speed = 0;
   bankAngle = 0;
@@ -225,7 +238,7 @@ export class Flight {
     return n < 0 ? -1 : n;
   }
   track(n: number) {
-    this.departure = 0;
+    this.turnX=this.turnY=this.dodge=0;this.departure = 0;
     this.s.target = n;
     this.s.auto = true;
     this.speed = 0;
@@ -653,10 +666,22 @@ export class Flight {
       );
       s.pitch += (Math.asin(a.y) - s.pitch) * Math.min(1, dt * 5);
     } else {
-      s.yaw -= input.x * dt * 1.74;
-      s.pitch = Math.min(1.54, Math.max(-1.54, s.pitch - input.y * dt * 1.45));
+      const gain=this.sensitivity*(this.boostOn?1.24:1.65)
+      const smooth=(curr:number,val:number)=>curr+(Math.max(-1,Math.min(1,val))-curr)*(1-Math.exp(-dt*(val?13:22)))
+      this.turnX=smooth(this.turnX,input.x)
+      this.turnY=smooth(this.turnY,input.y)
+      s.yaw-=this.turnX*dt*gain
+      s.pitch=Math.max(-1.49,Math.min(1.49,s.pitch-this.turnY*dt*gain*.81))
     }
-    this.bankAngle += (-input.x * 0.42 - this.bankAngle) * Math.min(1, dt * 7);
+    if(s.auto)this.turnX=this.turnY=0
+    const slip=this.dodgeSide*Math.sin(this.dodge*Math.PI/.4)
+    if(this.dodge>0){
+      const right=new V(Math.sign(slip)||1,0,0).applyQuaternion(this.q)
+      const move=dt*22*Math.abs(slip)
+      if(!this.ray(this.p,right,move+2))this.p.addScaledVector(right,move)
+      this.dodge=Math.max(0,this.dodge-dt)
+    }
+    this.bankAngle+=(-this.turnX*.53-slip*.92-this.bankAngle)*(1-Math.exp(-dt*9))
     this.orient();
     const front = new V(0, 0, -1).applyQuaternion(this.q);
     this.boostOn = (input.boost && s.boost > 1) || s.streak > 0;
@@ -670,7 +695,7 @@ export class Flight {
       ),
     );
     const cruise = this.boostOn ? 16 : 10;
-    const want =
+    let want =
       s.auto && (this.departure || s.fault)
         ? 0
         : s.auto
@@ -680,7 +705,12 @@ export class Flight {
             : input.thrust || input.boost
               ? cruise
               : 0;
-    this.speed += (want - this.speed) * Math.min(1, dt * 7);
+    if(this.assist&&!s.auto&&want>0){
+      const wall=this.ray(this.p,front,9)
+      if(wall)want=Math.min(want,Math.max(0,(wall.t-1.95)*2.1))
+    }
+    this.speed += (want - this.speed) * (1-Math.exp(-dt*(s.auto?7.45:input.brake?12:want>this.speed?4.7:8)));
+
     const direction = s.auto
       ? dir.normalize()
       : front.clone().multiplyScalar(Math.sign(this.speed));
@@ -738,6 +768,7 @@ export class Flight {
         s.target < 5 &&
         front.dot(this.focus.clone().sub(this.p).normalize()) > 0.95;
       if (assist) aim.copy(this.focus);
+      else if(!s.auto&&this.assist&&s.target>=0&&s.target<5&&this.p.distanceTo(this.focus)<95&&front.dot(this.focus.clone().sub(this.p).normalize())>.987)aim.copy(this.focus);
       else if (s.auto && !this.blocked)
         for (const [id, b] of this.bodies) {
           if (!id.startsWith("gate") || !b.cells.get(key(0, 7, 0))?.oreId)

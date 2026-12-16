@@ -1,18 +1,40 @@
-// These shader snippets share the face UVs, baked corner occlusion and shadow
-// atlas of the arcade renderer. The Universe camera travels in world metres.
+// Sample continuous world directions. No angular seams or repeated horizon.
 export const atmosphere = `
-    float storm=frontierLight.x;
-    float dawn=frontierLight.w;
-    base*=vec3(.64,.75,.95);
-    base+=vec3(.43,.14,.05)*exp(-sun*5.)*port;
-    base+=vec3(.24,.04,.22)*dawn*cloud;
-    float curtain=h-.08-.12*sin(5.*u.x+time*.21)-.048*sin(11.*u.x+neb*2.);
-    float rays=noise(vec2(u.x*81.+time*.65,h*3.))*.8+.3;
-    base=mix(base,vec3(.016,.027,.18)+base*.36,storm);
-    base+=vec3(.02,.94,.75)*exp(-abs(curtain)*10.)*rays*(storm+.24*dawn);
-    base+=vec3(.47,.05,.96)*exp(-abs(curtain+.12)*8.)*storm;
-    base+=vec3(.15,.43,.86)*storm*cloud*(.6+.4*sin(time*2.+u.x*11.));
-`;
+ if(panoramic>.5){
+   vec3 ray=normalize(d);
+   vec3 v=ray+cameraPosition*.000045;
+   vec2 uv=v.xy+v.z*vec2(.43,.72);
+   float storm=frontierLight.x, port=smoothstep(2.,3.,zone);
+   float sun=distance(ray,normalize(vec3(41.,41.,-211.)-cameraPosition));
+   float field=noise(uv*3.8)*.5+noise(uv*10.)*.25+noise(uv*23.)*.15+noise(uv*64.)*.07+noise(uv*164.)*.03;
+   float band=abs(dot(ray,vec3(-.28,.82,.12))+.29*(field-.5));
+   float cloud=smoothstep(.38,.81,field)*exp(-band*4.);
+   float glow=exp(-abs(ray.y+.12)*4.);
+   vec3 sky=vec3(.009,.022,.165)+vec3(.0,.22,.63)*glow;
+   sky+=vec3(.27,.09,.68)*cloud+vec3(.045,.13,.35)*field*field;
+   sky+=vec3(.06,.28,.54)*exp(-band*18.)*field*field;
+   float dusk=exp(-abs(ray.y-.04)*6.);
+   vec3 west=vec3(.04,.074,.49)+vec3(.81,.23,.17)*dusk;
+   west+=vec3(.74,.15,.26)*smoothstep(.43,.82,field*.6+.4*noise(uv*vec2(6.,42.)))*dusk;
+   west+=vec3(1.,.63,.06)*exp(-sun*5.3);
+   sky=mix(sky,west,port);
+   float curtain=ray.y-.16+.12*sin(5.*ray.x+ray.z+time*.12)+.17*(field-.5);
+   float shafts=.23+noise(uv*vec2(98.,3.)+time*.23);
+   sky=mix(sky,sky*.4,storm);
+   sky+=vec3(.025,.91,.74)*exp(-abs(curtain)*14.)*shafts*(storm+.32*frontierLight.w);
+   sky+=vec3(.47,.05,.96)*exp(-abs(curtain+.12)*8.)*storm;
+   // Star fields on intersecting planes, faded at grazing angles.
+   for(int i=0;i<3;i++){
+     vec3 dir=i==0?ray.xyz:i==1?ray.yzx:ray.zxy;
+     vec2 cell=dir.xy*(i==1?121.:74.)+step(0.,dir.z)*93.;
+     float seed=hash(floor(cell));
+     vec2 a=abs(fract(cell)-.5);
+     float bright=exp(-length(a)*18.)+step(.994,seed)*(.23*exp(-length(a)*5.)+exp(-min(a.x,a.y)*45.-max(a.x,a.y)*5.));
+     sky+=vec3(.85,.9,1.)*bright*step(.919,seed)*(.73+.27*sin(seed*551.+time)) *smoothstep(.36,.9,abs(dir.z))*(1.-port*.48);
+   }
+   gl_FragColor=vec4(sky,1.);
+   return;
+ }`;
 export const surface = `
  if(panoramic>.5){
    vec3 w=cameraPosition-eye;
@@ -25,7 +47,15 @@ export const surface = `
    float exposure=mix(.48,1.,ao)*(1.-shadow*.46);
    float near=1.-smoothstep(.04,.17,aa);
    float bevel=near*(1.-smoothstep(.0,.065,edge));
-   float top=step(a.x,a.y)*st.x+step(a.y,a.x)*st.y;
+   float top=a.x<a.y?st.x:st.y;
+   vec3 dx=dFdx(w),dy=dFdy(w);
+   vec2 sx=dFdx(st),sy=dFdy(st);
+   float handed=sign(sx.x*sy.y-sy.x*sx.y);
+   vec3 tangent=normalize((dx*sy.y-dy*sx.y)*handed+vec3(.000001));
+   vec3 bitangent=normalize((dy*sx.x-dx*sy.x)*handed+vec3(.000001));
+   vec2 slope=(st-.5)*(1.-smoothstep(vec2(0.),vec2(.065),a))*near;
+   N=normalize(N+(tangent*slope.x+bitangent*slope.y)*.88);
+   rim=pow(1.-abs(dot(N,E)),3.);
    float grit=fract(sin(dot(floor(st*42.),vec2(61.17,8.77)))*15437.)-.5;
    vec3 ref=reflect(-E,N);
    float gloss=pow(max(0.,dot(N,normalize(E+L))),25.);
@@ -33,13 +63,16 @@ export const surface = `
    vec3 env=mix(vec3(.09,.05,.3),vec3(.29,.78,1.),facing);
    float sunlit=max(0.,dot(N,normalize(vec3(.84,1.,.43))));
    vec3 albedo=col.rgb;
-   vec3 paint=albedo*(vec3(.5,.41,.72)+vec3(.74,.67,.49)*sunlit+max(.0,N.y)*.13);
+   vec3 paint=albedo*(vec3(.42,.34,.62)+vec3(.89,.82,.63)*sunlit+max(.0,N.y)*.13);
    paint+=albedo*vec3(.35,.25,.31)*max(0.,dot(N,normalize(vec3(-.72,.2,.8))));
-   paint=paint*exposure+vec3(.04,.026,.09);
+   paint=paint*exposure+vec3(.03,.015,.069);
    paint+=vec3(.11,.15,.4)*rim*shade;
    paint+=bevel*(top-.42)*.29;
    if(col.w<.5){
-     paint+=grit*.063*near;
+     float stratum=sin(3.*w.y+.68*w.x+.54*sin(w.z*1.5));
+     paint*=.97+.046*stratum;
+     paint+=grit*.079*near;
+     paint+=vec3(.19,.08,.27)*max(0.,dot(N,normalize(vec3(-.9,.25,-.55))))*exposure;
      paint+=vec3(.14,.09,.17)*pow(max(0.,N.y),4.)*exposure;
      if(albedo.g>.64&&albedo.b<.26)paint*=vec3(.93,1.13,.72);
    }else if(col.w<1.5){
@@ -56,7 +89,9 @@ export const surface = `
      float caustic=.5+.5*sin(6.*st.y+2.*st.x+time*1.7+w.x*.11);
      paint=albedo*(.71+.13*N.y+.22*shade+.09*caustic+.08*step(.2,facet));
      paint+=vec3(.5,.8,1.)*(.18*rim+.5*glint);
-     paint+=.19*line+.16*bevel+.08*exp(-facet*18.)*near;
+     float shard=abs(st.x+.68*st.y-.73);
+     paint+=env*(.14*step(st.x,st.y)+.24*pow(facing,5.));
+     paint+=.27*line+.25*bevel+.105*exp(-shard*35.)+.08*exp(-facet*18.)*near;
    }else paint=albedo*(.88+.32*N.y+.22*N.x)*shade+rim*.17;
    paint+=vec3(.78,.25,.04)*sunset*(.22*sunlit+.14*rim);
    paint+=frontierLight.x*vec3(.02,.51,.51)*(.19+.48*rim+.19*max(N.y,.0));
@@ -98,7 +133,10 @@ export const surface = `
      float bounced=max(0.,dot(N,normalize(delta+vec3(.0001))));
      paint+=vec3(1.,.43,.032)*blast.w*exp(-radius*.17)*(.44+.66*bounced+exp(-branch*5.));
    }
-   float haze=smoothstep(42.,270.,dist)*(col.w>2.5?.14:.51);
+   paint+=vec3(.02,.32,.44)*exp(-length(eye-vec3(0.,2.,-8.))*.72);
+   float haze=smoothstep(58.,340.,dist)*(col.w>2.5?.12:.48);
+   if(col.w>2.5)paint=albedo*(.6+.35*exposure+.22*N.y)+vec3(.14,.09,.19)*rim;
+   paint=pow(max(paint,vec3(0.)),vec3(1.08,1.045,1.03));
    paint=mix(paint,mix(vec3(.23,.32,1.),vec3(1.,.52,.55),sunset),haze);
    if(distance(w,vec3(41.,41.,-211.))<24.)paint=vec3(1.,.83+.13*N.y,.31+.12*N.y);
    gl_FragColor=vec4(paint,1.);

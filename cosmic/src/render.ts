@@ -39,7 +39,8 @@ const sky = new T.ShaderMaterial({
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
  float noise(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
- vec3 r=normalize(d);vec2 u=vec2(atan(r.x,-r.z),asin(r.y));float h=u.y; if(panoramic>.5)u.x=asin(clamp(r.x,-1.,1.));
+ ${atmosphere}
+ vec3 r=normalize(d);vec2 u=vec2(atan(r.x,-r.z),asin(r.y));float h=u.y;
  float port=smoothstep(2.,3.,zone),reef=max(0.,1.-abs(zone-2.));
  vec3 base=mix(vec3(.015,.035,.34),vec3(.0,.37,1.),exp(-abs(h+.055)*3.5));
  float neb=noise(u*4.2+vec2(2.,5.))*.56+noise(u*11.)*.26+noise(u*24.)*.12+noise(u*72.)*.06;
@@ -86,17 +87,6 @@ const sky = new T.ShaderMaterial({
  base=mix(base,vec3(.88,.46,1.)+vec3(.1,.13,.0)*noise(tile*35.),band*.6);
  if(bank<0.)base=mix(base,vec3(.55,.22,.96)+.26*noise(tile*18.),.48);
  
- }
- if(panoramic>.5){
-    ${atmosphere}
-    vec2 tile=floor(u*77.)/77.;
-    float h0=tile.y+.40-.21*abs(tile.x)-.135*noise(tile*10.+vec2(4.,0.))-.038*noise(tile*41.);
-    vec3 edge=mix(vec3(1.,.42,.98),vec3(1.,.67,.46),port);
-    base+=.32*edge*exp(-abs(h0)*16.);
-    if(h0<.0){
-      vec3 bottom=mix(vec3(.36,.17,.87),vec3(.86,.29,.85),port);
-      base=mix(base,mix(bottom,edge,exp(h0*15.))*(.78+.33*noise(tile*39.)),.89);
-    }
  }
  for(int i=0;i<2;i++){
  vec2 p=u*(i==0?48.:117.);float n=hash(floor(p));vec2 f=abs(fract(p)-.5);
@@ -473,7 +463,7 @@ export class Batch extends T.InstancedMesh {
     super(
       glow ? new T.PlaneGeometry() : new T.BoxGeometry(),
       glow ? aura : stone ? rubble : gem,
-      2048,
+      4608,
     );
     this.frustumCulled = false;
     this.count = 0;
@@ -487,7 +477,7 @@ export class Batch extends T.InstancedMesh {
     brightness = 1,
     height = size,
   ) {
-    if (this.count >= 2048) return;
+    if (this.count >= 4608) return;
     const a = this.obj;
     a.position.copy(p);
     a.scale.set(size, height, size);

@@ -32,7 +32,7 @@ try {
 }
 const f = new Flight(previous),
   s = f.s,
-  { draw, view, canvas } = createScene(f);
+  { draw, view, canvas, profile } = createScene(f);
 const input = { ...idle },
   keys = new Set<string>();
 let active = false,
@@ -41,6 +41,15 @@ let active = false,
   lastSave = 0,
   msgUntil = 0,
   last = 0;
+let quality=matchMedia("(pointer:coarse)").matches?0:1
+const settingsKey="wreckspace.flight.41"
+try{
+const opts=JSON.parse(localStorage.getItem(settingsKey)||"{}")
+if([0,1,2].includes(opts.quality))quality=opts.quality
+if([.65,1,1.35].includes(opts.sensitivity))f.sensitivity=opts.sensitivity
+f.assist=opts.assist!==false
+}catch{}
+profile(quality)
 levels.Music = 35;
 levels.Engine = 50;
 function save() {
@@ -157,11 +166,14 @@ function open(kind: string) {
       button("guide", "Controls") +
       button("sound", muted ? "Sound off" : "Sound on") +
       button("recover", "Rescue") +
+      button("quality","Graphics · "+["Mobile","High","Ultra"][quality])+
+      button("sensitivity","Steer · "+(f.sensitivity===1?"Normal":f.sensitivity<1?"Soft":"Fast"))+
+      button("assist","Pilot assist · "+(f.assist?"On":"Off"))+
       "</div>";
   } else if (kind === "guide") {
     title = "Flight controls";
     body =
-      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Drag the sky to aim or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the chart. D uses the lower action. Esc pauses. Steering cancels autopilot.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
+      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Drag the sky to aim or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the chart. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
     actions = back;
   } else if (kind === "map") {
     title = "Navigation";
@@ -312,6 +324,12 @@ panel.onclick = (e) => {
       draw(0);
       open("dock");
     }
+  }else if(["quality","sensitivity","assist"].includes(id)){
+    if(id==="quality"){quality=(quality+1)%3;profile(quality)}
+    if(id==="sensitivity")f.sensitivity=f.sensitivity===1?1.35:f.sensitivity>1?.65:1
+    if(id==="assist")f.assist=!f.assist
+    try{localStorage.setItem(settingsKey,JSON.stringify({quality,sensitivity:f.sensitivity,assist:f.assist}))}catch{}
+    open("pause")
   } else if (id === "sound") {
     muted = !muted;
     mix(!muted, !muted);
@@ -362,6 +380,7 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
+ if(e.code==="ArrowLeft"||e.code==="ArrowRight")tapSide(e.code==="ArrowLeft"?-1:1)
   if (e.code === "Escape") open("pause");
   if (e.code === "F1") open("guide");
   if (e.code === "KeyA") open("map");
@@ -388,6 +407,13 @@ for (const id of ["thrust", "boost", "brake", "fire"] as const) {
         e.classList.remove("active");
       };
 }
+let lastTap=-1000,lastSide=0
+function tapSide(side:number){
+ const now=performance.now()
+ if(side===lastSide&&now-lastTap<285){f.evade(side);lastTap=-1000}
+ else lastTap=now
+ lastSide=side
+}
 let stick = -1;
 const pad = $("stick");
 function move(ev: PointerEvent) {
@@ -396,8 +422,10 @@ function move(ev: PointerEvent) {
     x = ev.clientX - r.x - r.width / 2,
     y = ev.clientY - r.y - r.height / 2,
     k = Math.max(r.width * 0.32, Math.hypot(x, y));
-  input.x = x / k;
-  input.y = y / k;
+  const magnitude=Math.hypot(x,y)/k
+  const gain=magnitude<.13?0:Math.pow((magnitude-.13)/.87,1.45)/magnitude
+  input.x = x / k*gain;
+  input.y = y / k*gain;
   (pad.firstElementChild as HTMLElement).style.transform =
     "translate(" +
     input.x * r.width * 0.31 +
@@ -407,9 +435,9 @@ function move(ev: PointerEvent) {
 }
 pad.onpointerdown = (e) => {
   e.preventDefault();
-  stick = e.pointerId;
+  if(stick!==-1)return;stick = e.pointerId;
   pad.setPointerCapture(stick);
-  move(e);
+  move(e);if(Math.abs(input.x)>.45)tapSide(Math.sign(input.x));
 };
 pad.onpointermove = move;
 pad.onlostpointercapture = () => {
@@ -434,8 +462,8 @@ $("flight").onpointermove = (e) => {
   if (!dragged && Math.hypot(e.clientX - x, e.clientY - y) < 6) return;
   dragged = true;
   s.auto = false;
-  s.yaw -= (e.clientX - x) * 0.005;
-  s.pitch = Math.max(-1.54, Math.min(1.54, s.pitch - (e.clientY - y) * 0.005));
+  s.yaw -= (e.clientX - x) * f.sensitivity*1.52/innerWidth;
+  s.pitch = Math.max(-1.54, Math.min(1.54, s.pitch - (e.clientY - y)*f.sensitivity*.89/innerHeight));
   x = e.clientX;
   y = e.clientY;
 };
@@ -602,7 +630,7 @@ function hud() {
       failed
         ? "Storage unavailable · Progress will not save"
         : !s.auto && n < 5 && !home
-          ? "Manual flight  ·  Tap Resume course for guidance"
+          ? ""
           : s.clock < 15
             ? "Find Iron to power Haven"
             : s.clock < 24
@@ -670,7 +698,7 @@ function frame(now: number) {
 draw(0, true);
 play.disabled = false;
 play.textContent = previous ? "Continue" : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V40.9  ·  SAVE 2");
+if (alternate) set("edition", "GENESIS  /  V41  ·  SAVE 2");
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

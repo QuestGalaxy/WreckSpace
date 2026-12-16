@@ -32,6 +32,12 @@ export function createScene(f: Flight) {
     { length: 380 },
     () => new V((random() - 0.5) * 100, (random() - 0.5) * 55, -random() * 85),
   );
+  const follow=f.q.clone()
+  const budgets=[500,1500,4000]
+  let mode=coarse?0:1, baseFov=42
+  function profile(i:number){
+    mode=i;scale=1;view.ultra=i>0;view.quality=0;resize()
+  }
   let ship = solid(f.ship),
     old = f.ship;
   let age = 8,
@@ -45,12 +51,13 @@ export function createScene(f: Flight) {
     const w = innerWidth,
       h = innerHeight;
     camera.aspect = w / h;
-    camera.fov = w < h ? 66 : 46;
+    baseFov=w<h?63:MathUtils.clamp(2*Math.atan(.79/camera.aspect)*180/Math.PI,34,47)
+camera.fov=baseFov;
     camera.updateProjectionMatrix();
     view.renderer.setPixelRatio(
       Math.min(
         devicePixelRatio,
-        Math.sqrt((coarse ? 1280000 : 2400000) / (w * h)),
+        Math.sqrt([1350000,2600000,5100000][mode] / (w * h)),
       ) * scale,
     );
     view.renderer.setSize(w, h);
@@ -82,7 +89,7 @@ export function createScene(f: Flight) {
       });
     }
     if (big && s > 3) {
-      for (let j = 0; j < 304; j++) {
+      for (let j = 0; j < budgets[mode]*.69; j++) {
         const pos = p
           .clone()
           .add(
@@ -100,13 +107,13 @@ export function createScene(f: Flight) {
           p: pos,
           v,
           life: 3 + Math.random() * 1.5,
-          r: 0.33 + Math.random() ** 2 * 2.38,
-          m: j % 2 === 0 ? "amber" : j % 3 ? "rock" : "deep",
+          r: 0.14 + Math.random() ** 4 * (mode===0?2.2:1.55),
+          m: j % 3 === 0 ? "amber" : j % 3 ? "rock" : "deep",
           spin: Math.random() * 6 - 3,
         });
       }
     }
-    if (chips.length > 520) chips.splice(0, chips.length - 520);
+    if (chips.length > budgets[mode]) chips.splice(0, chips.length - budgets[mode]);
   };
   let lastPing = -1;
   f.ping = (i) => {
@@ -142,18 +149,24 @@ export function createScene(f: Flight) {
     const t = time.value;
     zone.value =
       1 + 2 * (1 - MathUtils.smoothstep(Math.abs(p.z + 40), 40, 210));
-    const roll = new Quaternion().setFromAxisAngle(new V(1, 0, 0), -0.047);
+    const fast=f.boostOn&&f.speed>2&&!reduced.matches
+    const next=baseFov+(fast?3:0)
+    camera.fov+=(next-camera.fov)*(1-Math.exp(-dt*6))
+    camera.updateProjectionMatrix()
+    if(!dt||reduced.matches||follow.angleTo(q)>.78)follow.copy(q)
+    else follow.slerp(q,1-Math.exp(-dt*(s.auto?19:12)))
+    const roll = new Quaternion().setFromAxisAngle(new V(1, 0, 0), -0.082);
     const d =
-      camera.aspect < 1 ? 13.4 : MathUtils.clamp(21 / camera.aspect, 9.7, 14.7);
+      camera.aspect < 1 ? 13.4 : MathUtils.clamp(10.95*.79/(Math.tan(baseFov*Math.PI/360)*camera.aspect),9.6,14.7);
     const pull =
       !reduced.matches && s.done[4] === 16 && f.departure > 0
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
     camera.position
-      .set(0, d * (title ? 0.195 : 0.216) + pull * 0.85, d + pull * 3.1)
-      .applyQuaternion(q)
+      .set(0, d * (title ? 0.186 : 0.227) + pull * 0.85, d + pull * 3.1)
+      .applyQuaternion(follow)
       .add(p);
-    camera.quaternion.copy(q).multiply(roll);
+    camera.quaternion.copy(follow).multiply(roll);
     camera.position.x += shake * Math.sin(t * 171);
     camera.position.y += shake * Math.cos(t * 123);
     shake *= Math.exp(-dt * 11);
@@ -174,7 +187,7 @@ export function createScene(f: Flight) {
       lastShot = f.firing;
     }
     view.lens.material.uniforms.velocity.value =
-      a && !reduced.matches ? 0.9 : 0;
+      a && !reduced.matches ? 0.25 : 0;
     view.lens.material.uniforms.hit.value = f.bump;
     age += dt;
     blast.value.w =
@@ -384,5 +397,5 @@ export function createScene(f: Flight) {
     view.sync(drawList);
     view.draw();
   }
-  return { view, draw, canvas };
+  return { view, draw, canvas,profile };
 }

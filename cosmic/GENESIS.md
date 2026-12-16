@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V50 Alpha
+# WreckSpace Universe · Genesis V51 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -44,3 +44,11 @@ One playable planet, a belt, the home station and six optional salvage sites. Th
 Open /?slot=4 to start separately. The default save and slots 2 and 3 remain accessible. The ten visual regions share the same route from Haven to Honeycore. Fly through Prism Reef to mine the tilted crystals or follow the marked seams directly. Rays and whales react to nearby flight, boost and shots.
 
 The ship uses beveled hull cells, moving engine and control surfaces and a separate canopy. The sky follows viewing direction. Higher quality settings use half-float targets when supported. A large fracture can briefly slow the action unless reduced motion is enabled. Detached rock can knock chips off nearby debris. The flight test captures the reef and fracture as well as the return to Haven.
+
+## V51 Alpha
+
+Open /?slot=5 for a separate save. Earlier saves keep their modified bodies. Use the pause menu to cycle graphics settings. Balanced is the touch default and High is the desktop default. Ultra and Desktop Ultra increase the pixel and debris budgets. Performance skips the shadow and postprocessing passes. Frame-time adaptation remains active.
+
+Haven has a new customs tower and passing freighters. Prism Reef adds luminous shoals, uneven terraces, a domed observatory and smaller islands. The flight through Honeyfall Pass now leads to an eroded mineral seam. The five ringed bodies on the horizon are destructible scenery, not additional campaigns.
+
+The ship and free-standing crystal clusters use beveled geometry. Other rock surfaces use perturbed normals. Two thrusters and up to four nearby crystal cores contribute local shading. The sun shafts sample the rendered image and the soft shadow pass filters a depth map. Light bounce, reflections and caustics are approximations. Use real device measurements when tuning the quality budgets.

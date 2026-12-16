@@ -1,6 +1,7 @@
+import { observatory } from "./frontier";
 import { Vector3 as V } from "three";
 import { Body, rng, tree, key, type M } from "../vox";
-import { house, crystal } from "../world";
+import { house, crystal, island } from "../world";
 
 // A region is a stretch of the flight corridor, not a separate level.
 export const regions = [
@@ -51,8 +52,8 @@ function summit(index: number, side: number, step: number) {
   const reef = index === 4;
   const b = new Body(
     new V(
-      side * (reef ? 24 : 41 + r() * 22),
-      reef ? 3 + step * 2 + (side < 0 ? 2 : -1) : -4 + r() * 19,
+      side * (reef ? 23 + 3 * Math.sin(step * 2 + side) : 41 + r() * 22),
+      reef ? 4 + step * 4 + (side < 0 ? 4 : -2) : -4 + r() * 19,
       zone.z + step * 34,
     ),
     reef ? 0.79 : 1.13,
@@ -66,19 +67,32 @@ function summit(index: number, side: number, step: number) {
         Math.sin(z * 0.74 + side);
       if (radius > width - r() * 1.3) continue;
       const level = Math.floor((width - radius) / 3);
-      const y = Math.min(0, level - 3) * 3;
+      const y =
+        Math.min(0, level - 3) * 3 +
+        (reef
+          ? Math.round(
+              2 * Math.sin(x * 0.29 + step) + 1.6 * Math.sin(z * 0.37 + side),
+            )
+          : 0);
       const depth = Math.floor(4 + level * 3 + r() * 4);
       b.box(x, y - depth, z, 1, depth, 1, r() < 0.27 ? "deep" : zone.stone);
       b.put(x, y, z, zone.top);
       if (r() < 0.08) b.box(x, y - depth - 3, z, 1, 4, 1, zone.gem);
-      if (r() < 0.13) {
+      if (reef && r() < 0.037) {
+        const h = 2 + Math.floor(r() * 4);
+        b.box(x, y + 1, z, 1, h, 1, "rose");
+        for (const a of [-1, 1]) {
+          b.box(x + a, y + h - 1, z, 1, 2, 1, "rose");
+          b.put(x + a, y + h + 1, z, r() < 0.6 ? "pink" : "hot");
+        }
+      } else if (r() < 0.13) {
         const h = Math.ceil(r() * 3);
         b.box(x, y + 1, z, 1, h, 1, reef ? "rose" : zone.top);
         b.put(x, y + h + 1, z, reef && r() > 0.46 ? "pink" : zone.gem);
       }
     }
   if (reef) {
-    cap(b, 0, 0, 0, 5);
+    cap(b, -side * 5, -2, 0, step === -1 && side < 0 ? 7 : 4);
     cap(b, 6, -2, 4, 3);
     for (const x of [-9, -7, 9])
       crystal(b, x, -4, 6, 5, side < 0 ? "aqua" : "pink");
@@ -111,9 +125,14 @@ function bridge() {
   for (let x = -37; x <= 37; x++)
     for (let z = -5; z <= 5; z++) {
       const y = Math.round(
-        14 - 0.009 * x * x + Math.sin(x * 0.18) + 0.65 * Math.cos(z * 0.61),
+        16 - 0.009 * x * x + 2 * Math.sin(x * 0.15) + 0.65 * Math.cos(z * 0.61),
       );
-      const depth = 3 + Math.floor(rand() * 2 + Math.abs(x) * 0.046);
+      const depth =
+        3 +
+        Math.floor(
+          rand() * 2 + Math.abs(x) * 0.07 + Math.cos(x * 0.44 + z * 0.26),
+        );
+      if (Math.abs(z) > 3 && Math.sin(x * 0.29 + z * 0.42) > 0.48) continue;
       b.box(x, y - depth, z, 1, depth, 1, rand() > 0.4 ? "rock" : "deep");
       b.put(x, y, z, rand() > 0.33 ? "mint" : "aqua");
       if (rand() < 0.21) {
@@ -127,6 +146,32 @@ function bridge() {
 }
 export function landmarks(bodies: Map<string, Body>) {
   jewels(bodies);
+  const random = rng(871);
+  for (let i = 0; i < 18; i++) {
+    const reef = i < 12;
+    const b = island(
+      new V(
+        (i % 2 ? 1 : -1) * (7 + random() * 38),
+        -16 + random() * 23,
+        (reef ? -1406 : -110) - random() * 102,
+      ),
+      0.49 + random() * 0.38,
+      5 + (i % 5),
+    );
+    if (i % 3) cap(b, 0, 0, 0, 3);
+    else tree(b, 0, 0, 0, 5, true);
+    if (i % 4 === 0) b.box(2, -17, 1, 1, 18, 1, "aqua");
+    bodies.set("atoll" + i, b);
+  }
+  // Luminous reef shoals circle the garden terraces.
+  for (let i = 0; i < 24; i++) {
+    const b = new Body(new V(), 0.104);
+    b.box(-1, 0, -2, 3, 2, 5, i % 3 ? "mint" : "rose");
+    b.box(0, 1, -1, 1, 2, 3, "hot");
+    b.box(-2, 0, 3, 5, 1, 1, "pink");
+    b.put(0, 0, -3, "jet");
+    bodies.set("sprite" + i, b);
+  }
   // Broken cumulus ledges below the harbour, never a flat horizon.
   for (let i = 0; i < 9; i++) {
     const r = rng(i + 125);
@@ -158,7 +203,7 @@ export function landmarks(bodies: Map<string, Body>) {
           bodies.set("reef" + side + ":" + i, summit(j, side, i));
       else bodies.set("summit" + j + ":" + side, summit(j, side, 0));
     }
-    const ledge = new Body(new V(side * 11, -4, -1381), 0.43);
+    const ledge = new Body(new V(side * 11, side === 1 ? 0 : -6, -1381), 0.43);
     for (let x = -12; x <= 12; x++)
       for (let z = -11; z <= 11; z++) {
         const d = Math.hypot(x, z);
@@ -167,7 +212,7 @@ export function landmarks(bodies: Map<string, Body>) {
         ledge.box(x, -h, z, 1, h, 1, "rock");
         ledge.put(x, 0, z, "grass");
       }
-    if (side === 1) house(ledge, 0, 1, 0);
+    if (side === 1) observatory(ledge, 0, 1, -2);
     else cap(ledge, 1, 1, 0, 5);
     ledge.box(-2, 1, 0, 4, 1, 13, "aqua");
     ledge.box(-2, -33, 12, 4, 35, 1, "aqua");
@@ -181,7 +226,7 @@ export function harbor(b: Body) {
     for (let k = 0; k < 4; k++) {
       const cx = sign * (23 + Math.floor(rand() * 13)),
         cz = -14 - k * 8,
-        top = 8 + k * 3;
+        top = 8 + k * 3 + (sign < 0 ? 6 : 0);
       for (let i = -11; i <= 11; i++)
         for (let z = -9; z <= 9; z++) {
           const d = Math.hypot(i, z);

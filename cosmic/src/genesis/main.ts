@@ -21,7 +21,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const panel = $("panel") as HTMLDialogElement,
   play = $("play") as HTMLButtonElement;
 const slot = new URLSearchParams(location.search).get("slot");
-const alternate = slot === "2" || slot === "3" || slot === "4";
+const alternate = slot === "2" || slot === "3" || slot === "4" || slot === "5";
 const saveKey =
   "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
@@ -49,7 +49,7 @@ let quality = matchMedia("(pointer:coarse)").matches ? 0 : 1;
 const settingsKey = "wreckspace.flight.41";
 try {
   const opts = JSON.parse(localStorage.getItem(settingsKey) || "{}");
-  if ([0, 1, 2].includes(opts.quality)) quality = opts.quality;
+  if ([0, 1, 2, 3, 4].includes(opts.quality)) quality = opts.quality;
   if ([0.65, 1, 1.35].includes(opts.sensitivity))
     f.sensitivity = opts.sensitivity;
   f.assist = opts.assist !== false;
@@ -173,7 +173,13 @@ function open(kind: string) {
       button("guide", "Controls") +
       button("sound", muted ? "Sound off" : "Sound on") +
       button("recover", "Rescue") +
-      button("quality", "Graphics · " + ["Mobile", "High", "Ultra"][quality]) +
+      button(
+        "quality",
+        "Graphics · " +
+          ["Balanced", "High", "Ultra", "Performance", "Desktop Ultra"][
+            quality
+          ],
+      ) +
       button(
         "sensitivity",
         "Steer · " +
@@ -342,7 +348,7 @@ panel.onclick = (e) => {
     }
   } else if (["quality", "sensitivity", "assist", "camera"].includes(id)) {
     if (id === "quality") {
-      quality = (quality + 1) % 3;
+      quality = [1, 2, 4, 0, 3][quality];
       profile(quality);
     }
     if (id === "sensitivity")
@@ -770,7 +776,7 @@ function frame(now: number) {
 draw(0, true);
 play.disabled = false;
 play.textContent = previous ? "Continue" : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V50 ALPHA  ·  SAVE " + slot);
+if (alternate) set("edition", "GENESIS  /  V51 ALPHA  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

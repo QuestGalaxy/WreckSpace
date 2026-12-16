@@ -3,6 +3,7 @@ import { Euler, Vector3 as V, Quaternion, MathUtils } from "three";
 import {
   View,
   frontierLight,
+  emitters,
   translucentBodies,
   panoramic,
   blast,
@@ -23,6 +24,8 @@ export function createScene(f: Flight) {
   const view = new View(),
     camera = view.camera,
     canvas = view.renderer.domElement;
+  camera.far = 5500;
+  view.bg.scale.setScalar(10.5);
   const coarse = matchMedia("(pointer: coarse)").matches;
   const random = rng(817);
   const meshAt = distanceMeshes();
@@ -37,15 +40,43 @@ export function createScene(f: Flight) {
     rotation = new Euler(),
     look = new Quaternion();
   const follow = f.q.clone();
-  const budgets = [500, 1500, 4000];
+  const budgets = [700, 1500, 3400, 380, 4000];
+  const pool: Chip[] = [];
+  const crystals = Array.from(f.bodies)
+    .filter(([id]) => id.startsWith("jewel"))
+    .map(([, b]) => b);
+  const active: Body[] = [];
+  function illumination(p: V) {
+    active.length = 0;
+    for (const b of crystals)
+      if (
+        b.cells.get(key(0, 1, 1))?.oreId &&
+        b.p.distanceToSquared(p) < 72 ** 2
+      )
+        active.push(b);
+    active.sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p));
+    for (let i = 0; i < 4; i++) {
+      const b = active[i],
+        lamp = emitters.value[i + 2];
+      if (!b) {
+        lamp.w = 0;
+        continue;
+      }
+      const core = b.cells.get(key(0, 1, 1))!;
+      const intensity =
+        (core.m === "pink" ? -1 : 1) *
+        (0.76 + 0.08 * Math.sin(time.value * 2 + b.p.z));
+      lamp.set(b.p.x, b.p.y, b.p.z, intensity);
+    }
+  }
   let mode = coarse ? 0 : 1,
     baseFov = 42;
   function profile(i: number) {
     mode = i;
-    view.lens.configure(view.renderer, i);
+    view.lens.configure(view.renderer, [0, 1, 2, 0, 2][i]);
     scale = 1;
-    view.ultra = i > 0;
-    view.quality = 0;
+    view.ultra = i !== 3 && i !== 0;
+    view.quality = i === 3 ? 2 : 0;
     resize();
   }
   let frame = airframe(f.ship),
@@ -78,7 +109,7 @@ export function createScene(f: Flight) {
     view.renderer.setPixelRatio(
       Math.min(
         devicePixelRatio,
-        Math.sqrt([1350000, 2600000, 5100000][mode] / (w * h)),
+        Math.sqrt([1450000, 2600000, 4800000, 860000, 8294400][mode] / (w * h)),
       ) * scale,
     );
     view.renderer.setSize(w, h);
@@ -112,14 +143,16 @@ export function createScene(f: Flight) {
       const v = new V().randomDirection();
       const a = cells[i % cells.length];
       const gold = a.oreId !== undefined || (!crystal && i % 5 === 0);
-      chips.push({
-        p: p.clone().addScaledVector(v, s * 0.63),
-        v: v.multiplyScalar((big ? 24 : 16) * (0.2 + 0.8 * Math.random())),
-        life: 0.55 + Math.random() * (big ? 2.5 : 1.2),
-        r: (0.09 + Math.random() * 0.39) * Math.min(1.3, s),
-        m: gold ? "amber" : crystal && i % 3 === 0 ? "aqua" : a.m,
-        spin: Math.random() * 12 - 6,
-      });
+      chips.push(
+        Object.assign(pool.pop() ?? {}, {
+          p: p.clone().addScaledVector(v, s * 0.63),
+          v: v.multiplyScalar((big ? 24 : 16) * (0.2 + 0.8 * Math.random())),
+          life: 0.55 + Math.random() * (big ? 2.5 : 1.2),
+          r: (0.09 + Math.random() * 0.39) * Math.min(1.3, s),
+          m: gold ? "amber" : crystal && i % 3 === 0 ? "aqua" : a.m,
+          spin: Math.random() * 12 - 6,
+        }),
+      );
     }
     if (big && s > 3) {
       for (let j = 0; j < budgets[mode] * 0.69; j++) {
@@ -137,14 +170,16 @@ export function createScene(f: Flight) {
           .multiplyScalar(2 + Math.random() * 7);
         v.z += 10;
         v.x += Math.sign(pos.x) * (1 + Math.random() * 5);
-        chips.push({
-          p: pos,
-          v,
-          life: 3 + Math.random() * 1.5,
-          r: 0.14 + Math.random() ** 4 * (mode === 0 ? 2.2 : 1.55),
-          m: j % 3 !== 0 ? "amber" : j % 2 ? "rock" : "deep",
-          spin: Math.random() * 6 - 3,
-        });
+        chips.push(
+          Object.assign(pool.pop() ?? {}, {
+            p: pos,
+            v,
+            life: 3 + Math.random() * 5,
+            r: 0.14 + Math.random() ** 4 * (mode === 0 ? 2.2 : 1.55),
+            m: j % 3 !== 0 ? "amber" : j % 2 ? "rock" : "deep",
+            spin: Math.random() * 6 - 3,
+          } satisfies Chip),
+        );
       }
     }
     if (chips.length > budgets[mode])
@@ -167,7 +202,9 @@ export function createScene(f: Flight) {
       frames++;
       spent += wall;
       if (frames >= 90) {
-        if (spent / frames < 0.019 && scale < 1) {
+        if (spent / frames < 0.018 && view.quality === 2 && mode !== 3)
+          view.quality = 0;
+        else if (spent / frames < 0.019 && scale < 1) {
           scale = Math.min(1, scale + 0.045);
           resize();
         } else if (spent / frames > 0.027 && scale > 0.65) {
@@ -185,6 +222,7 @@ export function createScene(f: Flight) {
       MathUtils.smoothstep(-p.z, 1300, 2600),
     );
     const t = time.value;
+    illumination(p);
     zone.value =
       1 + 2 * (1 - MathUtils.smoothstep(Math.abs(p.z + 40), 40, 210));
     const fast = f.boostOn && f.speed > 2 && !reduced.matches;
@@ -206,7 +244,7 @@ export function createScene(f: Flight) {
       camera.aspect < 1
         ? 13.4
         : MathUtils.clamp(
-            (11.2 * 0.84) /
+            (10.55 * 0.84) /
               (Math.tan((baseFov * Math.PI) / 360) * camera.aspect),
             9.6,
             14.7,
@@ -216,7 +254,7 @@ export function createScene(f: Flight) {
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
     camera.position
-      .set(0, d * (title ? 0.198 : 0.273) + pull * 0.55, d + pull * 1.85)
+      .set(0, d * (title ? 0.198 : 0.282) + pull * 0.55, d + pull * 1.85)
       .applyQuaternion(look)
       .add(p);
     camera.quaternion.copy(look).multiply(roll);
@@ -225,6 +263,18 @@ export function createScene(f: Flight) {
     shake *= Math.exp(-dt * 11);
     chase.value.set(p.x, p.y, p.z, 1);
     camera.updateMatrixWorld();
+    const sun = view.lens.material.uniforms.sunUV.value;
+    const dawn = f.bodies.get("Dawn");
+    if (dawn?.cells.size && zone.value > 2) {
+      sun.copy(dawn.p).project(camera);
+      const visible =
+        sun.z > 0 && sun.z < 1 && Math.abs(sun.x) < 1 && Math.abs(sun.y) < 1;
+      sun.set(
+        0.5 + 0.5 * sun.x,
+        0.5 + 0.5 * sun.y,
+        visible ? zone.value - 2 : 0,
+      );
+    } else sun.z = 0;
     if (f.ship !== old || f.ship.dirty.size) {
       if (
         f.ship !== old &&
@@ -292,6 +342,21 @@ export function createScene(f: Flight) {
           );
         }
     }
+    if (s.fault && !reduced.matches) {
+      const u = s.fault / 60;
+      for (let j = 0; j < 56; j++) {
+        const phi = j * 2.39996;
+        const r = u * 49 * (0.7 + 0.3 * Math.sin(j * 69));
+        const at = new V(Math.cos(phi) * r, Math.sin(phi) * r, -2973 + u * 47);
+        view.cubes.addOne(
+          at,
+          j % 3 ? "amber" : "hot",
+          0.28 + u * 0.39,
+          t * 2 + phi,
+        );
+        if (j % 3 === 0) view.lights.addOne(at, "orange", 6, 0, 0.62);
+      }
+    }
     if (large && age < 2.7 && blast.value.z < -2890) {
       for (let j = 0; j < 62; j++) {
         const pos = new V(
@@ -314,7 +379,9 @@ export function createScene(f: Flight) {
         const e = group[j];
         e.life -= dt;
         if (e.life <= 0) {
-          group.splice(j, 1);
+          if (group !== trail && pool.length < 4000) pool.push(e);
+          group[j] = group[group.length - 1];
+          group.pop();
           continue;
         }
         e.p.addScaledVector(e.v, dt);
@@ -330,6 +397,12 @@ export function createScene(f: Flight) {
       const pos = new V(side * 0.768, -0.128, a ? 1.8 : 1.65)
         .applyQuaternion(ship.quaternion)
         .add(ship.position);
+      emitters.value[side > 0 ? 1 : 0].set(
+        pos.x,
+        pos.y,
+        pos.z,
+        a ? 1.27 : 0.78,
+      );
       view.lights.addOne(pos, "aqua", a ? 2.3 : 1.45, 0, 1.25);
       view.lights.addOne(pos, "jet", 0.52);
       if (Math.abs(f.bankAngle) > 0.12 && side * f.bankAngle < 0) {

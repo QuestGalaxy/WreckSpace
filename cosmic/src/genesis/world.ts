@@ -34,6 +34,18 @@ export const dock = new V(0, 0, -80),
 export const total = (n: number[]) => n.reduce((a, b) => a + b, 0);
 export function hull(level: number) {
   const b = fighter();
+  for (const side of [-1, 1]) {
+    for (let x = 8; x <= 16; x++) {
+      const z = Math.floor((x - 8) * 0.79);
+      b.box(side * x, 0, z, 1, 2, 4, x >= 15 ? "gold" : "red");
+      if (x < 13) b.box(side * x, 2, z, 1, 1, 2, x === 8 ? "white" : "ruby");
+    }
+    b.box(side * 4, 3, 0, 1, 2, 6, "red");
+    b.box(side * 6, 3, 5, 1, 1, 4, "ice");
+    b.box(side * 11, 0, 6, 1, 1, 2, "hot");
+  }
+  b.box(-1, 3, 1, 3, 2, 7, "white");
+  b.box(-1, 1, 9, 3, 2, 2, "white");
   if (level >= 5)
     for (const x of [-10, 10]) {
       b.box(x - 1, -3, 0, 3, 4, 8, "steel");
@@ -118,6 +130,27 @@ export function haven(level: number) {
   }
   terraces(b);
   harbor(b);
+  // A stepped customs tower overlooks the apron.
+  b.box(24, 1, 9, 6, 16, 6, "white");
+  for (let j = 0; j < 7; j++) {
+    const r = j === 0 || j === 6 ? 5 : 4;
+    b.box(
+      27 - r,
+      17 + j,
+      12 - r,
+      2 * r + 1,
+      1,
+      2 * r + 1,
+      j === 1 || j === 5 ? "white" : j === 0 || j === 6 ? "red" : "ice",
+    );
+    if (j > 1 && j < 5)
+      for (const x of [-4, 0, 4]) b.put(27 + x, 17 + j, 16, "steel");
+  }
+  b.box(25, 24, 10, 5, 2, 5, "red");
+  b.box(27, 26, 12, 1, 5, 1, "steel");
+  b.put(27, 31, 12, "hot");
+  for (let j = 0; j < 3; j++)
+    tree(b, -27 - j * 4, 2 + j * 3, 21 - j * 6, 7 + j, true);
   for (const sign of [-1, 1]) {
     for (let z = 24; z <= 42; z += 4)
       for (let k = 0; k < 4; k++)
@@ -241,6 +274,13 @@ function planet() {
       if (!h) continue;
       for (let y = -h; y <= h; y++) {
         const r = Math.hypot(x, y, z);
+        if (
+          z > 6 &&
+          Math.abs(x) <
+            2 + 0.15 * (z - 6) + 1.2 * Math.sin(0.43 * y + z * 0.33) &&
+          Math.abs(y) < 5 + (z - 6) * 0.96
+        )
+          continue;
         if (x === 0 && z > 6 && Math.abs(y) < 6) continue;
         if (z > 7 && u < 1.2 + Math.max(0, z - 9) * 0.21 && Math.abs(y) < 5)
           continue;
@@ -267,6 +307,10 @@ function planet() {
         }
         const hot =
           r < 9 ||
+          (z > 6 &&
+            u < 5 &&
+            Math.abs(y) < 11 &&
+            Math.sin(y * 0.73 + z * 0.51 + x * 0.37) > -0.36) ||
           (u < 2 && y < h - 2 && z < 9) ||
           Math.abs(Math.sin(x * 0.36) + y * 0.48 + 0.6 * Math.sin(z * 0.67)) <
             0.6;
@@ -352,25 +396,65 @@ function planet() {
       b.box(x - 2, y + 1, z + 2, 1, 2, 1, "mint");
       b.box(x + 2, y + 1, z + 2, 1, 1, 1, "pink");
     }
-  // Crystal clusters frame the entrance without covering the centre seam.
+  // Eroded lips expose a stepped honeycomb, leaving the side seams intact.
+  for (const [k, c] of b.cells) {
+    const { x, y, z } = c;
+    const edge =
+      Math.abs(x + 0.17 * y + Math.sin(y * 0.72 + z * 0.47) * 1.6) -
+      Math.abs(y) * 0.24;
+    if (
+      z > 7 &&
+      edge < 2.4 + (z - 7) * 0.39 &&
+      Math.abs(x) < 9 &&
+      Math.abs(y) < 19
+    ) {
+      b.erase(k);
+    } else if (z > 2 && edge < 5 && Math.abs(y) < 13 && Math.abs(x) < 9) {
+      c.m = rand() < 0.36 ? "orange" : rand() < 0.52 ? "amber" : "gold";
+    }
+  }
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 6; i++) {
-      const z = 10 + i * 2,
-        x = side * (4 + Math.floor(i * 0.6));
-      b.box(x, -5, z, side === 1 ? 3 : 2, 2, 2, "deep");
-      b.box(x, -3, z, 1, 1 + (i % 3), 1, i % 2 ? "ice" : "mint");
-      b.put(x, -2 + (i % 3), z, "aqua");
+    for (let i = 0; i < 5; i++) {
+      const x = side * (6 + Math.floor(rand() * 3)),
+        z = 11 + 2 * i,
+        y = -8 + Math.floor(rand() * 4);
+      const h = 1 + Math.floor(rand() * 4);
+      b.box(x - 1, y - 2, z - 1, 3, 3, 3, "rock");
+      b.box(x, y + 1, z, 1, h, 1, i % 2 ? "amber" : "mint");
+      b.put(x, y + h + 1, z, i % 2 ? "hot" : "aqua");
     }
   }
   b.box(-5, -2, -2, 11, 5, 6, "orange");
   b.box(-4, -1, 3, 9, 3, 2, "amber");
+  // Erode the crown around the central seam. Keep a solid spine up to the
+  // last fracture wave and the tunnels leading to both lateral deposits.
+  for (const [k, c] of b.cells) {
+    const { x, y, z } = c;
+    if (Math.abs(x) > 7 || z < 0 || z > 10 || Math.abs(y) > 14) continue;
+    const spine = Math.abs(x + 0.23 * y + 1.34 * Math.sin(0.65 * y));
+    const cut =
+      1.3 +
+      spine * 0.83 +
+      2.2 * Math.cos(0.71 * y + x * 0.48) +
+      Math.sin(x * 3 + y * 2);
+    if (z > cut && (Math.abs(y) > 2 || Math.abs(x) > 2)) b.erase(k);
+    else if (z > cut - 2)
+      c.m = rand() < 0.19 ? "deep" : rand() < 0.42 ? "orange" : "amber";
+  }
   for (const [id, x, z] of [
     [2, -11, 10],
     [3, 11, 10],
     [4, 0, 6],
   ]) {
     vein(b, id, x, 0, z);
-    b.box(x - 2, -1, z + 2, 4, 2, 1, "deep");
+    if (id !== 4) b.box(x - 2, -1, z + 2, 4, 2, 1, "deep");
+    else
+      for (let dx = -2; dx <= 1; dx++) {
+        const y = dx % 2 ? -1 : 0;
+        b.put(dx, y, z + 2, "rock");
+        b.put(dx, y === 0 ? -1 : 0, z + 2, "amber");
+        if (dx !== 0) b.put(dx, y, z + 3, "deep");
+      }
   }
   // Recesses give the three geodes a visible opening from the approach plane.
   for (const a of [...b.cells.values()])
@@ -446,6 +530,14 @@ export function generate(level: number, cycle: number) {
     if (i % 2) tree(b, 0, 1, 0, 4, true);
     crystal(b, 3, 0, 1, 4, "aqua");
     bodies.set("grove" + i, b);
+  }
+  // Distant bodies share the same collision grid when approached.
+  for (let i = 0; i < 5; i++) {
+    const satellite = orbit(
+      new V((i % 2 ? 1 : -1) * (430 + i * 75), 110 - i * 38, -1150 - i * 720),
+    );
+    satellite.s = 4.6 + i * 0.85;
+    bodies.set("horizon" + i, satellite);
   }
   populate(bodies);
   landmarks(bodies);

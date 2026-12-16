@@ -518,7 +518,12 @@ export class Flight {
       }
       if (
         b.p.distanceToSquared(this.p) <
-        (id === "Honeycore" || id.startsWith("giant") ? 455 : 255) ** 2
+        (id.startsWith("horizon")
+          ? 4500
+          : id === "Honeycore" || id.startsWith("giant")
+            ? 455
+            : 255) **
+          2
       )
         this.nearby.push(b);
     }

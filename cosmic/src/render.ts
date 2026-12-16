@@ -1,3 +1,4 @@
+import { surface as cutTiles } from "./genesis/bevel";
 import { atmosphere, surface } from "./genesis/light";
 import { sparks } from "./sparks";
 import { Lens } from "./lens";
@@ -16,7 +17,12 @@ const sunDepth = { value: null as T.DepthTexture | null },
   sunSpace = { value: new T.Matrix4() },
   sunEnabled = { value: 0 };
 const detail = { value: 0 };
+// xyzw stores world position and signed intensity (cool or rose).
+export const emitters = {
+  value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0)),
+};
 const uniforms = {
+  emitters,
   frontierLight,
   panoramic,
   detail,
@@ -107,11 +113,16 @@ const sky = new T.ShaderMaterial({
 });
 export const material = new T.ShaderMaterial({
   uniforms,
-  vertexShader: `attribute vec4 tint; attribute float ao;varying vec2 st;varying vec4 col;varying vec3 n;varying vec3 eye;varying float shade;
+  vertexShader: `uniform float panoramic,time; attribute vec4 tint; attribute float ao;varying vec2 st;varying vec4 col;varying vec3 n;varying vec3 eye;varying float shade;
  void main(){st=uv;col=tint;shade=ao;n=mat3(modelMatrix)*normal;
- vec4 p=modelMatrix*vec4(position,1.);eye=cameraPosition-p.xyz;
+ vec4 p=modelMatrix*vec4(position,1.);
+ if(panoramic>.5&&tint.w<.5&&tint.g>.59&&tint.r<.42&&tint.b<.8){
+   p.x+=.032*sin(time*1.65+p.y*.6+p.z*.37);
+ }
+ eye=cameraPosition-p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;}`,
   fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform vec4 frontierLight;uniform float time,zone,biome,panoramic;uniform vec4 blast,fissure,ember;
+ uniform vec4 emitters[6];
  uniform highp sampler2D sunDepth;
  uniform mat4 sunSpace;
  uniform float sunEnabled,detail;
@@ -119,6 +130,20 @@ export const material = new T.ShaderMaterial({
    vec3 tex=(sunSpace*vec4(p+n*.065,1.)).xyz*.5+.5;
    float margin=max(abs(tex.x-.5),abs(tex.y-.5));
    if(margin>.49||tex.z<0.||tex.z>1.)return 0.;
+   if(panoramic>.5){
+     // Bilinear PCF with a second wider kernel on high settings.
+     vec2 pixel=tex.xy*768.-.5;
+     vec2 base=(floor(pixel)+.5)/768.;
+     vec2 f=fract(pixel);
+     float occ=0.;
+     for(int k=0;k<4;k++){
+       vec2 o=vec2(float(k%2),float(k/2));
+       vec2 weights=mix(1.-f,f,o);
+       occ+=weights.x*weights.y*step(texture2D(sunDepth,base+o/768.).r+.0007,tex.z);
+       if(detail>.5)occ+=.15*step(texture2D(sunDepth,tex.xy+(o-.5)*2.8/768.).r+.00095,tex.z);
+     }
+     return occ/(1.+.6*detail)*(1.-smoothstep(.37,.49,margin));
+   }
    float value=0.;
    for(int i=0;i<4;i++){
     vec2 off=(vec2(float(i%2),float(i/2))-.5)/768.;
@@ -595,8 +620,13 @@ export class View {
         }
         const keys = b.chunks.get(k);
         if (!keys?.size) continue;
-        const g = geometry(b, keys);
-        if (!g.index?.count) {
+        const g = translucentBodies.has(b)
+          ? cutTiles(
+              Array.from(keys, (k) => b.cells.get(k)!),
+              b.s,
+            )
+          : geometry(b, keys);
+        if (!(g.index?.count ?? g.getAttribute("position")?.count)) {
           g.dispose();
           continue;
         }

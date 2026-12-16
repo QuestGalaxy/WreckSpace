@@ -238,3 +238,40 @@ test("V50 nearby whales lift away from the ship", () => {
   f.animate(0.2);
   assert.ok(whale.p.y > y);
 });
+
+test("V51 reef shoals migrate, then mined creatures stay changed after reload", () => {
+  const f = new Flight();
+  const body = f.bodies.get("sprite0")!;
+  const start = body.p.clone();
+  f.s.clock += 4;
+  f.animate(0);
+  assert.ok(start.distanceTo(body.p) > 1);
+  const c = body.cells.get(key(0, 0, -2))!;
+  f.mine(body, c, body.world(c));
+  const loaded = reload(f);
+  assert.ok(!loaded.bodies.get("sprite0")!.cells.has(key(0, 0, -2)));
+});
+test("V51 the launch lane and reef remain clear through a migration cycle", () => {
+  const f = new Flight();
+  for (let tick = 0; tick < 90; tick++) {
+    f.s.clock = tick;
+    f.animate(0);
+    for (const [id, b] of f.bodies) {
+      if (
+        id.startsWith("sprite") ||
+        id.startsWith("cargo") ||
+        id.startsWith("atoll")
+      )
+        assert.ok(Math.abs(b.p.x) > 4, id);
+    }
+  }
+});
+test("V51 five distant silhouettes have real, mineable voxel surfaces", () => {
+  const f = new Flight();
+  for (let i = 0; i < 5; i++) {
+    const b = f.bodies.get("horizon" + i)!;
+    const c = b.ray(b.p.clone().add(new V(0, 0, 400)), new V(0, 0, -1), 450);
+    assert.ok(c);
+    assert.ok(b.cells.has(key(c.cell.x, c.cell.y, c.cell.z)));
+  }
+});

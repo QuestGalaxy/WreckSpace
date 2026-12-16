@@ -1,3 +1,4 @@
+import { landmarks, harbor } from "./regions";
 import { populate, terraces, radiusScale, planetZ } from "./frontier";
 import { Vector3 as V } from "three";
 import { Body, fighter, key, rng, tree, type M } from "../vox";
@@ -116,6 +117,7 @@ export function haven(level: number) {
     for (const x of [29, 39]) b.box(x, 2, -13, 1, 1, 27, "aqua");
   }
   terraces(b);
+  harbor(b);
   for (const sign of [-1, 1]) {
     for (let z = 24; z <= 42; z += 4)
       for (let k = 0; k < 4; k++)
@@ -221,11 +223,11 @@ function lode(id: number, cycle: number) {
 function planet() {
   const b = new Body(new V(0, 0, honeyZ), radiusScale);
   const rand = rng(891);
-  for (let x = -23; x <= 23; x++)
+  for (let x = -29; x <= 29; x++)
     for (let z = -22; z <= 22; z++) {
       const u = Math.abs(x);
       const radius =
-        21 +
+        26 +
         0.68 * Math.sin(x * 1.8 + z) +
         0.84 * Math.sin(z * 0.41 + x * 0.33);
       const ridge = Math.max(
@@ -234,7 +236,7 @@ function planet() {
         5 - Math.hypot(u - 16, z - 4) * 1.45,
       );
       const h = Math.floor(
-        Math.sqrt(Math.max(0, radius ** 2 - x * x - z * z)) + ridge,
+        Math.sqrt(Math.max(0, radius ** 2 - x * x - 1.61 * z * z)) + ridge,
       );
       if (!h) continue;
       for (let y = -h; y <= h; y++) {
@@ -251,6 +253,18 @@ function planet() {
         if (z > 11 && Math.hypot(x, y) < 4 + (z - 11) * 0.58) continue;
         if (Math.hypot(u - 11, y - 1) < 3.4 && z >= 9) continue;
         if (Math.hypot(y + 4, z + 4) < 3.3 && u > 5) continue;
+        // A second lava tube threads a fossil bed across the rear face.
+        if (z < -7 && Math.hypot(z + 12, y + 3 * Math.sin(x * 0.26)) < 3.8)
+          continue;
+        if (
+          u > 8 &&
+          z < -4 &&
+          Math.abs(y - 5 * Math.sin(z * 0.45)) < 0.65 &&
+          u % 3 === 0
+        ) {
+          b.put(x, y, z, "cream");
+          continue;
+        }
         const hot =
           r < 9 ||
           (u < 2 && y < h - 2 && z < 9) ||
@@ -315,7 +329,7 @@ function planet() {
     for (let j = 0; j < 5; j++) {
       const x = sign * [6, 14, 9, 16, 6][j],
         y = [9, 5, -6, -9, 14][j];
-      const z = Math.floor(Math.sqrt(441 - x * x - y * y));
+      const z = Math.floor(Math.sqrt((676 - x * x - y * y) / 1.61));
       for (let a = -3; a <= 3; a++)
         for (let k = -2; k <= 2; k++) {
           const h = 2 + Math.round(rand() * 2);
@@ -434,6 +448,7 @@ export function generate(level: number, cycle: number) {
     bodies.set("grove" + i, b);
   }
   populate(bodies);
+  landmarks(bodies);
   return bodies;
 }
 export function drift(i: number) {

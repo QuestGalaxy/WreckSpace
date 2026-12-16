@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V41
+# WreckSpace Universe · Genesis V50 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -38,3 +38,9 @@ Follow the initial course through Haven. Hold the crosshair or Space at each mar
 ## Scope
 
 One playable planet, a belt, the home station and six optional salvage sites. The direct guided loop takes around eleven minutes. An exploratory route depends on detours. The full galaxy, later building tiers and cross-device sync are outside this preview.
+
+## V50 Alpha
+
+Open /?slot=4 to start separately. The default save and slots 2 and 3 remain accessible. The ten visual regions share the same route from Haven to Honeycore. Fly through Prism Reef to mine the tilted crystals or follow the marked seams directly. Rays and whales react to nearby flight, boost and shots.
+
+The ship uses beveled hull cells, moving engine and control surfaces and a separate canopy. The sky follows viewing direction. Higher quality settings use half-float targets when supported. A large fracture can briefly slow the action unless reduced motion is enabled. Detached rock can knock chips off nearby debris. The flight test captures the reef and fracture as well as the return to Haven.

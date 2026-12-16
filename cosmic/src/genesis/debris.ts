@@ -49,8 +49,12 @@ export function collide(piece: Body, nearby: Body[], dt: number) {
     if (closing <= 0) continue;
     const direction = velocity.normalize();
     const reach = 0.51 * piece.s + dt * closing;
-    if (!hull.extremes.some((c) => other.ray(piece.world(c), direction, reach)))
-      continue;
+    let contact: ReturnType<Body["ray"]>;
+    for (const c of hull.extremes) {
+      contact = other.ray(piece.world(c), direction, reach);
+      if (contact) break;
+    }
+    if (!contact) continue;
     const ratio =
       other.v.lengthSq() > 0
         ? (piece.cells.size * piece.s ** 3) / (other.cells.size * other.s ** 3)
@@ -59,5 +63,7 @@ export function collide(piece: Body, nearby: Body[], dt: number) {
     piece.v.addScaledVector(normal, impulse);
     if (ratio) other.v.addScaledVector(normal, -ratio * impulse);
     piece.spin *= -0.72;
+    if (closing > 4.5 && piece.cells.size < 1600 && other.cells.size < 3200)
+      return contact;
   }
 }

@@ -16,7 +16,7 @@ p.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());
 });
 p.setDefaultTimeout(12000);
-const dir = "artifacts/v40/" + (ios ? "webkit" : "chrome") + "/";
+const dir = "artifacts/v50/" + (ios ? "webkit" : "chrome") + "/";
 fs.mkdirSync(dir, { recursive: true });
 const snap = async (id) => {
   await p.waitForTimeout(260);
@@ -93,6 +93,10 @@ try {
         }, z);
       assert.ok((await flyTo(-965)) <= -965);
       await snap("storm");
+      assert.ok((await flyTo(-1305)) <= -1305);
+      await snap("reef");
+      await wait(1600);
+      await snap("bridge");
       assert.ok((await flyTo(-2690)) <= -2690);
       await snap("planet");
       assert.ok((await flyTo(-2790)) <= -2790);

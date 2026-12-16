@@ -15,13 +15,14 @@ export class Lens {
       velocity: { value: 0 },
       scatter: { value: 1 },
       hit: { value: 0 },
+      grade: { value: 0 },
     },
     depthWrite: false,
     depthTest: false,
     vertexShader: `varying vec2 st;
       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: `uniform sampler2D frame;
-    varying vec2 st;uniform float velocity,hit,scatter;
+    varying vec2 st;uniform float velocity,hit,scatter,grade;
     vec3 glow(float level){
       vec3 c=textureLod(frame,st,level).rgb;
       float lum=dot(c,vec3(.29,.56,.15));
@@ -35,6 +36,19 @@ export class Lens {
         vec2 dv=v*(velocity*radius*.021);
         c=.62*c+.23*texture2D(frame,st+dv).rgb+.15*texture2D(frame,st+dv*2.).rgb;
       }
+      if(grade>.5){
+        vec3 glowLight=glow(1.)*.068+glow(2.)*.14+glow(3.5)*.19+glow(5.)*.24;
+        c=max(vec3(0.),(c-.05)*1.075);
+        c+=min(glowLight,vec3(.48))*(1.-clamp(c,0.,1.)*.88);
+        // Soft shoulder above diffuse white, preserving specular colour.
+        c=min(c,vec3(.77))+.23*(1.-exp(-max(c-.77,vec3(0.))*4.45));
+        vec3 shadow=vec3(.016,.018,.07);
+        c+=shadow*(1.-smoothstep(.01,.45,c.b));
+        c*=1.-.32*radius*radius;
+        c+=vec3(.95,.06,.12)*hit*radius;
+        gl_FragColor=vec4(c,1.);
+        return;
+      }
       c=c*(1.12-.22*radius)-.055;
       vec3 light=glow(2.)*.17+glow(3.5)*.22+glow(5.)*.24;
       c+=light*scatter*(1.-clamp(c,0.,1.)*.86);
@@ -44,6 +58,27 @@ export class Lens {
       gl_FragColor=vec4(c,1.);
     }`,
   });
+  configure(renderer: T.WebGLRenderer, mode: number) {
+    this.material.uniforms.grade.value = mode + 1;
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const hdr = mode > 0 && renderer.extensions.has("EXT_color_buffer_float");
+    const samples: number[] = Array.from(
+      gl.getInternalformatParameter(
+        gl.RENDERBUFFER,
+        hdr ? gl.RGBA16F : gl.RGBA8,
+        gl.SAMPLES,
+      ) ?? [],
+    );
+    const aa = Math.max(0, ...samples.filter((n) => n <= (mode === 2 ? 4 : 2)));
+    this.rt.dispose();
+    this.rt = new T.WebGLRenderTarget(1, 1, {
+      type: hdr ? T.HalfFloatType : T.UnsignedByteType,
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+      samples: aa || (!hdr ? 2 : 0),
+    });
+    this.material.uniforms.frame.value = this.rt.texture;
+  }
   constructor() {
     this.scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), this.material));
   }

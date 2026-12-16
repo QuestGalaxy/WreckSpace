@@ -214,3 +214,27 @@ test("V41 rescue requires two different intercepts and cannot repeat after reloa
   }
   assert.deepEqual(reload(f).raid()?.attackers, []);
 });
+test("V50 Prism Reef crystals retain mined gaps and loot after reload", () => {
+  const f = new Flight();
+  const jewel = f.bodies.get("jewel1:3")!;
+  const c = jewel.cells.get(key(0, 1, 1))!;
+  f.mine(jewel, c, jewel.world(c));
+  assert.ok(f.loot.length > 0);
+  const loaded = reload(f);
+  assert.ok(!loaded.bodies.get("jewel1:3")!.cells.has(key(0, 1, 1)));
+  assert.equal(loaded.loot.length, f.loot.length);
+});
+test("V50 the central flight path through the reef arch stays clear", () => {
+  const bridge = new Flight().bodies.get("skybridge")!;
+  assert.ok(bridge.cells.size > 2000);
+  assert.ok(!bridge.ray(new V(0, 0, -1300), new V(0, 0, -1), 100));
+});
+test("V50 nearby whales lift away from the ship", () => {
+  const f = new Flight();
+  f.animate(0);
+  const whale = f.bodies.get("whale0")!;
+  const y = whale.p.y;
+  f.p.copy(whale.p);
+  f.animate(0.2);
+  assert.ok(whale.p.y > y);
+});

@@ -325,6 +325,17 @@ const terrain = new T.ShaderMaterial({
  vec3 N=normalize(n)`,
     ),
 });
+// Transmission is restricted to the free-standing jewel clusters. The solid
+// world retains depth writes, including mineral veins embedded in rock.
+const crystalGlass = terrain.clone();
+crystalGlass.uniforms = terrain.uniforms;
+crystalGlass.fragmentShader = terrain.fragmentShader.replace(
+  "gl_FragColor=vec4(paint,1.);",
+  "gl_FragColor=vec4(paint,.52+.4*rim+.2*bevel);",
+);
+crystalGlass.transparent = true;
+crystalGlass.depthWrite = false;
+export const translucentBodies = new WeakSet<Body>();
 const axes = [
   [1, 0, 0],
   [0, 1, 0],
@@ -589,7 +600,10 @@ export class View {
           g.dispose();
           continue;
         }
-        const mesh = new T.Mesh(g, terrain);
+        const mesh = new T.Mesh(
+          g,
+          translucentBodies.has(b) ? crystalGlass : terrain,
+        );
         mesh.layers.enable(1);
         this.scene.add(mesh);
         map.set(k, mesh);

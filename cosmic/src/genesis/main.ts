@@ -1,3 +1,4 @@
+import { regionAt } from "./regions";
 import { Vector3 as V } from "three";
 import { weather, valleyStart, valleyExit } from "./frontier";
 import { enterScreen } from "../screen";
@@ -20,7 +21,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const panel = $("panel") as HTMLDialogElement,
   play = $("play") as HTMLButtonElement;
 const slot = new URLSearchParams(location.search).get("slot");
-const alternate = slot === "2" || slot === "3";
+const alternate = slot === "2" || slot === "3" || slot === "4";
 const saveKey =
   "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
@@ -34,7 +35,7 @@ try {
 }
 const f = new Flight(previous),
   s = f.s,
-  { draw, view, canvas, profile, orbit } = createScene(f);
+  { draw, view, canvas, profile, orbit, timeScale } = createScene(f);
 const input = { ...idle },
   keys = new Set<string>();
 let active = false,
@@ -105,7 +106,7 @@ play.onclick = () => {
   started = true;
   $("start").hidden = true;
   resume();
-  if (!previous) notice("Steer to take control");
+  if (!previous) msgUntil = 3;
 };
 const button = (id: string, label: string, main = false, disabled = false) =>
   '<button data-act="' +
@@ -647,6 +648,8 @@ function hud() {
     );
   }
   if (!s.auto && !home) set("place", "FREE FLIGHT");
+  if (n >= 2 && n <= 5 && f.p.z < -380 && f.p.z > -2780)
+    set("place", regionAt(f.p.z).name.toUpperCase());
   if (f.p.z > -85 && s.auto && n === 0) set("place", "HAVEN  /  DEPARTURE");
   if (f.p.z < valleyStart && f.p.z > valleyExit) set("place", "HONEYFALL PASS");
   if (weather(f.p.z) > 0.2) set("place", "ION STORM  /  BOOST RECHARGE");
@@ -748,7 +751,8 @@ function frame(now: number) {
       [...keys].some((k) => k.startsWith("Arrow")),
     brake: input.brake || keys.has("KeyS"),
   };
-  elapsed += dt;
+  const simulationDelta = dt * timeScale(dt);
+  elapsed += simulationDelta;
   while (elapsed >= 1 / 60) {
     f.step(1 / 60, controls);
     elapsed -= 1 / 60;
@@ -760,13 +764,13 @@ function frame(now: number) {
   if (s.clock - lastSave >= 5 || (!failed && f.dirty)) save();
   hum(f.speed);
   score(s.visited ? 1 : 3);
-  draw(dt);
+  draw(simulationDelta, false, dt);
   hud();
 }
 draw(0, true);
 play.disabled = false;
 play.textContent = previous ? "Continue" : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V41  ·  SAVE " + slot);
+if (alternate) set("edition", "GENESIS  /  V50 ALPHA  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

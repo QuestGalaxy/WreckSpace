@@ -117,7 +117,7 @@ export const idle: Input = {
 };
 export class Flight {
   s = init();
-  p = new V();
+  p = new V(0, 1.6, 14);
   q = new Quaternion();
   sensitivity = 1;
   assist = true;
@@ -209,7 +209,7 @@ export class Flight {
     return this.s.level >= 5 ? 90 + this.s.cargoLevel * 10 : 80;
   }
   get home() {
-    return this.p.distanceTo(dock) < 15 || this.p.length() < 10;
+    return this.p.distanceTo(dock) < 15 || this.p.length() < 17;
   }
   get wreck() {
     return this.ship.cells.size < 500;
@@ -470,6 +470,8 @@ export class Flight {
         this.notice("Meteor strike  ·  Gold exposed");
     }
   }
+  private nextCollision = 0;
+  private flightResponse = new WeakMap<Body, number>();
   animate(dt: number) {
     this.stream();
     if (dt) this.meteorPass(dt);
@@ -478,7 +480,21 @@ export class Flight {
     for (const [id, b] of this.bodies) {
       if (!b.cells.size) continue;
       if (!this.changes.has(id) && traffic(id, b, t)) {
-        // Motion belongs to the intact craft. A hit transfers it to the debris solver.
+        if (id.startsWith("ray") || id.startsWith("whale")) {
+          const near =
+            b.p.distanceToSquared(this.p) <
+            (id.startsWith("ray") ? 22 : 37) ** 2;
+          const old = this.flightResponse.get(b) ?? 0;
+          const target = near
+            ? this.boostOn || this.shots.length
+              ? 14
+              : 7
+            : 0;
+          const lift =
+            old + (target - old) * (1 - Math.exp(-dt * (near ? 2 : 0.42)));
+          b.p.y += lift;
+          this.flightResponse.set(b, lift);
+        }
       } else if (id.startsWith("mite")) {
         const i = Number(id.slice(4)),
           a = i * 2.4 + t * (b.cells.size < 100 ? 0.25 : 0.58);
@@ -508,8 +524,19 @@ export class Flight {
     }
     if (dt)
       for (const [id, b] of this.bodies)
-        if (id.startsWith("part") && b.p.distanceToSquared(this.p) < 255 ** 2)
-          collide(b, this.nearby, dt);
+        if (id.startsWith("part") && b.p.distanceToSquared(this.p) < 255 ** 2) {
+          const hit = collide(b, this.nearby, dt);
+          if (hit && t > this.nextCollision) {
+            const id = [...this.bodies].find(
+              ([, candidate]) => candidate === hit.body,
+            )?.[0];
+            if (id && /^(part|drift|outcrop)/.test(id)) {
+              this.nextCollision = t + 0.18;
+              this.mine(hit.body, hit.cell, hit.point);
+              break;
+            }
+          }
+        }
   }
   ray(p: V, d: V, r: number) {
     let closest: ReturnType<Body["ray"]>;
@@ -529,7 +556,14 @@ export class Flight {
       !this.changes.has(id) &&
       this.raid()?.attackers.includes(Number(id.slice(6)));
     const tiny = id.startsWith("mite");
-    const r = tiny ? 1.25 : b.s > 1.9 ? 2.25 : 1.85;
+    const fragile = cell.m === "ice" || cell.m === "pink" || cell.m === "aqua";
+    const r = tiny
+      ? 1.25
+      : b.s > 1.9
+        ? 2.25
+        : fragile && !id.startsWith("belt")
+          ? 2.37
+          : 1.85;
     const removed = b.dig(cell, r);
     // A mined resonator sends a fracture along its pre-formed fault.
     const through =
@@ -565,7 +599,8 @@ export class Flight {
     if (stage % 15) return;
     const lost: Cell[] = [];
     for (const [k, c] of b.cells)
-      if (!c.x && Math.hypot(c.y, c.z) <= stage * 0.46) lost.push(b.erase(k)!);
+      if (!c.x && (stage === 60 || Math.hypot(c.y, c.z) <= stage * 0.46))
+        lost.push(b.erase(k)!);
     if (lost.length)
       this.separate("Honeycore", b, b.world(new V(0, 0, 6)), lost);
   }

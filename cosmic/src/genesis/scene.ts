@@ -1,13 +1,14 @@
+import { airframe } from "./ship";
 import { Euler, Vector3 as V, Quaternion, MathUtils } from "three";
 import {
   View,
   frontierLight,
+  translucentBodies,
   panoramic,
   blast,
   time,
   zone,
   chase,
-  solid,
 } from "../render";
 import { weather } from "./frontier";
 import { distanceMeshes } from "./distance";
@@ -41,13 +42,18 @@ export function createScene(f: Flight) {
     baseFov = 42;
   function profile(i: number) {
     mode = i;
+    view.lens.configure(view.renderer, i);
     scale = 1;
     view.ultra = i > 0;
     view.quality = 0;
     resize();
   }
-  let ship = solid(f.ship),
+  let frame = airframe(f.ship),
+    ship = frame.group,
     old = f.ship;
+  for (const [id, b] of f.bodies)
+    if (id.startsWith("jewel")) translucentBodies.add(b);
+  f.ship.dirty.clear();
   let age = 8,
     shake = 0,
     large = false,
@@ -79,6 +85,14 @@ export function createScene(f: Flight) {
   }
   resize();
   addEventListener("resize", resize);
+  let slow = 0,
+    repair = 0;
+  function timeScale(dt: number) {
+    slow = Math.max(0, slow - dt);
+    return reduced.matches || slow <= 0
+      ? 1
+      : 0.44 + 0.56 * (1 - slow / 0.58) ** 2;
+  }
   f.impact = (p, cells, s, big) => {
     if (cells.length === 0) return;
     large = big;
@@ -89,17 +103,21 @@ export function createScene(f: Flight) {
     view.sparks.material.uniforms.origin.value.copy(p);
     view.sparks.material.uniforms.power.value = big ? 2.1 : 1.12;
     fracture(big);
+    if (big && s >= 3) slow = 0.58;
+    const crystal = cells.some((c) => ["ice", "aqua", "pink"].includes(c.m));
+    if (crystal) note(1210, 1950, 0.22, 0.042, "sine");
+    else if (s > 2) note(105, 29, 0.29, 0.08, "triangle");
     const count = Math.min(big ? 190 : 75, cells.length * 4 + 7);
     for (let i = 0; i < count; i++) {
       const v = new V().randomDirection();
       const a = cells[i % cells.length];
-      const gold = a.oreId !== undefined || i % 5 === 0;
+      const gold = a.oreId !== undefined || (!crystal && i % 5 === 0);
       chips.push({
         p: p.clone().addScaledVector(v, s * 0.63),
         v: v.multiplyScalar((big ? 24 : 16) * (0.2 + 0.8 * Math.random())),
         life: 0.55 + Math.random() * (big ? 2.5 : 1.2),
         r: (0.09 + Math.random() * 0.39) * Math.min(1.3, s),
-        m: gold ? "amber" : a.m,
+        m: gold ? "amber" : crystal && i % 3 === 0 ? "aqua" : a.m,
         spin: Math.random() * 12 - 6,
       });
     }
@@ -117,13 +135,14 @@ export function createScene(f: Flight) {
         const v = new V()
           .randomDirection()
           .multiplyScalar(2 + Math.random() * 7);
-        v.z += 9;
+        v.z += 10;
+        v.x += Math.sign(pos.x) * (1 + Math.random() * 5);
         chips.push({
           p: pos,
           v,
           life: 3 + Math.random() * 1.5,
           r: 0.14 + Math.random() ** 4 * (mode === 0 ? 2.2 : 1.55),
-          m: j % 3 === 0 ? "amber" : j % 2 ? "rock" : "deep",
+          m: j % 3 !== 0 ? "amber" : j % 2 ? "rock" : "deep",
           spin: Math.random() * 6 - 3,
         });
       }
@@ -142,11 +161,11 @@ export function createScene(f: Flight) {
     spent = 0,
     trailDelay = 0,
     lastShot = 0;
-  function draw(dt: number, title = false) {
+  function draw(dt: number, title = false, wall = dt) {
     const { p, q, s } = f;
     if (dt > 0 && dt < 0.15) {
       frames++;
-      spent += dt;
+      spent += wall;
       if (frames >= 90) {
         if (spent / frames < 0.019 && scale < 1) {
           scale = Math.min(1, scale + 0.045);
@@ -182,12 +201,12 @@ export function createScene(f: Flight) {
     look
       .setFromEuler(rotation.set(orbit.pitch, orbit.yaw, 0, "YXZ"))
       .premultiply(follow);
-    const roll = new Quaternion().setFromAxisAngle(new V(1, 0, 0), -0.082);
+    const roll = new Quaternion().setFromAxisAngle(new V(1, 0, 0), -0.107);
     const d =
       camera.aspect < 1
         ? 13.4
         : MathUtils.clamp(
-            (11.5 * 0.84) /
+            (11.2 * 0.84) /
               (Math.tan((baseFov * Math.PI) / 360) * camera.aspect),
             9.6,
             14.7,
@@ -197,7 +216,7 @@ export function createScene(f: Flight) {
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
     camera.position
-      .set(0, d * (title ? 0.186 : 0.247) + pull * 0.55, d + pull * 1.85)
+      .set(0, d * (title ? 0.198 : 0.273) + pull * 0.55, d + pull * 1.85)
       .applyQuaternion(look)
       .add(p);
     camera.quaternion.copy(look).multiply(roll);
@@ -207,15 +226,35 @@ export function createScene(f: Flight) {
     chase.value.set(p.x, p.y, p.z, 1);
     camera.updateMatrixWorld();
     if (f.ship !== old || f.ship.dirty.size) {
-      ship.geometry.dispose();
-      ship.geometry = solid(f.ship).geometry;
+      if (
+        f.ship !== old &&
+        f.ship.cells.size >= old.cells.size &&
+        !reduced.matches
+      )
+        repair = 1;
+      view.scene.remove(ship);
+      frame.dispose();
+      frame = airframe(f.ship);
+      ship = frame.group;
+      view.scene.add(ship);
       f.ship.dirty.clear();
       old = f.ship;
     }
     ship.position.copy(p);
     ship.position.y += Math.sin(t * 2.1) * 0.041;
     ship.quaternion.copy(f.ship.q);
+    repair = Math.max(0, repair - dt);
+    if (repair)
+      for (let j = 0; j < 70; j++) {
+        const v = new V(
+          Math.cos(j * 3) * repair * 3,
+          repair * 2,
+          Math.sin(j * 3) * repair * 3,
+        ).add(p);
+        view.cubes.addOne(v, j % 3 ? "ice" : "red", 0.11, j + t);
+      }
     const a = f.boostOn && f.speed > 2;
+    frame.animate(dt, a, f.bankAngle, f.firing);
     if (lastShot !== f.firing) {
       note(240, 72, 0.098, 0.061, "triangle");
       lastShot = f.firing;
@@ -253,6 +292,23 @@ export function createScene(f: Flight) {
           );
         }
     }
+    if (large && age < 2.7 && blast.value.z < -2890) {
+      for (let j = 0; j < 62; j++) {
+        const pos = new V(
+          Math.sin(j * 58.3) * age * 8,
+          Math.cos(j * 76.7) * age * 15,
+          -2972 + j * 0.76 + age * 11,
+        );
+        const decay = (1 - age / 2.7) ** 2;
+        view.lights.addOne(pos, "orange", 16, 0, 0.44 * decay);
+        view.cubes.addOne(
+          pos,
+          j % 2 ? "hot" : "amber",
+          0.28 + decay * 0.94,
+          t + j,
+        );
+      }
+    }
     for (const group of [chips, trail])
       for (let j = group.length - 1; j >= 0; j--) {
         const e = group[j];
@@ -271,11 +327,29 @@ export function createScene(f: Flight) {
       }
     trailDelay -= dt;
     for (const side of [-1, 1]) {
-      const pos = new V(side * 0.768, -0.128, 1.65)
+      const pos = new V(side * 0.768, -0.128, a ? 1.8 : 1.65)
         .applyQuaternion(ship.quaternion)
         .add(ship.position);
       view.lights.addOne(pos, "aqua", a ? 2.3 : 1.45, 0, 1.25);
       view.lights.addOne(pos, "jet", 0.52);
+      if (Math.abs(f.bankAngle) > 0.12 && side * f.bankAngle < 0) {
+        const thruster = new V(side * 1.91, 0.14, 0.69)
+          .applyQuaternion(ship.quaternion)
+          .add(ship.position);
+        view.lights.addOne(thruster, "aqua", 1.23, 0, 1.05);
+        for (let i = 0; i < 4; i++)
+          view.cubes.addOne(
+            thruster
+              .clone()
+              .addScaledVector(
+                new V(side, -0.46, 0.5).applyQuaternion(q),
+                0.13 * i,
+              ),
+            "ice",
+            0.116 - i * 0.022,
+            t,
+          );
+      }
       const lamp = new V(side * 1.45, 0.01, 0.91)
         .applyQuaternion(ship.quaternion)
         .add(ship.position);
@@ -321,12 +395,26 @@ export function createScene(f: Flight) {
       view.cubes.addOne(l.p, m, 0.74, l.age * 2);
       view.lights.addOne(l.p, m, 3.4, 0, 0.54);
     }
+    const snow = Math.max(0, 1 - Math.abs(p.z + 1015) / 140);
+    const embers = Math.max(0, 1 - Math.abs(p.z + 1630) / 115);
     for (const v of motes) {
       v.z += dt * f.speed;
       if (v.z > 5) v.z -= 85;
       if (v.z < -80) v.z += 85;
       const w = v.clone().applyQuaternion(q).add(p);
-      view.cubes.addOne(w, "ice", 0.032, 0, 0.93, a ? 0.12 : 0.035);
+      if (snow || embers) {
+        w.y = p.y + ((v.y + 1000 + (embers ? 4 : -2.4) * t) % 40) - 20;
+        w.x += Math.sin(t + v.z);
+      }
+      view.cubes.addOne(
+        w,
+        embers ? "amber" : "ice",
+        0.03 + 0.093 * snow + 0.07 * embers,
+        t,
+        0.93,
+        a ? 0.12 : 0.04 + 0.1 * snow,
+      );
+      if (embers) view.lights.addOne(w, "orange", 0.92, 0, 0.48 * embers);
     }
     if (s.target >= 0 && s.target < 5 && p.distanceTo(f.focus) < 110)
       view.lights.addOne(f.focus, "hot", 11, 0, 0.76 + 0.3 * Math.sin(t * 4));
@@ -401,6 +489,26 @@ export function createScene(f: Flight) {
     }
     for (const [id, b] of f.bodies) {
       if (b.p.distanceToSquared(p) > 100 ** 2) continue;
+      if (id.startsWith("jewel") && b.cells.size) {
+        if (b.cells.get(key(0, 1, 1))?.oreId)
+          view.lights.addOne(
+            b.p,
+            "aqua",
+            5,
+            0,
+            0.4 + 0.13 * Math.sin(t * 3 + b.p.x),
+          );
+      }
+      if (id.startsWith("falls") && b.cells.size) {
+        for (let j = 0; j < 42; j++) {
+          const h = 1 - ((j * 3.81 + t * 14) % 33),
+            x = (j % 4) - 2;
+          if (!b.cells.has(key(x, Math.floor(h), 12))) continue;
+          const v = b.world(new V(x, h, 13 + Math.sin(j) * 0.45));
+          view.cubes.addOne(v, "ice", 0.068 + 0.035 * (j % 4), j);
+          if (j % 6 === 0) view.lights.addOne(v, "aqua", 3, 0, 0.39);
+        }
+      }
       if (id.startsWith("meteor") && b.cells.size) {
         const target = f.bodies.get("outcrop" + id.slice(6))!;
         if (b.p.distanceTo(target.p) < 59.95)
@@ -472,5 +580,5 @@ export function createScene(f: Flight) {
     view.sync(drawList);
     view.draw();
   }
-  return { view, draw, canvas, profile, orbit };
+  return { view, draw, canvas, profile, orbit, timeScale };
 }

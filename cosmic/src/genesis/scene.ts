@@ -1,3 +1,8 @@
+import { localSite, tints, sites as fieldSites } from "./expedition";
+import { motes as crownEffects } from "./crown";
+import { occurrence } from "./galaxy";
+import { ambience } from "./ambient";
+import { biome } from "../render";
 import { makeLightGrid } from "./radiance";
 import { airframe } from "./ship";
 import { Euler, Vector3 as V, Quaternion, MathUtils } from "three";
@@ -28,8 +33,10 @@ export function createScene(f: Flight) {
   const view = new View(),
     camera = view.camera,
     canvas = view.renderer.domElement;
-  camera.far = 5500;
-  view.bg.scale.setScalar(10.5);
+  canvas.setAttribute("aria-label", "WreckSpace Universe · Spaceflight");
+  const ambient = ambience();
+  camera.far = 192000;
+  view.bg.scale.setScalar(390);
   const grid = makeLightGrid();
   bounceMap.value = grid.map;
   const coarse = matchMedia("(pointer: coarse)").matches;
@@ -60,6 +67,19 @@ export function createScene(f: Flight) {
         b.p.distanceToSquared(p) < 72 ** 2
       )
         active.push(b);
+    if (f.s.expedition.enabled && f.habitat.active) {
+      const i = localSite(p);
+      if (i >= 0)
+        for (const id of ["exp/cache" + i, "exp/vault" + i]) {
+          const b = f.bodies.get(id);
+          if (
+            b &&
+            (b.cells.get(key(0, 0, 5))?.oreId ||
+              b.cells.get(key(0, 0, 0))?.oreId)
+          )
+            active.push(b);
+        }
+    }
     active.sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p));
     for (let i = 0; i < 4; i++) {
       const b = active[i],
@@ -68,9 +88,9 @@ export function createScene(f: Flight) {
         lamp.w = 0;
         continue;
       }
-      const core = b.cells.get(key(0, 1, 1))!;
+      const core = b.cells.get(key(0, 0, 0)) ?? b.cells.get(key(0, 1, 1));
       const intensity =
-        (core.m === "pink" ? -1 : 1) *
+        (core?.m === "pink" || core?.m === "nova" ? -1 : 1) *
         (0.76 + 0.08 * Math.sin(time.value * 2 + b.p.z));
       lamp.set(b.p.x, b.p.y, b.p.z, intensity);
     }
@@ -141,6 +161,20 @@ export function createScene(f: Flight) {
     view.sparks.material.uniforms.power.value = big ? 2.1 : 1.12;
     fracture(big);
     if (big && s >= 3) slow = 0.58;
+    if (
+      cells.some(
+        (c) =>
+          c.oreId !== undefined &&
+          ((c.oreId >= 720 && c.oreId < 730) ||
+            c.oreId === 708 ||
+            c.oreId === 704 ||
+            c.oreId === 709),
+      )
+    ) {
+      slow = 0.58;
+      note(520, 1560, 0.43, 0.058, "sine");
+      note(780, 2340, 0.52, 0.03, "triangle");
+    }
     const crystal = cells.some((c) => ["ice", "aqua", "pink"].includes(c.m));
     if (crystal) note(1210, 1950, 0.22, 0.042, "sine");
     else if (s > 2) note(105, 29, 0.29, 0.08, "triangle");
@@ -245,8 +279,17 @@ export function createScene(f: Flight) {
       }
     }
     time.value += dt * (reduced.matches ? 0.35 : 1);
+    const sector = f.ecology.active;
+    const eclipse =
+      sector >= 0 && occurrence(s.clock, sector) % 12 === 11
+        ? Math.sin((Math.PI * (s.clock % 105)) / 105)
+        : 0;
     frontierLight.value.set(
-      weather(p.z),
+      Math.max(
+        eclipse,
+        weather(p.z) *
+          (1 - MathUtils.smoothstep(Math.hypot(p.x, p.y), 115, 550)),
+      ),
       s.fault / 60,
       s.done[4] === 16 ? f.departure / 3 : 0,
       MathUtils.smoothstep(-p.z, 1300, 2600),
@@ -256,14 +299,21 @@ export function createScene(f: Flight) {
     const spacing = grid.update(p, t, f.nearby);
     if (spacing)
       volume.value.set(grid.origin.x, grid.origin.y, grid.origin.z, spacing);
+    biome.value =
+      f.ecology.active > 0 && f.ecology.active < 9 ? f.ecology.active : 0;
+    if (s.expedition.enabled && f.habitat.active) {
+      const n = localSite(p);
+      if (n >= 0) biome.value = 10 + n;
+    }
     zone.value =
-      1 + 2 * (1 - MathUtils.smoothstep(Math.abs(p.z + 40), 40, 210));
+      1 +
+      2 * (1 - MathUtils.smoothstep(Math.hypot(p.x, p.y, p.z + 40), 40, 210));
     const fast = f.boostOn && f.speed > 2 && !reduced.matches;
     const reveal =
       !reduced.matches && s.done[4] === 16
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
-    const next = baseFov + (fast ? 2.4 : 0) + reveal * 3;
+    const next = baseFov + (fast ? 3 + f.charge * 4 : 0) + reveal * 1.7;
     camera.fov += (next - camera.fov) * (1 - Math.exp(-dt * 6));
     camera.updateProjectionMatrix();
     if (!dt || reduced.matches || follow.angleTo(q) > 0.78) follow.copy(q);
@@ -293,8 +343,8 @@ export function createScene(f: Flight) {
     camera.position
       .set(
         0,
-        d * (title ? 0.198 : 0.282) + pull * 0.55,
-        d + pull * 0.85 + (fast ? 0.34 : 0),
+        d * (title ? 0.198 : 0.282) + pull * 0.21,
+        d - pull * 0.4 + (fast ? 0.34 : 0),
       )
       .applyQuaternion(look)
       .add(p);
@@ -352,7 +402,7 @@ export function createScene(f: Flight) {
       lastShot = f.firing;
     }
     view.lens.material.uniforms.velocity.value =
-      a && !reduced.matches ? 0.25 : 0;
+      a && !reduced.matches ? 0.25 + f.charge * 0.27 : 0;
     view.lens.material.uniforms.hit.value = f.bump;
     age += dt;
     blast.value.w =
@@ -400,6 +450,30 @@ export function createScene(f: Flight) {
       }
     }
     if (large && age < 2.7 && blast.value.z < -2890) {
+      // A widening haze of small, cool fragments outside the hot core.
+      for (let k = 0; k < 112; k++) {
+        const phi = k * 2.39996,
+          radius = (12 + (k % 24)) * age;
+        const point = new V(
+          Math.sin(phi) * radius,
+          Math.cos(phi) * radius * 0.74,
+          -2970 + age * ((k % 21) - 14),
+        );
+        view.stones.addOne(
+          point,
+          k % 3 ? "deep" : "rock",
+          (0.19 + (k % 8) * 0.103) * (1 - age / 2.7),
+          t * 4 + phi,
+        );
+        if (k % 4 === 0)
+          view.lights.addOne(
+            point,
+            "orange",
+            5 + age * 9,
+            0,
+            0.13 * (1 - age / 2.7),
+          );
+      }
       for (let j = 0; j < 62; j++) {
         const pos = new V(
           Math.sin(j * 58.3) * age * 8,
@@ -492,7 +566,12 @@ export function createScene(f: Flight) {
         );
     }
     for (const l of f.loot) {
-      const m = colors[l.id % 100];
+      const m =
+        l.id >= 720 && l.id < 730
+          ? "nova"
+          : l.id >= 700 && l.id < 710
+            ? tints[fieldSites[l.id - 700].tier]
+            : colors[l.id % 100];
       if (
         !reduced.matches &&
         l.age > 0.34 &&
@@ -680,7 +759,14 @@ export function createScene(f: Flight) {
     // previous mesh visible until every chunk of the replacement is ready.
     const drawList: Body[] = [];
     for (const b of f.nearby) {
-      const mesh = meshAt(b, camera.position);
+      if (
+        b.s < 0.5 &&
+        b.cells.size < 450 &&
+        b.p.distanceToSquared(camera.position) > 190 ** 2
+      )
+        continue;
+      const mesh =
+        b === f.bodies.get("crown/planet") ? b : meshAt(b, camera.position);
       const previous = displayed.get(b);
       const staging =
         !!previous &&
@@ -692,6 +778,10 @@ export function createScene(f: Flight) {
       else displayed.set(b, mesh);
       drawList.push(mesh);
     }
+    ambient(f, view, dt);
+    crownEffects(f, view, t);
+    f.pilot.reduced = reduced.matches;
+    f.pilot.draw(f, view, t, drawList);
     view.sync(drawList);
     view.draw();
   }

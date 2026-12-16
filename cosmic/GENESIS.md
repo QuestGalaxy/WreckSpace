@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V52 Alpha
+# WreckSpace Universe · Genesis V75 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -60,3 +60,46 @@ Use /?slot=6 to try the new terrain independently. The seed produces the same 64
 The 32³ light volume tracks the ship and propagates three emissive channels into empty cells. This is a local approximation, not a path tracer. High and Ultra profiles also sample resolved depth for contact shadows. Cut corners are budgeted per full-resolution mineral chunk. Distance proxies merge exposed faces, leaving the collision lattice untouched. The main fault subdivides selected removed cubes into smaller physical fragments. Cosmetic dust has a separate particle budget.
 
 In development, window.frameStats samples mean and peak frame times, geometry and texture counts, triangles and render scale every 90 active frames. These counts are not a byte measurement of GPU memory. The browser flight script accelerates long transits only. For a real-time mobile-sized launch and offline reload, pass the production URL with the desired slot to genesis-smoke.mjs.
+
+## V53–V60 Alpha
+
+Use /?slot=7 for an independent save. Earlier slots use their existing checkpoint and start with an empty survey ledger. Launch, tap the navigation arrow or press A, and choose a system. Jump arrives immediately. Fly there uses a corridor above Haven with a guided approach to the Honeycore arch. The chart rotates in 30 degree increments. Steer to take over, or use Free cruise or C to maintain thrust. Brake cancels cruise. The Missions panel retains the delivery route, optional signals and beacon placement.
+
+- V53 changes the core lighting, ejecta and recoil of the two large fragments. Jump to Honeycore, select Mine Honeycore and hold fire at the three seams to expose the fault.
+- V54 places ten ports in a shared 3D coordinate system. Eight outlying systems use large coarse voxel shells with smaller local terrain and ore bodies. This is a flight preview with detailed areas around the ports.
+- V55 and V56 add local creatures, ships and five factions. First surveys pay 12 credits. Sell local ore, buy supplies or deliver three units of the requested import. Reputation improves local prices. Spend credits to build up to three towers at each outer outpost.
+- V57 and V58 cycle twelve local phenomena every 105 seconds of simulation. Each has a visual pattern and a shared ring objective. Enter the ring for eight credits once per cycle. Some encounters also replenish supplies or change traffic. Nearby streams emit short-lived particles that react to terrain and boost.
+- V59 and V60 save survey progress, reputation, port levels, beacons and mining changes in the current local slot. Remote deposits renew after ten active minutes. The original campaign veins have independent progression. There is no online synchronization or background simulation.
+
+With the dev server running, node genesis-atlas.mjs checks the chart, Prism Reef mining, trading, settlement growth, reload, Honeycore and cruise. Set GENESIS_URL to test the deployed preview in a fresh browser context.
+
+## V61–V65 Alpha · Crown Valley
+
+Use /?slot=8 in landscape to start a fresh save above Honeycore. Existing slots keep their current location, cargo, bodies and mission progression. From any save open Navigation, select Honeycore and choose Descend to Crown Valley. Jump still targets the original fault mission. Descent places the pilot in orbit and follows a continuous route to the hive. The regular app launch and installed PWA still use the main save.
+
+1. Let the ship approach the gold vein, or steer with the stick or arrows. Turn through vertical to loop. C or Free cruise holds thrust. Boost in open space to charge warp. S or reverse brakes. Q resumes guidance.
+2. Hold fire at the seam. The chain propagates through eleven charges. Wait for the gold to reach your hold. Return & build jumps to Haven and deposits cargo.
+3. Each district starts at four gold and costs three more per successive rank. Dry dock expands capacity. Drone works adds iron to storage and the smelter earns credits on stored gold every 30 seconds of active play. The other districts improve boost recharge, magnet range, sale values, shield recovery and fire rate. Towers have a visual height limit.
+4. Revisit the valley. The colony renews a depleted vein once pollination completes, while the ship is clear of the seam and no gold is outstanding nearby. Damaged terrain and workers retain their edits. The colony runs locally with a timed recovery for returning pilots.
+
+Crown Valley is a focused region on a layered voxel shell. The highest detail is concentrated around the valley. Surface lighting follows a stylized solar cycle. Detached pieces use bounded collision checks. There is no full planetary gravity or global fluid solver.
+
+From cosmic, run node genesis-crown.mjs or IOS=1 node genesis-crown.mjs against the local dev server. GENESIS_URL may point to the deployed /?slot=8 link. The test uses a fresh browser context, flies the descent in real time, mines, builds two districts, reloads and takes manual control.
+
+## V66–70 · Honeycore expedition
+
+Open /?slot=9 to start in the orbital bay. The installed Universe app uses /?resume=1 to resume the last slot played in its own storage partition. The original campaign at / and the V65 flight at /?slot=8 keep separate saves.
+
+- Open hangar, then steer manually or select Guide to hive. Hold fire on the seam to recover eleven gold. Steer to leave guidance. R parks, P opens the companion menu. High speed in dense air adds heat and limits thrust until the hull cools.
+- Surface routes covers ten landmarks on one voxel planet. Scan highlights the closest unfinished site. Recover a cache by firing at the colored core or sending PIP within 85 m with a clear line of sight. Return to Haven from Surface routes to build with gold.
+- Each discovery earns 4 CR. Each site grants its relic once. Six grades grant credits and permanent stacking effects. Recovering all ten grants 150 additional CR once. The four drone upgrades cost 12, 24, 36 and 48 CR. Assist adds nearby salvage collection, terrain warnings, shield repair and commanded extraction.
+- Run node genesis-expedition.mjs with Vite on port 5187. Set IOS=1 for WebKit or GENESIS_URL to the deployed slot 10 link. This test uses a fresh browser context, follows real-time routes, fires at the seam, commands extraction, upgrades PIP, reloads the save and builds at Haven.
+
+## V71–V75 · Honeycore Reborn
+
+Open /?slot=10 to start a fresh expedition. The V70 slot at /?slot=9 keeps its cargo, edits, route and PIP rank. Saved voxel edits take priority over new terrain. An installed app follows the last slot played in the same storage partition.
+
+- Crown Valley has eroded ledges, leaning crowns, crystal banks and a tapered, breakable seam. Sun direction drives the shadow pass near landmarks. Daylight, emissive plants, aurora, cube clouds, meteor showers, mineral light and blast highlights share the existing renderer. Mobile reduces the effects budget. Auto adapts resolution and shadow quality to frame times.
+- Each local population runs in the active landmark. Workers forage and react to damage, butterflies scatter, crawlers and worms follow cliff faces, whales migrate, guardians close in and golems stir. These are local reactions, not a persistent offscreen population simulation.
+- After securing a primary relic, open Surface routes and select Trace echo. Hold fire on the marked pink seam. The shell splits into editable fragments. PIP collects nearby drops with assist enabled. Each of the first nine echoes grants 30 CR and the last one grants 300 CR. Progress is visible in PIP and Surface routes. The echo is optional and returning to Haven remains available.
+- Run npm test for checkpoint migration, PIP task arbitration, all ten buried cores and reward checks. With Vite running on 5187, run node genesis-expedition.mjs and IOS=1 node genesis-expedition.mjs to exercise the mobile layout, echo recovery, two primary sites, PIP rank, reload and Haven. Mobile browser emulation does not measure physical phone performance.

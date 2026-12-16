@@ -16,7 +16,7 @@ p.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());
 });
 p.setDefaultTimeout(12000);
-const dir = "artifacts/v52/" + (ios ? "webkit" : "chrome") + "/";
+const dir = "artifacts/v65/" + (ios ? "webkit" : "chrome") + "/";
 fs.mkdirSync(dir, { recursive: true });
 const snap = async (id) => {
   await p.waitForTimeout(260);

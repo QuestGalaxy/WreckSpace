@@ -347,3 +347,262 @@ test("V52 distant faces merge across a slab without closing a hole", () => {
   slab.dispose();
   perforated.dispose();
 });
+
+import {
+  deliver,
+  order,
+  phenomenon,
+  systems,
+  upgrade,
+} from "./src/genesis/galaxy";
+test("All ports can be surveyed once and preserve an independent chart", () => {
+  const f = new Flight();
+  for (let i = 1; i < 10; i++) {
+    assert.ok(f.course(i, true));
+    assert.equal(f.localPort, i);
+    assert.ok(f.arrived);
+    assert.ok(f.course(i, true));
+    assert.equal(f.s.galaxy.credits, 12 * i);
+  }
+  const copy = reload(f);
+  assert.equal(copy.s.galaxy.visitedMask, 1023);
+  assert.equal(copy.s.galaxy.dest, 9);
+  assert.ok(copy.p.equals(systems[9].p));
+});
+test("The Haven corridor clears the Honeycore arch and steering takes control", () => {
+  const f = new Flight();
+  f.course(9);
+  for (let i = 0; i < 9000 && !f.arrived; i++) f.step(1 / 60, idle);
+  assert.ok(f.arrived);
+  f.course(0);
+  f.step(1 / 60, { ...idle, x: 1 });
+  assert.equal(f.s.auto, false);
+  f.s.galaxy.cruise = true;
+  f.step(1 / 60, { ...idle, brake: true });
+  assert.equal(f.s.galaxy.cruise, false);
+});
+test("Ring rewards, faction orders, builds and beacons survive reload", () => {
+  const f = new Flight();
+  f.course(4, true);
+  f.p.copy(phenomenon(4, f.s.clock));
+  f.animate(0);
+  f.animate(0);
+  assert.equal(f.s.galaxy.credits, 20);
+  const deal = order(f, 4);
+  f.s.cargo[deal.ore] = 3;
+  assert.ok(deliver(f));
+  assert.ok(!deliver(f));
+  assert.ok(upgrade(f, 4));
+  assert.ok(f.deploy());
+  assert.ok(!f.trade(2, true));
+  const again = reload(f);
+  assert.equal(again.s.galaxy.rank[4], 1);
+  assert.equal(again.s.galaxy.reputation[systems[4].faction], 2);
+  assert.equal(again.s.galaxy.credits, 4 + deal.reward);
+  assert.ok(again.bodies.has("beacon0"));
+});
+test("Mined remote deposits recover after ten minutes of active simulation", () => {
+  const f = new Flight();
+  f.course(4, true);
+  const id = "sys4/ore",
+    b = f.bodies.get(id)!,
+    count = b.cells.size;
+  const ore = [...b.cells.values()].find((c) => c.oreId !== undefined)!;
+  f.mine(b, ore, b.world(ore));
+  f.course(1, true);
+  const copy = reload(f);
+  copy.course(4, true);
+  assert.ok(copy.bodies.get(id)!.cells.size < count);
+  copy.s.clock += 601;
+  copy.animate(0);
+  assert.equal(copy.bodies.get(id)!.cells.size, count);
+  assert.ok(!copy.changes.has(id));
+});
+
+import { construct, landing, summit } from "./src/genesis/crown";
+test("Crown flight crosses the atmosphere, mines and restores a live cascade once", () => {
+  let f = new Flight();
+  assert.ok(f.descend());
+  for (let i = 0; i < 1250 && !f.arrived; i++) f.step(1 / 60, idle);
+  assert.ok(f.arrived && !f.blocked);
+  assert.ok(f.p.distanceTo(landing) < 3);
+  for (let i = 0; i < 210 && !f.s.crown.chain.length; i++)
+    f.step(1 / 60, { ...idle, fire: true });
+  assert.ok(f.s.crown.chain.length);
+  f = reload(f);
+  for (let i = 0; i < 290; i++) f.step(1 / 60, idle);
+  assert.equal(f.s.crown.spent.length, 11);
+  assert.equal(f.s.cargo[1], 11);
+  assert.ok(f.canReturn);
+  f.course(0, true);
+  assert.ok(f.unload());
+  assert.ok(construct(f, 0));
+  assert.ok(construct(f, 5));
+  assert.ok(!construct(f, 0));
+  assert.equal(f.s.bank[1], 3);
+  f = reload(f);
+  assert.ok(f.bodies.has("works5"));
+  assert.equal(f.capacity, 85);
+  f.s.clock += 50;
+  f.descend();
+  assert.equal(f.s.crown.cycles, 1);
+  assert.equal(f.s.crown.spent.length, 0);
+  assert.equal(f.s.cargo[1], 0);
+  assert.equal(
+    [...f.bodies.get("crown/vein")!.cells.values()].filter(
+      (c) => c.oreId === 601,
+    ).length,
+    11,
+  );
+});
+test("Old saves get an empty district plan without losing cargo", () => {
+  const f = new Flight();
+  f.s.cargo[1] = 3;
+  const data = JSON.parse(JSON.stringify(f.save()));
+  delete data.state.crown;
+  const g = new Flight(data);
+  assert.equal(g.s.cargo[1], 3);
+  assert.deepEqual(g.s.crown.modules, Array(8).fill(0));
+});
+test("Crown surface tunnels persist and damaged hive workers stay damaged", () => {
+  let f = new Flight();
+  f.descend();
+  f.p.copy(summit);
+  f.animate(0);
+  const id = "crown/mesa0",
+    b = f.bodies.get(id)!,
+    n = b.cells.size;
+  const c = b.cells.values().next().value!;
+  f.mine(b, c, b.world(c));
+  assert.ok(b.cells.size < n);
+  const bee = f.bodies.get("crown/bee1")!,
+    cell = bee.cells.values().next().value!;
+  f.mine(bee, cell, bee.world(cell));
+  const left = bee.cells.size;
+  f.course(0, true);
+  f = reload(f);
+  f.descend();
+  assert.equal(f.bodies.get(id)!.cells.size, b.cells.size);
+  assert.equal(f.bodies.get("crown/bee1")!.cells.size, left);
+});
+test("Free cruise can loop through vertical, charge and brake", () => {
+  const f = new Flight();
+  f.p.set(3100, 2800, 2000);
+  f.s.auto = false;
+  f.s.galaxy.cruise = true;
+  let inverted = false;
+  for (let i = 0; i < 180; i++) {
+    f.step(1 / 60, { ...idle, y: -1, boost: true });
+    if (Math.cos(f.s.pitch) < 0) inverted = true;
+  }
+  assert.ok(inverted && f.charge > 0.99 && f.speed > 200);
+  for (let i = 0; i < 60; i++) f.step(1 / 60, { ...idle, brake: true });
+  assert.ok(!f.s.galaxy.cruise && Math.abs(f.speed) < 6);
+});
+test("District upgrades only spend banked gold and unlock working services", () => {
+  const f = new Flight();
+  f.s.bank[1] = 60;
+  f.descend();
+  assert.equal(construct(f, 0), false);
+  f.course(0, true);
+  for (let i = 0; i < 8; i++) assert.ok(construct(f, i));
+  assert.equal(f.s.bank[1], 28);
+  f.s.shield = 60;
+  f.s.clock = 29.999;
+  f.step(1 / 60, idle);
+  assert.ok(f.s.shield > 60 && f.s.bank[0] === 1 && f.s.galaxy.credits === 1);
+});
+
+import {
+  guide,
+  sites as surveySites,
+  upgradePip,
+  scan,
+} from "./src/genesis/expedition";
+test("Honeycore expedition | manual and PIP recovery, bonuses and save continuity", () => {
+  const f = new Flight(),
+    e = f.s.expedition;
+  e.enabled = true;
+  e.launch = true;
+  e.gate = 1;
+  f.descend();
+  e.launch = false;
+  for (const [i, site] of surveySites.entries()) {
+    guide(f, i);
+    for (let n = 0; n < 4500 && (!f.arrived || n < 2) && !f.blocked; n++)
+      f.step(1 / 60, idle);
+    assert.ok(f.arrived, site.name);
+    e.task = i % 2 ? i : -1;
+    for (let n = 0; n < 315; n++)
+      f.step(1 / 60, { ...idle, fire: i % 2 === 0 });
+    assert.ok(e.cleared & (1 << i), site.name);
+    if (i === 0) {
+      scan(f);
+      assert.notEqual(e.target, 0);
+      assert.equal(f.s.auto, false);
+    }
+  }
+  assert.equal(e.cycles, 1);
+  assert.deepEqual(e.items, [1, 2, 2, 2, 2, 1]);
+  assert.equal(f.capacity, 85);
+  const before = f.s.galaxy.credits;
+  for (let i = 0; i < 6; i++) upgradePip(f);
+  const g = reload(f);
+  assert.equal(g.s.expedition.rank, 5);
+  assert.equal(g.s.galaxy.credits, before - 120);
+  assert.equal(g.s.expedition.cleared, 1023);
+});
+
+import { trace } from "./src/genesis/expedition";
+test("V75 | all ten buried cores survive travel and only pay once", () => {
+  let f = new Flight();
+  f.s.expedition.enabled = true;
+  f.descend();
+  for (const [i, site] of surveySites.entries()) {
+    guide(f, i);
+    for (let j = 0; j < 4500 && (!f.arrived || j < 2) && !f.blocked; j++)
+      f.step(1 / 60, idle);
+    assert.ok(f.arrived, site.name);
+    for (let j = 0; j < 360; j++)
+      f.step(1 / 60, { ...idle, fire: !(f.s.expedition.cleared & (1 << i)) });
+    trace(f);
+    assert.ok(f.s.expedition.tracking, site.name);
+    const before = f.s.galaxy.credits;
+    for (let j = 0; j < 360; j++) {
+      f.step(1 / 60, { ...idle, fire: j > 35 && f.s.expedition.tracking });
+      if (i === 0 && j === 122) f = reload(f);
+    }
+    assert.ok(f.s.expedition.echoes & (1 << i), site.name);
+    assert.equal(f.s.galaxy.credits - before, i === 9 ? 300 : 30);
+    trace(f);
+    assert.ok(!f.s.expedition.tracking);
+  }
+  assert.equal(reload(f).s.expedition.echoes, 1023);
+});
+test("V75 | V70 checkpoint migration retains cargo and drone rank", () => {
+  const f = new Flight();
+  f.s.expedition.enabled = true;
+  f.s.expedition.rank = 3;
+  f.s.cargo[1] = 11;
+  const snapshot = JSON.parse(JSON.stringify(f.save()));
+  delete snapshot.state.expedition.echoes;
+  delete snapshot.state.expedition.tracking;
+  const g = new Flight(snapshot);
+  assert.equal(g.s.expedition.echoes, 0);
+  assert.equal(g.s.expedition.tracking, false);
+  assert.equal(g.s.expedition.rank, 3);
+  assert.equal(g.s.cargo[1], 11);
+});
+test("V75 | PIP can mine while the shield is damaged and resume repairs", () => {
+  const f = new Flight();
+  f.s.expedition.enabled = true;
+  f.descend();
+  guide(f, 2);
+  for (let j = 0; j < 4500 && !f.arrived && !f.blocked; j++)
+    f.step(1 / 60, idle);
+  f.s.shield = 58;
+  f.s.expedition.task = 2;
+  for (let j = 0; j < 260; j++) f.step(1 / 60, idle);
+  assert.ok(f.s.expedition.cleared & 4);
+  assert.ok(f.s.shield > 58);
+});

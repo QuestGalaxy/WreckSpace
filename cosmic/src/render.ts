@@ -629,7 +629,21 @@ export class View {
     )
       return;
     this.shadowCenter.copy(p);
-    this.sun.position.copy(p).add(new T.Vector3(38, 51, 21));
+    const honey = panoramic.value > 0.5 && biome.value > 9.5;
+    const dir = honey
+      ? new T.Vector3(
+          0.45,
+          Math.max(0.14, Math.sin(0.026 * time.value + 0.28)),
+          -0.8,
+        ).setLength(69)
+      : new T.Vector3(38, 51, 21);
+    const span = honey ? 57 : 32;
+    if (this.sun.right !== span) {
+      this.sun.left = this.sun.bottom = -span;
+      this.sun.right = this.sun.top = span;
+      this.sun.updateProjectionMatrix();
+    }
+    this.sun.position.copy(p).add(dir);
     this.sun.lookAt(p);
     this.sun.layers.set(1);
     this.sun.updateMatrixWorld();

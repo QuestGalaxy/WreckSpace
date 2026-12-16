@@ -634,3 +634,317 @@ dialog[data-kind="dock"]::backdrop {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+dialog[data-kind="atlas"] {
+  width: min(940px, 96vw);
+  padding: clamp(12px, 2vw, 24px);
+  background: radial-gradient(ellipse at 18% 30%, #20366b, #0a1232 68%);
+  border-color: #71dafa70;
+}
+dialog[data-kind="atlas"] h2 {
+  font-size: 1.35em;
+  margin: 0.16em 0 0.25em;
+}
+dialog[data-kind="atlas"] .rows {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.stargrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(212px, 1fr);
+  gap: 14px;
+  margin-top: 8px;
+}
+.orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 25% 20%, #04467877, transparent 50%),
+    radial-gradient(ellipse at 74% 78%, #5c298899, transparent 47%), #070f2a;
+  border: 1px solid #79d8ff44;
+}
+.orbit svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: min(46dvh, 370px);
+  touch-action: none;
+  stroke: none;
+  fill: none;
+}
+.orbit g {
+  cursor: pointer;
+}
+.orbit g:focus-visible circle {
+  stroke: white;
+}
+.orbit text {
+  font: 12px "Russo One";
+  paint-order: stroke;
+  stroke: #0c1135;
+  stroke-width: 3px;
+}
+.axes {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  display: flex;
+  gap: 3px;
+}
+.axes button {
+  padding: 0;
+  font-size: 1.18em;
+  background: #0c193cac;
+}
+.course {
+  align-self: center;
+  display: grid;
+  gap: 6px;
+}
+.course p,
+.facts {
+  font: 600 0.9em/1.4 system-ui;
+  color: #cedbff;
+  margin: 0 0 4px;
+}
+.course small {
+  font-size: 0.7em;
+}
+dialog[data-kind="atlas"] button {
+  font-size: 0.88em;
+  min-height: 40px;
+  padding: 6px;
+}
+#compass {
+  position: absolute;
+  pointer-events: none;
+  color: #ffec8a;
+  background: #130f3dcc;
+  border: 1px solid #ffeb7d99;
+  padding: 4px 10px;
+  border-radius: 18px;
+  transform: translate(-50%, -50%);
+  font: 700 11px system-ui;
+  white-space: nowrap;
+}
+@media (max-aspect-ratio: 1/1) {
+  .stargrid {
+    grid-template-columns: 1fr;
+  }
+  .orbit svg {
+    max-height: 34dvh;
+  }
+  .course {
+    gap: 5px;
+  }
+}
+@media (max-height: 445px) and (orientation: landscape) {
+  dialog[data-kind="atlas"] {
+    padding: 10px 14px;
+    max-height: 97dvh;
+  }
+  dialog[data-kind="atlas"] #sheet > h2 {
+    display: none;
+  }
+  .stargrid {
+    margin-top: 4px;
+  }
+  .course {
+    gap: 3px;
+  }
+  .course p {
+    margin: 0;
+  }
+  .orbit svg {
+    max-height: 59dvh;
+  }
+  dialog[data-kind="atlas"] button {
+    min-height: 36px;
+  }
+}
+
+dialog[data-kind="atlas"] .course .split {
+  grid-template-columns: 1fr 1fr;
+}
+.orbit text {
+  font-size: 14px;
+}
+dialog[data-kind="market"] .split {
+  grid-template-columns: repeat(3, 1fr);
+}
+dialog[data-kind="works"] {
+  width: min(94vw, 820px);
+}
+.district {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin: 10px 0;
+}
+.district button {
+  display: grid;
+  grid-template-columns: auto max-content;
+  text-align: left;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 12px;
+  font-size: 0.93em;
+}
+.district button:disabled {
+  opacity: 0.66;
+}
+.district span {
+  color: #ffe08b;
+  grid-area: 1/2;
+}
+.district small {
+  font: 500 0.89em system-ui;
+  letter-spacing: 0;
+  grid-column: 1/-1;
+  color: #c5e8ff;
+  text-transform: none;
+}
+@media (max-width: 570px) {
+  .district {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 445px) {
+  dialog[data-kind="works"] {
+    padding: 10px 14px;
+  }
+  .district button {
+    padding: 5px 9px;
+  }
+  .district {
+    gap: 5px;
+    margin: 6px 0;
+  }
+  dialog[data-kind="works"] .rows {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+#pip {
+  color: #83fff9;
+  border-color: #72ffddab;
+}
+dialog:is([data-kind="survey"], [data-kind="pip"]) {
+  width: min(94vw, 760px);
+  background:
+    radial-gradient(at 8% 10%, #123854, transparent 62%),
+    linear-gradient(125deg, #0d1840, #24194a);
+  max-height: 96dvh;
+}
+.zonegrid,
+.relics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.zonegrid button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 6px 12px;
+  background: #090f2d77;
+  border-color: #8cc9ff40;
+  font-size: 0.94em;
+  box-shadow: none;
+}
+.zonegrid i {
+  width: 19px;
+  height: 19px;
+  background: var(--tone);
+  box-shadow:
+    inset -4px -4px #16093850,
+    0 0 14px color-mix(in srgb, var(--tone) 55%, transparent);
+  transform: rotate(30deg) skew(-7deg);
+  border: 1px solid #ffffff80;
+  border-radius: 4px;
+}
+.zonegrid em {
+  margin-left: auto;
+  color: #ffe788;
+  font: 600 0.9em system-ui;
+}
+.zonegrid small,
+.relics small {
+  display: block;
+  font: 500 0.83em system-ui;
+  letter-spacing: 0.03em;
+  color: #b1c9ef;
+  text-transform: none;
+}
+.relics {
+  grid-template-columns: repeat(3, 1fr);
+}
+.relics div {
+  padding: 10px;
+  background: #040e2b85;
+  border-radius: 8px;
+}
+.relics small {
+  margin-bottom: 5px;
+  color: #98ffff;
+}
+.relics div:nth-child(2) small {
+  color: #beff91;
+}
+.relics div:nth-child(4) small {
+  color: #faaaff;
+}
+.relics div:nth-child(5) small {
+  color: #ffdd66;
+}
+.relics div:nth-child(6) small {
+  color: #ff88ac;
+}
+dialog:is([data-kind="survey"], [data-kind="pip"]) .rows {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-height: 480px) {
+  dialog:is([data-kind="survey"], [data-kind="pip"]) {
+    padding: 10px 15px;
+  }
+  dialog:is([data-kind="survey"], [data-kind="pip"]) h2 {
+    font-size: 1.2em;
+    margin: 4px 0 7px;
+  }
+  .zonegrid button {
+    padding: 4px 10px;
+    min-height: 40px;
+  }
+  .relics div {
+    padding: 5px 9px;
+  }
+  dialog[data-kind="pip"] p {
+    margin: 4px 0;
+  }
+}
+@media (max-width: 545px) {
+  .zonegrid {
+    grid-template-columns: 1fr;
+  }
+  .relics {
+    grid-template-columns: 1fr 1fr;
+  }
+  dialog:is([data-kind="survey"], [data-kind="pip"]) .rows {
+    grid-template-columns: 1fr 1fr;
+  }
+  nav {
+    gap: 3px;
+  }
+  nav button {
+    min-width: 32px;
+    min-height: 32px;
+    width: 32px;
+    height: 32px;
+  }
+  #aim {
+    top: calc(var(--y) + 46px);
+    width: 90vw;
+  }
+}

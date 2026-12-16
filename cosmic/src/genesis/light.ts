@@ -112,9 +112,9 @@ export const atmosphere = `
      sky+=vec3(.23,.15,.47)*exp(-abs(ray.y+.09)*13.);
      if(biome==19.)sky*=vec3(.66,.54,.85);
      if(biome==20.){
-       vec3 loc=cameraPosition-vec3(1450.,-3520.,-3060.);
-       float alt=length(loc)-3200.;
-       float band=dot(normalize(loc),ray)+sqrt(max(0.,1.-pow(3200./max(3200.,length(loc)),2.)));
+       vec3 loc=cameraPosition-vec3(1450.,-320.-planetSize,-3060.);
+       float alt=length(loc)-planetSize;
+       float band=dot(normalize(loc),ray)+sqrt(max(0.,1.-pow(planetSize/max(planetSize,length(loc)),2.)));
        float halo=exp(-abs(band)*21.);
        float high=smoothstep(280.,850.,alt);
        sky=mix(sky,sky*vec3(.21,.27,.55),high);
@@ -122,7 +122,12 @@ export const atmosphere = `
        float sdist=length(ray-normalize(vec3(.05,.029,-1.)));
        sky+=vec3(1.,.57,.21)*(exp(-sdist*9.)+1.-smoothstep(.045,.048,sdist))*(1.-high*.76);
      }
-     if(biome==11.) sky=mix(sky,vec3(.77,.62,.91)+vec3(.27,.16,.0)*glow,.68);
+     if(biome==11.){
+ float dawn=distance(ray,normalize(vec3(-.83,.15,-.5)));
+ float sunbeam=exp(-dawn*3.);
+ sky=mix(vec3(1.,.72,.56),vec3(.15,.49,1.),smoothstep(-.03,.39,ray.y)) +vec3(1.,.42,.07)*(sunbeam+1.-smoothstep(.05,.055,dawn));
+ sky+=vec3(.7,.52,.51)*smoothstep(.48,.77,field)*.45;sky*=mix(vec3(.09,.15,.41),vec3(1.),smoothstep(-.18,.35,sin(.026*time+.28)));
+ }
      if(biome==12.)sky=sky*vec3(.44,.59,.97)+vec3(.06,.1,.2);
 
    }
@@ -396,12 +401,12 @@ export const surface = `
      float mist=smoothstep(80.,340.,dist);
      paint=mix(paint,vec3(.19,.24,.86),.39*mist);
      if(biome==20.&&dist>175.){
-       vec3 radial=normalize(w-vec3(1450.,-3520.,-3060.));
-       float horizon=pow(1.-clamp(dot(radial,E),0.,1.),4.)*(1.-smoothstep(3320.,3460.,distance(w,vec3(1450.,-3520.,-3060.))));
+       vec3 radial=normalize(w-vec3(1450.,-320.-planetSize,-3060.));
+       float horizon=pow(1.-clamp(dot(radial,E),0.,1.),4.)*(1.-smoothstep(planetSize+120.,planetSize+260.,distance(w,vec3(1450.,-320.-planetSize,-3060.))));
        vec3 land=albedo*(.48+.54*max(0.,N.y)+.32*sunlit)*(.47+.53*ao)+.075*env;
        float coast=step(.24,albedo.g)*step(.15,albedo.b)*step(albedo.r,.16);
        land+=coast*vec3(.03,.22,.26)*(.55+.35*shimmer);
-       paint=mix(paint,land,smoothstep(175.,520.,dist)*.84*(1.-smoothstep(3360.,3550.,distance(w,vec3(1450.,-3520.,-3060.)))));
+       paint=mix(paint,land,smoothstep(175.,520.,dist)*.84*(1.-smoothstep(planetSize+160.,planetSize+350.,distance(w,vec3(1450.,-320.-planetSize,-3060.)))));
        paint=mix(paint,vec3(.35,.77,1.),.6*horizon);
        paint+=vec3(.08,.25,.37)*horizon;
      }
@@ -430,6 +435,45 @@ export const surface = `
      vec3 reflection=mix(vec3(.07,.51,.88),vec3(1.,.47,.14),smoothstep(-.35,.54,ref.y));
      paint+=reflection*(.21*rim+.15*bevel+.24*gloss);
    }
-   gl_FragColor=vec4(paint,1.);
+   if(planetSize>10000.&&biome==12.&&dist>14.){
+     float pool=step(albedo.r,.075)*step(.38,albedo.g)*step(.23,albedo.b)*step(.72,N.y);
+     float wave=.55*sin(w.x*1.6+w.z*3.2+time*2.+sin(w.x*3.+time))+.45*cos(w.z*2.9-w.x*1.7+time);
+     vec3 waterColor=mix(vec3(.014,.14,.29),vec3(.09,.83,.87),.27+.29*rim+.12*wave);
+     waterColor+=vec3(.14,.29,.43)*pow(.5+.5*wave,8.);
+     float across=dot(w-vec3(1806.,-146.,-2890.),vec3(.43,0.,-.903));
+     waterColor+=mix(vec3(.04,.34,.46),vec3(.36,.074,.31),smoothstep(-3.,3.,across))*(.45+wave*.3);
+     paint=mix(paint*.88,waterColor,pool);
+     paint=mix(paint,vec3(.16,.33,.67),.74*smoothstep(58.,185.,dist));
+   }
+   if(biome==11. && dist>15.){
+ float leaf=step(.31,albedo.g)*step(albedo.b,.14)*step(albedo.r,.68);
+ float bark=step(.19,albedo.r)*step(albedo.g,.12)*step(albedo.b,.05);
+ float wave=sin(w.z*.39+w.x*.22)+.44*sin(w.x*2.+w.y*2.);
+ float key=max(0.,dot(N,normalize(vec3(-.69,.82,.32))));
+ float lit=clamp(.32+.41*key+.24*ao+.10*wave-.19*shadow,0.,1.);
+ vec3 autumn=mix(vec3(.32,.14,.12),vec3(.99,.58,.028),smoothstep(.05,.69,lit));
+ autumn=mix(autumn,vec3(1.3,1.,.16),smoothstep(.56,.94,lit));
+ paint=mix(paint,autumn*(.62+.46*ao),leaf);
+ if(albedo.b>.83&&albedo.r<.08&&albedo.g<.5)paint=albedo*.87+vec3(.09,.22,.25)*ao;
+ float grain=sin(3.2*w.x+2.8*w.z+sin(w.y*.48));
+ paint=mix(paint,mix(vec3(.12,.048,.13),vec3(.84,.38,.085),lit*lit)*(.96+.12*grain),bark);
+ float hazeG=smoothstep(55.,198.,dist);
+ if(dist>140.)paint=mix(paint,vec3(.45,.54,.85),.6);
+ if(w.y< -159.&&albedo.b>.22&&albedo.g>.4&&albedo.r<.08)paint=vec3(.04,.58,.69)+.09*wave+vec3(.16,.24,.16)*pow(.5+.5*sin(w.z*2.+sin(w.x*1.4+time)+time*2.),5.);
+
+ float sunG=exp(-length(normalize(-eye)-normalize(vec3(-.83,.15,-.5)))*2.7);
+ paint+=vec3(1.,.5,.072)*sunG*(.32+key*.62);
+ paint=mix(paint,mix(vec3(.49,.69,1.),vec3(1.,.72,.52),sunG),hazeG);
+ vec3 rayG=normalize(-eye);
+ float beam=pow(.5+.5*sin(rayG.x*52.-rayG.y*38.+sin(rayG.x*13.+time*.1)),8.);
+ paint+=vec3(.9,.49,.08)*beam*sunG*.4*smoothstep(29.,96.,dist);
+ paint*=mix(vec3(.48,.48,.76),vec3(1.),day);
+
+ }
+ if(blast.w>.08&&planetSize>10000.&&radius<10.&&dist>16.){
+    float crack=abs(sin(6.*atan(delta.z+.001,delta.x+.001)+.89*sin(radius*2.4)+delta.y));
+    paint+=vec3(1.,.47,.04)*blast.w*exp(-radius*.34)*exp(-crack*15.);
+ }
+ gl_FragColor=vec4(paint,1.);
    return;
  }`;

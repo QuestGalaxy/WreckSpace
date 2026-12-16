@@ -2,7 +2,7 @@ import { localSite, tints, sites as fieldSites } from "./expedition";
 import { motes as crownEffects } from "./crown";
 import { occurrence } from "./galaxy";
 import { ambience } from "./ambient";
-import { biome } from "../render";
+import { biome, planetSize } from "../render";
 import { makeLightGrid } from "./radiance";
 import { airframe } from "./ship";
 import { Euler, Vector3 as V, Quaternion, MathUtils } from "three";
@@ -30,6 +30,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 type Chip = { p: V; v: V; m: M; r: number; life: number; spin: number };
 export function createScene(f: Flight) {
   panoramic.value = 1;
+  planetSize.value = f.s.expedition.reborn ? 16000 : 3200;
   const view = new View(),
     camera = view.camera,
     canvas = view.renderer.domElement;
@@ -163,7 +164,7 @@ export function createScene(f: Flight) {
     view.sparks.material.uniforms.origin.value.copy(p);
     view.sparks.material.uniforms.power.value = big ? 2.1 : 1.12;
     fracture(big);
-    if (big && s >= 3) slow = 0.58;
+    if (big && (s >= 3 || f.s.expedition.reborn)) slow = 0.58;
     if (
       cells.some(
         (c) =>
@@ -181,7 +182,10 @@ export function createScene(f: Flight) {
     const crystal = cells.some((c) => ["ice", "aqua", "pink"].includes(c.m));
     if (crystal) note(1210, 1950, 0.22, 0.042, "sine");
     else if (s > 2) note(105, 29, 0.29, 0.08, "triangle");
-    const count = Math.min(big ? 190 : 75, cells.length * 4 + 7);
+    const count = Math.min(
+      big ? (f.s.expedition.reborn ? 330 : 190) : 75,
+      cells.length * 4 + 7,
+    );
     for (let i = 0; i < count; i++) {
       const v = new V().randomDirection();
       const a = cells[i % cells.length];
@@ -289,7 +293,9 @@ export function createScene(f: Flight) {
         : 0;
     frontierLight.value.set(
       Math.max(
-        eclipse,
+        s.expedition.storm === 10
+          ? Math.sin((Math.PI * Math.max(0, (s.clock % 54) - 17)) / 37)
+          : eclipse,
         weather(p.z) *
           (1 - MathUtils.smoothstep(Math.hypot(p.x, p.y), 115, 550)),
       ),
@@ -338,14 +344,15 @@ export function createScene(f: Flight) {
       .premultiply(follow);
     const roll = new Quaternion().setFromAxisAngle(new V(1, 0, 0), -0.107);
     const d =
-      camera.aspect < 1
+      (s.expedition.reborn ? 1.15 : 1) *
+      (camera.aspect < 1
         ? 13.4
         : MathUtils.clamp(
             (10.55 * 0.84) /
               (Math.tan((baseFov * Math.PI) / 360) * camera.aspect),
             9.6,
             14.7,
-          );
+          ));
     const pull =
       !reduced.matches && s.done[4] === 16 && f.departure > 0
         ? Math.sin((Math.PI * f.departure) / 3)
@@ -525,6 +532,7 @@ export function createScene(f: Flight) {
         }
         e.p.addScaledVector(e.v, dt);
         const engine = group === trail;
+        if (!engine && s.expedition.reborn && s.crown.tour) e.v.y -= dt * 12;
         const size = e.r * Math.min(1, e.life * (engine ? 3 : 2));
         if (engine || e.m === "amber" || e.m === "aqua") {
           view.cubes.addOne(e.p, e.m, size, e.spin * t);

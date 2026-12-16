@@ -124,7 +124,7 @@ export function cleaveCore(b: Body, removed: import("../vox").Cell[]) {
       removed.push(b.erase(k)!);
 }
 const kinds = ["wing", "crawler", "worm", "whale", "guard", "golem"] as const;
-function fauna(k: number) {
+export function fauna(k: number) {
   const b = new Body(new V(), [0.19, 0.27, 0.19, 1.28, 0.34, 0.66][k]);
   if (k === 0 || k === 4) {
     b.box(0, 0, -2, 1, 1, 5, "night");
@@ -172,6 +172,82 @@ function fauna(k: number) {
   }
   return b;
 }
+export const speciesName = (id: number) => {
+  const i = Math.floor(id / 6),
+    k = id % 6;
+  return [
+    i === 1 ? "Honey worker" : "Crystal butterfly",
+    "Golden grazer",
+    "Prism worm",
+    i === 8 ? "Ember dragon" : i === 3 ? "Deep leviathan" : "Sky whale",
+    "Void hunter",
+    "Living mountain",
+  ][k];
+};
+export function variant(k: number, i: number) {
+  const b = fauna(k);
+  if (k === 3 && i === 8) {
+    for (let n = -9; n < 9; n++)
+      for (const d of [-1, 1]) {
+        b.box(d * 4, 2, n, 1, 2, 1, "orange");
+        for (let a = 0; a < 7 - Math.abs(n) * 0.7; a++)
+          b.put(d * (5 + a), a, n, "ruby");
+      }
+  }
+  if (k === 1 && i === 1) {
+    b.box(-1, 0, -5, 3, 4, 3, "wood");
+    for (const d of [-1, 1]) b.box(d, 4, -5, 1, 3, 1, "gold");
+  }
+  if (k === 3 && i === 3)
+    for (let n = 0; n < 9; n++)
+      for (const d of [-1, 1])
+        b.box(d * (2 + (n % 3)), -n, 4 + n, 1, 2, 2, "mint");
+  if (k === 0 && i === 1) {
+    const bee = new Body(new V(), 0.145);
+    for (let z = -4; z <= 5; z++)
+      for (let x = -3; x <= 3; x++)
+        for (let y = -3; y <= 3; y++) {
+          if (x * x + y * y + z * z * 0.28 < 11)
+            bee.put(x, y, z, z === -1 || z === 2 || z === 3 ? "night" : "gold");
+        }
+    for (const d of [-1, 1]) {
+      bee.box(d * 2, 0, -5, 1, 2, 1, "night");
+      bee.put(d * 2, 1, -6, "jet");
+      bee.box(d, 3, -3, 1, 2, 1, "wood");
+      bee.put(d * 2, 5, -3, "night");
+      for (let j = 1; j <= 5; j++) {
+        bee.box(
+          d * (j + 1),
+          2 + Math.floor(j * 0.52),
+          -1,
+          1,
+          1,
+          j === 5 ? 2 : 4,
+          "ice",
+        );
+        bee.put(d * (j + 1), 2 + Math.floor(j * 0.52), -2, "jet");
+      }
+      for (let j = -2; j <= 2; j += 2) bee.put(d * 2, -3, j, "wood");
+    }
+    bee.put(0, 0, 6, "night");
+    return bee;
+  }
+  const color: M[] = [
+    "amber",
+    "gold",
+    "aqua",
+    "ice",
+    "hot",
+    "white",
+    "pink",
+    "mint",
+    "orange",
+    "nova",
+  ];
+  for (const c of b.cells.values())
+    if ((c.z + 2 * c.y + i) % 5 === 0 && c.m !== "night") c.m = color[i];
+  return b;
+}
 export class Wildlife {
   current = -1;
   alarm = 0;
@@ -199,19 +275,22 @@ export class Wildlife {
       13 + Math.cos(t * 0.64) * 6,
     );
 
-    for (let j = 0; j < 9; j++) {
+    for (let j = 0; j < (eco.reborn ? 12 : 9); j++) {
       const hunter = eco.expanded && j === 7 && eco.predators >= 2;
-      const k = hunter
-        ? 4
-        : j === 8
-          ? 3
-          : j < 5
-            ? group === 3 || group === 5
-              ? j
-                ? 0
-                : group
-              : group
-            : j % 3;
+      const k =
+        j >= 9
+          ? [1, 4, 5][j - 9]
+          : hunter
+            ? 4
+            : j === 8
+              ? 3
+              : j < 5
+                ? group === 3 || group === 5
+                  ? j
+                    ? 0
+                    : group
+                  : group
+                : j % 3;
       const id = "exp/wild/" + i + "/" + kinds[k] + j;
       if (f.changes.has(id)) continue;
       if (eco.expanded) {
@@ -230,7 +309,7 @@ export class Wildlife {
       }
       let b = f.bodies.get(id);
       if (!b) {
-        b = fauna(k);
+        b = eco.reborn ? variant(k, i) : fauna(k);
         f.bodies.set(id, b);
       }
       const a = t * (k === 3 ? 0.084 : 0.54) + j * 2.39,
@@ -247,7 +326,7 @@ export class Wildlife {
         z = 4 + 3 * Math.sin(a);
         y = -5 + 6 * Math.cos(a * 0.6);
       } else if (k === 5) {
-        x = -16;
+        x = j === 11 ? -32 : -16;
         y = -6 + (alert ? 5 : 0);
         z = 6 + (alert ? 6 : 0);
       } else if (k === 4) {
@@ -257,6 +336,16 @@ export class Wildlife {
         y += 10;
         x += side * 8;
       }
+      if (eco.reborn && i === 1 && k === 3) {
+        x = 37 * Math.sin(t * 0.084 - 0.63);
+        y = 7 + Math.sin(t * 0.25) * 2;
+        z = -33 + 5 * Math.sin(t * 0.15);
+      }
+      if (eco.reborn && i === 1 && k === 0 && !alert) {
+        x = side * (9 + 5 * Math.sin(a));
+        y = 2 + Math.sin(a * 2) * 5;
+        z = 25 + Math.cos(a) * 12;
+      }
       const dest = local(site, x, y, z);
       if (k === 1 || k === 2) {
         const wall = f.bodies.get(
@@ -265,6 +354,20 @@ export class Wildlife {
         const dir = new V(side, 0, 0).applyQuaternion(site.q);
         const hit = wall?.ray(local(site, 0, y + (alert ? 2 : 0), z), dir, 45);
         if (hit) dest.copy(hit.point).addScaledVector(dir, -0.67);
+      }
+      if (eco.reborn) {
+        const species = i * 6 + k;
+        if (
+          !eco.species.includes(species) &&
+          dest.distanceToSquared(f.p) < (eco.perks ? 62 : 42) ** 2 &&
+          eco.assist
+        ) {
+          eco.species.push(species);
+          f.s.galaxy.credits += 3;
+          f.dirty = true;
+        }
+        if (eco.storm >= 0 && [0, 5, 6].includes(eco.storm) && k === 0)
+          dest.y -= 4;
       }
       if (hunter) dest.lerp(preySpot, 0.75 + 0.18 * Math.sin(t * 0.61));
       if (
@@ -282,7 +385,13 @@ export class Wildlife {
         .multiply(
           new Quaternion().setFromAxisAngle(
             up,
-            k === 3 ? -a - Math.PI * 0.5 : k === 5 ? 0 : a,
+            k === 3
+              ? eco.reborn && i === 1
+                ? -1.57 + 0.35 * Math.sin(t * 0.4)
+                : -a - Math.PI * 0.5
+              : k === 5
+                ? 0
+                : a,
           ),
         );
       b.q.multiply(
@@ -308,6 +417,11 @@ export function atmosphere(f: Flight, view: View, t: number) {
       view.cubes.addOne(w, "aqua", 0.31, t * 0.17, 0.8, 0.61);
     }
   }
+  if (
+    f.s.expedition.reborn &&
+    f.p.distanceToSquared(new V(1582, -146, -2688)) < 155 ** 2
+  )
+    return;
   const high = view.ultra && view.quality < 2;
   const hub = new V(1450, 0, -3060);
   // Distant banks of wind-driven voxel clouds in planet coordinates.

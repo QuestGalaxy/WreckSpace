@@ -1,7 +1,18 @@
+import { examine } from "./specimen";
+import { speciesName } from "./reborn";
+import {
+  records,
+  setCourse,
+  nextPages,
+  badges,
+  thresholds,
+  weatherNames,
+} from "./journal";
+import { provinces } from "./continents";
 import {
   orbitPlanet,
   known,
-  mystery,
+  signalsFor,
   investigate,
   interact,
   objective,
@@ -51,7 +62,7 @@ if (slot === null && query.has("resume")) {
   try {
     slot =
       localStorage.getItem(recentSlot) ??
-      (localStorage.getItem("wreckspace.universe.genesis.v1") ? null : "11");
+      (localStorage.getItem("wreckspace.universe.genesis.v1") ? null : "12");
   } catch {}
 }
 const alternate =
@@ -64,7 +75,8 @@ const alternate =
   slot === "8" ||
   slot === "9" ||
   slot === "10" ||
-  slot === "11";
+  slot === "11" ||
+  slot === "12";
 const saveKey =
   "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
@@ -90,6 +102,21 @@ if ((slot === "9" || slot === "10" || slot === "11") && !previous) {
   f.orient();
   f.animate(0);
 }
+if (slot === "12" && !previous) {
+  ex.reborn = ex.enabled = ex.expanded = true;
+  f.descend();
+  ex.target = 1;
+  f.p.copy(zones[1].stop);
+  f.p.y += 3;
+  s.auto = false;
+  s.yaw = 0.34;
+  s.pitch = -Math.atan2(7, 58);
+  f.orient();
+  f.animate(0);
+  f.navigate();
+}
+const mystery = signalsFor(f);
+document.body.classList.toggle("reborn", ex.reborn);
 if (slot === "8" && !previous) f.descend();
 const { draw, view, canvas, profile, orbit, timeScale } = createScene(f);
 const input = { ...idle },
@@ -141,7 +168,11 @@ function reset() {
     .querySelectorAll(".active")
     .forEach((e) => e.classList.remove("active"));
 }
+let disposeModel: (() => void) | undefined,
+  specimen = 0;
 function resume() {
+  disposeModel?.();
+  disposeModel = undefined;
   if (conflict) {
     location.reload();
     return;
@@ -216,6 +247,10 @@ function cruise() {
 function follow() {
   if (s.crown.tour) {
     if (ex.enabled) {
+      if (ex.trackingPage >= 0) {
+        setCourse(f, ex.trackingPage);
+        return;
+      }
       if (ex.signal >= 0) {
         investigate(f);
         return;
@@ -230,6 +265,8 @@ function follow() {
   else f.track(s.target);
 }
 function open(kind: string) {
+  disposeModel?.();
+  disposeModel = undefined;
   reset();
   save();
   active = false;
@@ -258,6 +295,7 @@ function open(kind: string) {
     actions =
       button("back", "Resume flight", true) +
       '<div class="split">' +
+      (ex.reborn ? button("photo", "Photo mode") : "") +
       button("map", "Navigation") +
       button("guide", "Controls") +
       button("sound", muted ? "Sound off" : "Sound on") +
@@ -282,8 +320,96 @@ function open(kind: string) {
   } else if (kind === "guide") {
     title = "Flight controls";
     body =
-      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>P opens PIP-01 and surface routes. R parks the ship. Q toggles autopilot. A opens the galaxy chart. C toggles free cruise. Brake to stop cruise. Hold boost in deep space to charge warp. Choose Honeycore and Descend to reach Crown Valley. Jump to a system or fly there. Enter the glowing ring for credits and trade near the port. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
+      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>P opens PIP-01 and surface routes. In Photo mode tap anywhere or press Esc to exit. R parks the ship. Q toggles autopilot. A opens the galaxy chart. C toggles free cruise. Brake to stop cruise. Hold boost in deep space to charge warp. Choose Honeycore and Descend to reach Crown Valley. Jump to a system or fly there. Enter the glowing ring for credits and trade near the port. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
     actions = back;
+  } else if (kind === "specimen") {
+    title = speciesName(specimen);
+    sub =
+      zones[Math.floor(specimen / 6)].name +
+      " · " +
+      ex.species.length +
+      " / 60";
+    body =
+      '<canvas id="model" aria-label="Rotate specimen with drag or arrow keys" tabindex="0"></canvas><p>Drag or use arrow keys to rotate</p>';
+    actions = button("journal", "Back to journal", true) + back;
+  } else if (kind === "journal") {
+    title = "Explorer’s journal";
+    sub =
+      "Honeycore  /  Rank " +
+      (1 + ex.perks) +
+      "  ·  " +
+      ex.pages.length +
+      " of 100";
+    const perk = badges[ex.perks];
+    body =
+      '<div class="book"><div class="meter"><i style="width:' +
+      ex.pages.length +
+      '%"></i></div><p>' +
+      (perk
+        ? "Next · " +
+          perk +
+          " at " +
+          thresholds[ex.perks] +
+          (ex.perks ? " discoveries" : " discovery")
+        : "Research complete") +
+      " · " +
+      ex.species.length +
+      " / 60 variants · " +
+      ex.weatherCount +
+      " encounters</p>" +
+      "<p>Follow a signal or fly there yourself. Stay within 79 m below 12 m/s for two seconds to record it.</p>" +
+      '<div class="zonegrid">' +
+      nextPages(f)
+        .map((r) =>
+          button(
+            "page" + r.id,
+            provinces[r.zone] + " · " + range(r.p.distanceTo(f.p)),
+            r.id === ex.trackingPage,
+          ),
+        )
+        .join("") +
+      "</div>" +
+      (ex.perks
+        ? "<p>Equipped · " + badges.slice(0, ex.perks).join(" · ") + "</p>"
+        : "") +
+      (ex.storm >= 0
+        ? "<p>Nearby · " +
+          weatherNames[ex.storm] +
+          " · Approach the center for boost and 18 CR</p>"
+        : "") +
+      (ex.species.length
+        ? '<details><summary>Wildlife · Inspect models</summary><div class="zonegrid">' +
+          ex.species
+            .map((id) =>
+              button(
+                "model" + id,
+                speciesName(id) + " · " + zones[Math.floor(id / 6)].name,
+              ),
+            )
+            .join("") +
+          "</div></details>"
+        : "") +
+      (ex.pages.length
+        ? "<details><summary>Discovered landmarks</summary>" +
+          ex.pages
+            .slice()
+            .reverse()
+            .map(
+              (i) =>
+                "<p>" +
+                records[i].name +
+                " · " +
+                provinces[records[i].zone] +
+                "</p>",
+            )
+            .join("") +
+          "</details>"
+        : "") +
+      "</div>";
+    actions =
+      (ex.trackingPage >= 0 ? button("clearPage", "Clear signal") : "") +
+      button("pip", "PIP-01") +
+      back;
   } else if (kind === "wild") {
     title = "Wild signals";
     sub =
@@ -410,11 +536,14 @@ function open(kind: string) {
           )
           .join("") +
         "</div><p>Recovery radius " +
-        (103 + ex.rank * 12 + ex.items[3] * 10) +
+        (103 + (ex.perks ? 25 : 0) + ex.rank * 12 + ex.items[3] * 10) +
         " m · Repair " +
         (0.45 + ex.rank * 0.45 + ex.items[4] * 0.25).toFixed(1) +
         "/s</p>";
       actions =
+        (ex.reborn && s.crown.tour
+          ? button("journal", "Explorer’s journal", true)
+          : "") +
         (ex.expanded && s.crown.tour
           ? button("wild", "Wild signals", true)
           : button("scan", "Scan", true)) +
@@ -614,6 +743,12 @@ function open(kind: string) {
     '<div class="rows">' +
     actions +
     "</div>";
+  if (kind === "specimen")
+    disposeModel = examine(
+      $("model") as HTMLCanvasElement,
+      view.renderer,
+      specimen,
+    );
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
   panel
@@ -629,6 +764,34 @@ panel.onclick = (e) => {
     .closest("[data-act]")
     ?.getAttribute("data-act");
   if (!id) return;
+  if (id.startsWith("model")) {
+    specimen = Number(id.slice(5));
+    open("specimen");
+    return;
+  }
+  if (id === "journal") {
+    open("journal");
+    return;
+  }
+  if (id === "photo") {
+    panel.close();
+    draw(0);
+    $("exitPhoto").hidden = false;
+    $("exitPhoto").focus();
+    return;
+  }
+  if (id === "clearPage") {
+    ex.trackingPage = -1;
+    ex.path = [];
+    brakeNow();
+    resume();
+    return;
+  }
+  if (id.startsWith("page")) {
+    setCourse(f, Number(id.slice(4)));
+    resume();
+    return;
+  }
   if (id === "orbitPlanet") {
     orbitPlanet(f);
     resume();
@@ -828,6 +991,22 @@ function park() {
   notice(ex.parked ? "Parked  ·  Steer to launch" : "Free flight");
 }
 function action() {
+  if (
+    ex.trackingPage < 0 &&
+    ex.lastPage >= 0 &&
+    s.crown.tour &&
+    !s.auto &&
+    ex.signal < 0 &&
+    f.p.distanceToSquared(records[ex.lastPage].p) < 160 ** 2
+  ) {
+    open("journal");
+    return;
+  }
+  if (ex.trackingPage >= 0) {
+    if (s.auto) open("journal");
+    else setCourse(f, ex.trackingPage);
+    return;
+  }
   if (s.crown.tour && ex.orbiting) {
     open("wild");
     return;
@@ -925,7 +1104,15 @@ function brakeNow() {
   f.speed = Math.min(0, f.speed);
   f.dirty = true;
 }
+$("exitPhoto").onclick = () => {
+  $("exitPhoto").hidden = true;
+  open("pause");
+};
 addEventListener("keydown", (e) => {
+  if (!$("exitPhoto").hidden && e.code === "Escape") {
+    $("exitPhoto").click();
+    return;
+  }
   if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
   if (e.repeat) return;
@@ -1462,7 +1649,10 @@ function hud() {
               : "Wild signals",
       );
     }
-    if (!s.auto && (m || (ex.lastDiscovery < 0 && !ready && d > 55))) {
+    if (
+      !s.auto &&
+      (m || (ex.lastDiscovery < 0 && !ready && d > (ex.reborn ? 82 : 55)))
+    ) {
       const delta = (m?.p ?? z.p)
         .clone()
         .sub(view.camera.position)
@@ -1480,6 +1670,41 @@ function hud() {
           (xx > 0.7 ? " ›" : ""),
       );
     }
+  }
+  const lastPage = records[ex.lastPage];
+  if (
+    lastPage &&
+    s.crown.tour &&
+    !s.auto &&
+    ex.signal < 0 &&
+    f.p.distanceToSquared(lastPage.p) < 160 ** 2
+  ) {
+    compass.hidden = true;
+    set("place", provinces[lastPage.zone].toUpperCase() + " / SURVEY COMPLETE");
+    set("goal", lastPage.name + " mapped");
+    set(
+      "info",
+      ex.pages.length + " / 100 · Find the next signal in your journal",
+    );
+    set("action", "Journal");
+  }
+  const page = records[ex.trackingPage];
+  if (page && s.crown.tour) {
+    compass.hidden = true;
+    const d = page.p.distanceTo(f.p);
+    set("place", provinces[page.zone].toUpperCase() + "  /  FIELD SURVEY");
+    set("goal", d < 120 ? page.name : "Uncharted signal · " + range(d));
+    set(
+      "info",
+      ex.reading
+        ? "Scanning · " + Math.floor(50 * ex.reading) + "%"
+        : d < 79
+          ? "Slow to 12 m/s to scan"
+          : s.auto
+            ? "Steer to take control"
+            : "Approach within 79 m",
+    );
+    set("action", s.auto ? "Journal" : "Follow signal");
   }
   const aim = new V();
   if (
@@ -1539,7 +1764,15 @@ function frame(now: number) {
   if (s.clock - lastSave >= 5 || (!failed && f.dirty && !s.crown.chain.length))
     save();
   hum(f.speed);
-  score(s.visited ? 1 : 3);
+  if (ex.reborn && s.crown.tour) {
+    const district = records[ex.trackingPage] ?? records[ex.lastPage];
+    score(
+      district && f.p.distanceToSquared(district.p) < 700 ** 2
+        ? district.zone + 10
+        : ex.target,
+      ex.storm === 3 || ex.storm === 8,
+    );
+  } else score(s.visited ? 1 : 3);
   draw(simulationDelta, false, dt);
   hud();
 }
@@ -1549,12 +1782,14 @@ view.renderer.compile(view.scene, view.camera);
 play.disabled = false;
 play.textContent = previous
   ? "Continue"
-  : ex.launch
-    ? "Open hangar"
-    : s.crown.tour
-      ? "Descend to Honeycore"
-      : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V79 ALPHA  ·  SAVE " + slot);
+  : ex.reborn
+    ? "Explore Golden Forest"
+    : ex.launch
+      ? "Open hangar"
+      : s.crown.tour
+        ? "Descend to Honeycore"
+        : "Start in Aurora";
+if (alternate) set("edition", "GENESIS  /  V85 ALPHA  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

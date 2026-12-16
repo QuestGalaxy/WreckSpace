@@ -78,9 +78,11 @@ export class Body {
       for (let j = y; j < y + h; j++)
         for (let l = z; l < z + d; l++) this.put(i, j, l, m);
   }
+  excavation?: number[];
   erase(k: number) {
     const a = this.cells.get(k);
     if (!a) return;
+    this.excavation?.push(k);
     this.cells.delete(k);
     this.chunks.get(this.chunk(a.x, a.y, a.z))!.delete(k);
     for (const i of [-1, 1])
@@ -152,27 +154,40 @@ export class Body {
           }
     return out;
   }
-  split(limit = 24) {
+  split(limit = 24, impact?: Cell[]) {
     const seen = new Set<number>(),
       groups: number[][] = [];
-    for (const k of this.cells.keys()) {
-      if (seen.has(k)) continue;
+    // Large rooted terrain only needs connectivity checks at the cut.
+    // Treat sections beyond the local fracture budget as anchored.
+    const starts = impact
+      ? impact.flatMap((c) => dirs.map((d) => key(c.x, c.y, c.z) + d))
+      : this.cells.keys();
+    const anchored = new Set<number>();
+    for (const k of starts) {
+      if (!this.cells.has(k) || seen.has(k)) continue;
+      let rooted = false;
       const queue = [k];
       seen.add(k);
-      for (let i = 0; i < queue.length; i++)
+      for (let i = 0; i < queue.length && !rooted; i++)
         for (const d of dirs) {
           const n = queue[i] + d;
+          if (impact && (queue.length > 2048 || anchored.has(n))) {
+            rooted = true;
+            break;
+          }
           if (this.cells.has(n) && !seen.has(n)) {
             seen.add(n);
             queue.push(n);
           }
         }
-      groups.push(queue);
+      if (rooted) {
+        for (const a of queue) anchored.add(a);
+      } else groups.push(queue);
     }
     groups.sort((a, b) => b.length - a.length);
     const pieces: Body[] = [],
       dust: Cell[] = [];
-    for (const g of groups.slice(1)) {
+    for (const g of groups.slice(impact && anchored.size ? 0 : 1)) {
       if (g.length < 10) {
         for (const k of g) dust.push(this.erase(k)!);
         continue;
@@ -205,7 +220,7 @@ export class Body {
       pieces.push(part);
     }
     // Keep chunk coordinates stable. Rotate the remnant about its own mass centre.
-    if (pieces.length && this.cells.size) {
+    if (!impact && pieces.length && this.cells.size) {
       this.pivot.set(0, 0, 0);
       for (const a of this.cells.values()) {
         this.pivot.x += a.x;

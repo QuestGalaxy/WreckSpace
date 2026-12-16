@@ -948,3 +948,56 @@ dialog:is([data-kind="survey"], [data-kind="wild"], [data-kind="pip"]) .rows {
     width: 90vw;
   }
 }
+.reborn #helm button:not(.active):not(#action) {
+  opacity: 0.64;
+  transition: opacity 0.25s;
+}
+.reborn #helm button:hover,
+.reborn #helm button:focus-visible {
+  opacity: 1;
+}
+.reborn #aim {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #1a0e3b99 23% 77%,
+    transparent
+  );
+  border: 0;
+}
+#exitPhoto {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  z-index: 10;
+}
+.book .meter {
+  background: #52669470;
+  height: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.book .meter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #70fbff, #ffda75);
+}
+.book summary {
+  cursor: pointer;
+  color: var(--mint);
+  padding: 8px;
+}
+#model {
+  position: static;
+  display: block;
+  max-width: 100%;
+  max-height: 38dvh;
+  margin: auto;
+  border-radius: 16px;
+  cursor: grab;
+}
+#model:active {
+  cursor: grabbing;
+}

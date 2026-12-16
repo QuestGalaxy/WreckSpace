@@ -1,4 +1,4 @@
-import { globeCenter } from "./horizon";
+import { centerOf } from "./continents";
 import { solve } from "./wilds";
 import { cleaveCore, secrets } from "./reborn";
 import {
@@ -186,6 +186,7 @@ export class Flight {
   descend(reset = true) {
     if (this.s.fault) return false;
     if (reset) {
+      this.s.expedition.trackingPage = -1;
       this.s.expedition.orbiting = false;
       this.s.expedition.lastDiscovery = -1;
       this.s.expedition.signal = -1;
@@ -289,6 +290,7 @@ export class Flight {
   }
   get capacity() {
     return (
+      (this.s.expedition.perks >= 2 ? 15 : 0) +
       this.s.expedition.items[0] * 5 +
       (this.s.level >= 5 ? 90 + this.s.cargoLevel * 10 : 80) +
       5 * this.s.crown.modules[0]
@@ -684,6 +686,16 @@ export class Flight {
     this.nearby = [];
     for (const [id, b] of this.bodies) {
       if (!b.cells.size) continue;
+      // The enlarged surface uses a local coordinate frame. Galaxy props
+      // otherwise cross the polar path and the outer research districts.
+      if (this.s.expedition.reborn) {
+        const local =
+          id.startsWith("exp/") ||
+          id.startsWith("land/") ||
+          id.startsWith("crown/") ||
+          id.startsWith("wild/");
+        if (!id.startsWith("part") && this.s.crown.tour !== local) continue;
+      }
       if (!this.changes.has(id) && traffic(id, b, t)) {
         if (id.startsWith("ray") || id.startsWith("whale")) {
           const near =
@@ -728,7 +740,9 @@ export class Flight {
           : id.startsWith("wild/")
             ? 870
             : id === "crown/planet" && this.s.expedition.expanded
-              ? 9300
+              ? this.s.expedition.reborn
+                ? 38000
+                : 9300
               : id.startsWith("exp/")
                 ? 940
                 : id.startsWith("crown/")
@@ -773,7 +787,9 @@ export class Flight {
   ray(p: V, d: V, r: number) {
     let closest: ReturnType<Body["ray"]>;
     for (const b of this.nearby) {
-      const reach = b.s * 52;
+      const reach =
+        b.s *
+        (this.s.expedition.reborn && (b.excavation || b.s === 1.36) ? 132 : 52);
       if (b.p.distanceToSquared(p) > (r + reach) ** 2) continue;
       const h = b.ray(p, d, r);
       if (h && (!closest || h.t < closest.t)) closest = h;
@@ -891,7 +907,7 @@ export class Flight {
     const { pieces, dust } =
       id === "crown/vein" && this.s.crown.chain.length
         ? { pieces: [], dust: [] }
-        : b.split(128);
+        : b.split(128, b.excavation ? removed : undefined);
     for (const part of pieces)
       if (part.cells.size > 5000) {
         part.v.multiplyScalar(12);
@@ -925,6 +941,15 @@ export class Flight {
       released ||
       id.startsWith("outcrop") ||
       pieces.some((a) => a.cells.size > 75);
+    if (
+      this.s.expedition.reborn &&
+      (id.startsWith("exp/") || id.startsWith("land/"))
+    )
+      for (const part of pieces) {
+        part.v.y -= Math.min(18, 3 + Math.sqrt(part.cells.size));
+        part.v.z += 4;
+        part.spin *= 1.7;
+      }
     if (id === "crown/vein")
       for (const part of pieces) {
         part.v.y -= 9;
@@ -1003,7 +1028,7 @@ export class Flight {
           ? "Honeycore  ·  Fault released"
           : "Breach  ·  Mass separated",
       );
-    this.changes.set(id, pack(b));
+    if (!b.excavation) this.changes.set(id, pack(b));
     this.navKey = "";
     this.dirty = true;
   }
@@ -1127,6 +1152,7 @@ export class Flight {
     this.cooldown =
       0.145 /
       (1 +
+        (this.s.expedition.perks >= 4 ? 0.28 : 0) +
         this.s.expedition.items[2] * 0.1 +
         Math.min(1, this.s.crown.modules[7] * 0.12));
   }
@@ -1168,7 +1194,7 @@ export class Flight {
         s.expedition.path.length < 42
       ) {
         a.addScaledVector(
-          globeCenter.clone().sub(this.p).normalize(),
+          centerOf(s.expedition.reborn).clone().sub(this.p).normalize(),
           1.04,
         ).normalize();
       }
@@ -1225,6 +1251,7 @@ export class Flight {
             (this.boostOn && !s.streak
               ? -10
               : 4 +
+                (s.expedition.perks >= 6 ? 9 : 0) +
                 s.expedition.items[1] +
                 mods[2] * 1.5 +
                 9 * weather(this.p.z)),
@@ -1253,16 +1280,24 @@ export class Flight {
                 Math.max(0, (this.p.distanceTo(this.approach) - 50) / 300),
               ) *
               (this.boostOn
-                ? 145 + this.charge ** 3 * (180 + s.expedition.items[5] * 45)
+                ? 145 +
+                  this.charge ** 3 *
+                    (180 +
+                      (s.expedition.perks >= 5 ? 100 : 0) +
+                      s.expedition.items[5] * 45)
                 : 78)
             : 0)
         : s.auto && s.crown.tour
-          ? s.expedition.orbiting
-            ? 305
-            : Math.min(
-                s.expedition.signal >= 0 ? 280 : 128,
-                17 + dist * (s.expedition.signal >= 0 ? 0.57 : 0.29),
-              )
+          ? s.expedition.trackingPage >= 0
+            ? Math.min(530, 16 + dist * 0.75)
+            : s.expedition.orbiting
+              ? s.expedition.reborn
+                ? 690
+                : 305
+              : Math.min(
+                  s.expedition.signal >= 0 ? 280 : 128,
+                  17 + dist * (s.expedition.signal >= 0 ? 0.57 : 0.29),
+                )
           : (this.boostOn ? 16 : 10) +
             (transit
               ? range * (this.boostOn ? 195 + this.charge ** 3 * 165 : 116)

@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V40.9
+# WreckSpace Universe · Genesis V41
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -17,6 +17,15 @@ Follow the initial course through Haven. Hold the crosshair or Space at each mar
 - E moves forward, S reverses, W boosts. Q toggles autopilot, A opens navigation and D activates the lower command. F1 opens controls. Esc pauses.
 - Progress lives in localStorage under wreckspace.universe.genesis.v1. A checkpoint bundles cargo, bank, ship, world edits, detached bodies and uncollected loot. A separate browser or PWA storage partition can have a separate save.
 - Pause and use Rescue if stranded. Rescue keeps cargo during this introductory campaign.
+
+## V41
+
+- Set Graphics to Mobile, High or Ultra in Pause. The renderer budgets 500, 1500 or 4000 impact fragments and adjusts resolution with frame time. A slower GPU can drop shadows and bloom.
+- Drag defaults to Aim. Choose Look to orbit the camera with a finger or mouse while keeping the current course. Release to recenter. Steering has three sensitivity options. Pilot assist helps brake near rocks and leads nearby patrols on taps.
+- Double tap the left or right edge of the stick or the corresponding arrow to dodge for 15 boost. A centered stick keeps autopilot engaged.
+- Follow the convoy through four giant ring systems. Watch for whales, passing comets and meteor strikes. Shoot the exposed amber at impact sites. At a distress call, tap both pink patrols to recover shields and boost.
+- Open /?slot=3 for an independent V41 flight. The default save and second slot remain available. Return using the same address to continue.
+- Tests cover the campaign and the new assist, evasion, interception and meteor states. The mobile WebKit run uses an emulated viewport and advances long cruise legs on the simulation clock.
 
 ## Honeyfall update
 

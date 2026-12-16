@@ -119,18 +119,18 @@ export class Flight {
   s = init();
   p = new V();
   q = new Quaternion();
-  sensitivity=1
-  assist=true
-  turnX=0
-  turnY=0
-  dodge=0
-  dodgeSide=1
-  evade(side:number){
-    if(this.dodge||this.s.boost<15||this.departure)return
-    this.s.auto=false
-    this.dodge=.4
-    this.dodgeSide=side
-    this.s.boost-=15
+  sensitivity = 1;
+  assist = true;
+  turnX = 0;
+  turnY = 0;
+  dodge = 0;
+  dodgeSide = 1;
+  evade(side: number) {
+    if (this.dodge || this.s.boost < 15 || this.departure) return;
+    this.s.auto = false;
+    this.dodge = 0.4;
+    this.dodgeSide = side;
+    this.s.boost -= 15;
   }
   departure = 0;
   speed = 0;
@@ -238,7 +238,8 @@ export class Flight {
     return n < 0 ? -1 : n;
   }
   track(n: number) {
-    this.turnX=this.turnY=this.dodge=0;this.departure = 0;
+    this.turnX = this.turnY = this.dodge = 0;
+    this.departure = 0;
     this.s.target = n;
     this.s.auto = true;
     this.speed = 0;
@@ -423,8 +424,55 @@ export class Flight {
       if (!this.bodies.has(id)) this.bodies.set(id, drift(i));
     }
   }
+  // The incoming rock and its target are regular destructible bodies.
+  raid() {
+    const i = Math.round((-this.p.z - 714) / 467);
+    if (i < 0 || i >= 5) return;
+    const wreck = this.bodies.get("ruin" + i)!;
+    if (
+      this.p.distanceToSquared(wreck.p) > 86 ** 2 ||
+      this.changes.has("ruin" + i)
+    )
+      return;
+    const attackers = [2 * i, 2 * i + 1].filter(
+      (j) => !this.changes.has("raider" + j),
+    );
+    return { wreck, attackers };
+  }
+  meteorPass(dt: number) {
+    for (let i = 0; i < 5; i++) {
+      const id = "meteor" + i;
+      const b = this.bodies.get(id)!,
+        target = this.bodies.get("outcrop" + i)!;
+      if (
+        !b.cells.size ||
+        this.changes.has(id) ||
+        this.changes.has("outcrop" + i)
+      )
+        continue;
+      const offset = b.p.clone().sub(target.p);
+      if (
+        offset.lengthSq() >= 3599 &&
+        this.p.distanceToSquared(target.p) > 88 ** 2
+      )
+        continue;
+      const dir = offset.normalize().negate();
+      const hit = target.ray(b.p, dir, dt * 24 + 1.5);
+      if (!hit) {
+        b.p.addScaledVector(dir, dt * 24);
+        continue;
+      }
+      for (const k of b.cells.keys()) b.erase(k);
+      this.changes.set(id, pack(b));
+      const removed = target.dig(hit.cell, 4.8);
+      this.separate("outcrop" + i, target, hit.point, removed);
+      if (this.p.distanceToSquared(target.p) < 100 ** 2)
+        this.notice("Meteor strike  ·  Gold exposed");
+    }
+  }
   animate(dt: number) {
     this.stream();
+    if (dt) this.meteorPass(dt);
     const t = this.s.clock;
     this.nearby = [];
     for (const [id, b] of this.bodies) {
@@ -452,7 +500,10 @@ export class Flight {
         b.v.multiplyScalar(damping);
         if (b.v.lengthSq() < 0.00001) b.v.set(0, 0, 0);
       }
-      if (b.p.distanceToSquared(this.p) < (id === "Honeycore" ? 455 : 255) ** 2)
+      if (
+        b.p.distanceToSquared(this.p) <
+        (id === "Honeycore" || id.startsWith("giant") ? 455 : 255) ** 2
+      )
         this.nearby.push(b);
     }
     if (dt)
@@ -473,6 +524,10 @@ export class Flight {
   mine(b: Body, cell: Cell, at: V) {
     const id = [...this.bodies].find(([, v]) => v === b)?.[0];
     if (!id) return;
+    const interception =
+      id.startsWith("raider") &&
+      !this.changes.has(id) &&
+      this.raid()?.attackers.includes(Number(id.slice(6)));
     const tiny = id.startsWith("mite");
     const r = tiny ? 1.25 : b.s > 1.9 ? 2.25 : 1.85;
     const removed = b.dig(cell, r);
@@ -492,6 +547,14 @@ export class Flight {
       } else for (const [k, c] of b.cells) if (!c.x) removed.push(b.erase(k)!);
     }
     this.separate(id, b, at, removed);
+    if (interception) {
+      if (this.raid()?.attackers.length === 0) {
+        this.s.shield = 100;
+        this.s.boost = 100;
+        this.ping(4);
+        this.notice("Relay saved  ·  Shield and boost restored");
+      } else this.notice("One raider left");
+    }
   }
   // Each wave removes actual structural cells. Persist the next wave for interrupted saves.
   propagate() {
@@ -515,7 +578,8 @@ export class Flight {
         part.spin *= 1.18;
         b.spin *= 1.18;
       }
-    const big = pieces.some((a) => a.cells.size > 75);
+    const big =
+      id.startsWith("outcrop") || pieces.some((a) => a.cells.size > 75);
     if (id === "Haven") {
       b.v.set(0, 0, 0);
       b.spin = 0;
@@ -626,6 +690,22 @@ export class Flight {
   }
   shoot(aim: V) {
     if (this.s.fault || this.cooldown > 0 || this.departure > 0) return;
+    // Intercept a moving patrol only when the player taps its silhouette.
+    const rescue = this.raid();
+    if (rescue && this.assist) {
+      for (const i of rescue.attackers) {
+        const target = this.bodies.get("raider" + i)!;
+        if (target.p.distanceTo(aim) > 3.3) continue;
+        const future = new Body();
+        let t = target.p.distanceTo(this.p) / 72;
+        for (let step = 0; step < 4; step++) {
+          traffic("raider" + i, future, this.s.clock + t);
+          t = future.p.distanceTo(this.p) / 72;
+        }
+        aim = future.p;
+        break;
+      }
+    }
     const start = this.p
       .clone()
       .add(new V(this.firing++ % 2 ? 1 : -1, 0, -1.35).applyQuaternion(this.q));
@@ -666,22 +746,31 @@ export class Flight {
       );
       s.pitch += (Math.asin(a.y) - s.pitch) * Math.min(1, dt * 5);
     } else {
-      const gain=this.sensitivity*(this.boostOn?1.24:1.65)
-      const smooth=(curr:number,val:number)=>curr+(Math.max(-1,Math.min(1,val))-curr)*(1-Math.exp(-dt*(val?13:22)))
-      this.turnX=smooth(this.turnX,input.x)
-      this.turnY=smooth(this.turnY,input.y)
-      s.yaw-=this.turnX*dt*gain
-      s.pitch=Math.max(-1.49,Math.min(1.49,s.pitch-this.turnY*dt*gain*.81))
+      const gain = this.sensitivity * (this.boostOn ? 1.24 : 1.65);
+      const smooth = (curr: number, val: number) =>
+        curr +
+        (Math.max(-1, Math.min(1, val)) - curr) *
+          (1 - Math.exp(-dt * (val ? 13 : 22)));
+      this.turnX = smooth(this.turnX, input.x);
+      this.turnY = smooth(this.turnY, input.y);
+      s.yaw -= this.turnX * dt * gain;
+      s.pitch = Math.max(
+        -1.49,
+        Math.min(1.49, s.pitch - this.turnY * dt * gain * 0.81),
+      );
     }
-    if(s.auto)this.turnX=this.turnY=0
-    const slip=this.dodgeSide*Math.sin(this.dodge*Math.PI/.4)
-    if(this.dodge>0){
-      const right=new V(Math.sign(slip)||1,0,0).applyQuaternion(this.q)
-      const move=dt*22*Math.abs(slip)
-      if(!this.ray(this.p,right,move+2))this.p.addScaledVector(right,move)
-      this.dodge=Math.max(0,this.dodge-dt)
+    if (s.auto) this.turnX = this.turnY = 0;
+    const slip = this.dodgeSide * Math.sin((this.dodge * Math.PI) / 0.4);
+    if (this.dodge > 0) {
+      const right = new V(Math.sign(slip) || 1, 0, 0).applyQuaternion(this.q);
+      const move = dt * 22 * Math.abs(slip);
+      if (!this.ray(this.p, right, move + 2))
+        this.p.addScaledVector(right, move);
+      this.dodge = Math.max(0, this.dodge - dt);
     }
-    this.bankAngle+=(-this.turnX*.53-slip*.92-this.bankAngle)*(1-Math.exp(-dt*9))
+    this.bankAngle +=
+      (-this.turnX * 0.53 - slip * 0.92 - this.bankAngle) *
+      (1 - Math.exp(-dt * 9));
     this.orient();
     const front = new V(0, 0, -1).applyQuaternion(this.q);
     this.boostOn = (input.boost && s.boost > 1) || s.streak > 0;
@@ -705,11 +794,17 @@ export class Flight {
             : input.thrust || input.boost
               ? cruise
               : 0;
-    if(this.assist&&!s.auto&&want>0){
-      const wall=this.ray(this.p,front,9)
-      if(wall)want=Math.min(want,Math.max(0,(wall.t-1.95)*2.1))
+    if (this.assist && !s.auto && want > 0) {
+      const wall = this.ray(this.p, front, 9);
+      if (wall) want = Math.min(want, Math.max(0, (wall.t - 1.95) * 2.1));
     }
-    this.speed += (want - this.speed) * (1-Math.exp(-dt*(s.auto?7.45:input.brake?12:want>this.speed?4.7:8)));
+    this.speed +=
+      (want - this.speed) *
+      (1 -
+        Math.exp(
+          -dt *
+            (s.auto ? 7.45 : input.brake ? 12 : want > this.speed ? 4.7 : 8),
+        ));
 
     const direction = s.auto
       ? dir.normalize()
@@ -768,7 +863,15 @@ export class Flight {
         s.target < 5 &&
         front.dot(this.focus.clone().sub(this.p).normalize()) > 0.95;
       if (assist) aim.copy(this.focus);
-      else if(!s.auto&&this.assist&&s.target>=0&&s.target<5&&this.p.distanceTo(this.focus)<95&&front.dot(this.focus.clone().sub(this.p).normalize())>.987)aim.copy(this.focus);
+      else if (
+        !s.auto &&
+        this.assist &&
+        s.target >= 0 &&
+        s.target < 5 &&
+        this.p.distanceTo(this.focus) < 95 &&
+        front.dot(this.focus.clone().sub(this.p).normalize()) > 0.987
+      )
+        aim.copy(this.focus);
       else if (s.auto && !this.blocked)
         for (const [id, b] of this.bodies) {
           if (!id.startsWith("gate") || !b.cells.get(key(0, 7, 0))?.oreId)

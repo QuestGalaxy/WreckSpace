@@ -1,4 +1,4 @@
-import { Vector3 as V, Quaternion, MathUtils } from "three";
+import { Euler, Vector3 as V, Quaternion, MathUtils } from "three";
 import {
   View,
   frontierLight,
@@ -32,11 +32,19 @@ export function createScene(f: Flight) {
     { length: 380 },
     () => new V((random() - 0.5) * 100, (random() - 0.5) * 55, -random() * 85),
   );
-  const follow=f.q.clone()
-  const budgets=[500,1500,4000]
-  let mode=coarse?0:1, baseFov=42
-  function profile(i:number){
-    mode=i;scale=1;view.ultra=i>0;view.quality=0;resize()
+  const orbit = { yaw: 0, pitch: 0, held: false },
+    rotation = new Euler(),
+    look = new Quaternion();
+  const follow = f.q.clone();
+  const budgets = [500, 1500, 4000];
+  let mode = coarse ? 0 : 1,
+    baseFov = 42;
+  function profile(i: number) {
+    mode = i;
+    scale = 1;
+    view.ultra = i > 0;
+    view.quality = 0;
+    resize();
   }
   let ship = solid(f.ship),
     old = f.ship;
@@ -51,13 +59,20 @@ export function createScene(f: Flight) {
     const w = innerWidth,
       h = innerHeight;
     camera.aspect = w / h;
-    baseFov=w<h?63:MathUtils.clamp(2*Math.atan(.79/camera.aspect)*180/Math.PI,34,47)
-camera.fov=baseFov;
+    baseFov =
+      w < h
+        ? 63
+        : MathUtils.clamp(
+            (2 * Math.atan(0.84 / camera.aspect) * 180) / Math.PI,
+            34,
+            47,
+          );
+    camera.fov = baseFov;
     camera.updateProjectionMatrix();
     view.renderer.setPixelRatio(
       Math.min(
         devicePixelRatio,
-        Math.sqrt([1350000,2600000,5100000][mode] / (w * h)),
+        Math.sqrt([1350000, 2600000, 5100000][mode] / (w * h)),
       ) * scale,
     );
     view.renderer.setSize(w, h);
@@ -89,7 +104,7 @@ camera.fov=baseFov;
       });
     }
     if (big && s > 3) {
-      for (let j = 0; j < budgets[mode]*.69; j++) {
+      for (let j = 0; j < budgets[mode] * 0.69; j++) {
         const pos = p
           .clone()
           .add(
@@ -107,13 +122,14 @@ camera.fov=baseFov;
           p: pos,
           v,
           life: 3 + Math.random() * 1.5,
-          r: 0.14 + Math.random() ** 4 * (mode===0?2.2:1.55),
-          m: j % 3 === 0 ? "amber" : j % 3 ? "rock" : "deep",
+          r: 0.14 + Math.random() ** 4 * (mode === 0 ? 2.2 : 1.55),
+          m: j % 3 === 0 ? "amber" : j % 2 ? "rock" : "deep",
           spin: Math.random() * 6 - 3,
         });
       }
     }
-    if (chips.length > budgets[mode]) chips.splice(0, chips.length - budgets[mode]);
+    if (chips.length > budgets[mode])
+      chips.splice(0, chips.length - budgets[mode]);
   };
   let lastPing = -1;
   f.ping = (i) => {
@@ -132,7 +148,10 @@ camera.fov=baseFov;
       frames++;
       spent += dt;
       if (frames >= 90) {
-        if (spent / frames > 0.027 && scale > 0.65) {
+        if (spent / frames < 0.019 && scale < 1) {
+          scale = Math.min(1, scale + 0.045);
+          resize();
+        } else if (spent / frames > 0.027 && scale > 0.65) {
           scale *= 0.84;
           resize();
         } else if (spent / frames > 0.034) view.quality = 2;
@@ -149,24 +168,39 @@ camera.fov=baseFov;
     const t = time.value;
     zone.value =
       1 + 2 * (1 - MathUtils.smoothstep(Math.abs(p.z + 40), 40, 210));
-    const fast=f.boostOn&&f.speed>2&&!reduced.matches
-    const next=baseFov+(fast?3:0)
-    camera.fov+=(next-camera.fov)*(1-Math.exp(-dt*6))
-    camera.updateProjectionMatrix()
-    if(!dt||reduced.matches||follow.angleTo(q)>.78)follow.copy(q)
-    else follow.slerp(q,1-Math.exp(-dt*(s.auto?19:12)))
+    const fast = f.boostOn && f.speed > 2 && !reduced.matches;
+    const next = baseFov + (fast ? 3 : 0);
+    camera.fov += (next - camera.fov) * (1 - Math.exp(-dt * 6));
+    camera.updateProjectionMatrix();
+    if (!dt || reduced.matches || follow.angleTo(q) > 0.78) follow.copy(q);
+    else follow.slerp(q, 1 - Math.exp(-dt * (s.auto ? 19 : 12)));
+    if (!orbit.held) {
+      const decay = reduced.matches ? 0 : Math.exp(-dt * 9);
+      orbit.yaw *= decay;
+      orbit.pitch *= decay;
+    }
+    look
+      .setFromEuler(rotation.set(orbit.pitch, orbit.yaw, 0, "YXZ"))
+      .premultiply(follow);
     const roll = new Quaternion().setFromAxisAngle(new V(1, 0, 0), -0.082);
     const d =
-      camera.aspect < 1 ? 13.4 : MathUtils.clamp(10.95*.79/(Math.tan(baseFov*Math.PI/360)*camera.aspect),9.6,14.7);
+      camera.aspect < 1
+        ? 13.4
+        : MathUtils.clamp(
+            (11.5 * 0.84) /
+              (Math.tan((baseFov * Math.PI) / 360) * camera.aspect),
+            9.6,
+            14.7,
+          );
     const pull =
       !reduced.matches && s.done[4] === 16 && f.departure > 0
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
     camera.position
-      .set(0, d * (title ? 0.186 : 0.227) + pull * 0.85, d + pull * 3.1)
-      .applyQuaternion(follow)
+      .set(0, d * (title ? 0.186 : 0.247) + pull * 0.55, d + pull * 1.85)
+      .applyQuaternion(look)
       .add(p);
-    camera.quaternion.copy(follow).multiply(roll);
+    camera.quaternion.copy(look).multiply(roll);
     camera.position.x += shake * Math.sin(t * 171);
     camera.position.y += shake * Math.cos(t * 123);
     shake *= Math.exp(-dt * 11);
@@ -232,7 +266,7 @@ camera.fov=baseFov;
         const size = e.r * Math.min(1, e.life * (engine ? 3 : 2));
         if (engine || e.m === "amber" || e.m === "aqua") {
           view.cubes.addOne(e.p, e.m, size, e.spin * t);
-          view.lights.addOne(e.p, e.m, size * 5, 0, engine ? 0.41 : 0.65);
+          view.lights.addOne(e.p, e.m, size * 5, 0, engine ? 0.29 : 0.65);
         } else view.stones.addOne(e.p, e.m, size, t * e.spin);
       }
     trailDelay -= dt;
@@ -249,14 +283,14 @@ camera.fov=baseFov;
       if (trailDelay <= 0 && dt)
         trail.push({
           p: pos,
-          v: new V(0, 0, a ? 11 : 6).applyQuaternion(q),
+          v: new V(0, 0, a ? 13 : 8).applyQuaternion(q),
           m: s.stars >= 8 ? "pink" : "aqua",
           life: 0.42,
-          r: a ? 0.255 : 0.175,
-          spin: 0.55,
+          r: a ? 0.194 : 0.146,
+          spin: 0.17,
         });
     }
-    if (trailDelay <= 0) trailDelay = 0.054;
+    if (trailDelay <= 0) trailDelay = 0.083;
     for (const b of f.shots) {
       view.cubes.addOne(b.p, "hot", 0.44, t * 5, 1.3);
       view.lights.addOne(b.p, "amber", 2.6, 0, 1.55);
@@ -300,6 +334,7 @@ camera.fov=baseFov;
       if (!(
         id.startsWith("signal") ||
         id.startsWith("ruin") ||
+        id.startsWith("outcrop") ||
         id.startsWith("part") ||
         (s.scanner && id.startsWith("drift"))
       ))
@@ -320,6 +355,22 @@ camera.fov=baseFov;
           0,
           0.71 + 0.48 * Math.sin(t * 5),
         );
+      }
+    }
+    const raid = f.raid();
+    if (raid?.attackers.length) {
+      const beacon = raid.wreck.world(new V(0, 5, 0));
+      view.lights.addOne(beacon, "hot", 10, 0, 0.78);
+      for (const i of raid.attackers) {
+        const a = f.bodies.get("raider" + i)!;
+        view.lights.addOne(a.p, "nova", 8, 0, 1);
+        const phase = (s.clock * 0.65 + i * 0.43) % 1;
+        for (let k = 0; k < 3; k++) {
+          const pos = a.p.clone().lerp(beacon, Math.max(0, phase - 0.027 * k));
+          view.cubes.addOne(pos, "pink", 0.56 - 0.14 * k, t * 4);
+          view.lights.addOne(pos, "nova", 2.7, 0, 0.95);
+        }
+        view.lights.addOne(beacon, "pink", 8, 0, phase ** 10);
       }
     }
     const base = f.bodies.get("Haven")!;
@@ -350,6 +401,30 @@ camera.fov=baseFov;
     }
     for (const [id, b] of f.bodies) {
       if (b.p.distanceToSquared(p) > 100 ** 2) continue;
+      if (id.startsWith("meteor") && b.cells.size) {
+        const target = f.bodies.get("outcrop" + id.slice(6))!;
+        if (b.p.distanceTo(target.p) < 59.95)
+          for (let j = 0; j < 15; j++) {
+            const pos = b.p
+              .clone()
+              .add(new V(0.23 * Math.sin(t * 7 + j), j * 0.83, j * 0.62));
+            view.cubes.addOne(
+              pos,
+              j < 4 ? "hot" : "orange",
+              0.82 - j * 0.05,
+              t + j,
+            );
+            view.lights.addOne(pos, "orange", 5, 0, 0.74 - j * 0.047);
+          }
+      }
+      if (id.startsWith("comet") && !f.changes.has(id)) {
+        for (let j = 0; j < 30; j++) {
+          const d = (j + t * 12) % 30,
+            loc = b.world(new V(0.7 * Math.sin(j * 5), Math.cos(j), d * 1.4));
+          view.cubes.addOne(loc, "aqua", 0.51 - d * 0.015, t);
+          view.lights.addOne(loc, "ice", 5, 0, 0.45 - d * 0.014);
+        }
+      }
       if (id.startsWith("cliff")) {
         const side = Math.sign(b.p.x);
         const lava = id === "cliff-1:1";
@@ -397,5 +472,5 @@ camera.fov=baseFov;
     view.sync(drawList);
     view.draw();
   }
-  return { view, draw, canvas,profile };
+  return { view, draw, canvas, profile, orbit };
 }

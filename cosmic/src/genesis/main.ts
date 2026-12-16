@@ -19,8 +19,10 @@ import { palette } from "../vox";
 const $ = (id: string) => document.getElementById(id)!;
 const panel = $("panel") as HTMLDialogElement,
   play = $("play") as HTMLButtonElement;
-const alternate = new URLSearchParams(location.search).get("slot") === "2";
-const saveKey = "wreckspace.universe.genesis.v1" + (alternate ? ".2" : "");
+const slot = new URLSearchParams(location.search).get("slot");
+const alternate = slot === "2" || slot === "3";
+const saveKey =
+  "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
   failed = false,
   conflict = false;
@@ -32,7 +34,7 @@ try {
 }
 const f = new Flight(previous),
   s = f.s,
-  { draw, view, canvas, profile } = createScene(f);
+  { draw, view, canvas, profile, orbit } = createScene(f);
 const input = { ...idle },
   keys = new Set<string>();
 let active = false,
@@ -41,15 +43,18 @@ let active = false,
   lastSave = 0,
   msgUntil = 0,
   last = 0;
-let quality=matchMedia("(pointer:coarse)").matches?0:1
-const settingsKey="wreckspace.flight.41"
-try{
-const opts=JSON.parse(localStorage.getItem(settingsKey)||"{}")
-if([0,1,2].includes(opts.quality))quality=opts.quality
-if([.65,1,1.35].includes(opts.sensitivity))f.sensitivity=opts.sensitivity
-f.assist=opts.assist!==false
-}catch{}
-profile(quality)
+let freeLook = false;
+let quality = matchMedia("(pointer:coarse)").matches ? 0 : 1;
+const settingsKey = "wreckspace.flight.41";
+try {
+  const opts = JSON.parse(localStorage.getItem(settingsKey) || "{}");
+  if ([0, 1, 2].includes(opts.quality)) quality = opts.quality;
+  if ([0.65, 1, 1.35].includes(opts.sensitivity))
+    f.sensitivity = opts.sensitivity;
+  f.assist = opts.assist !== false;
+  freeLook = opts.freeLook === true;
+} catch {}
+profile(quality);
 levels.Music = 35;
 levels.Engine = 50;
 function save() {
@@ -72,6 +77,7 @@ function notice(text: string) {
 f.notice = notice;
 function reset() {
   keys.clear();
+  orbit.held = false;
   Object.assign(input, idle);
   $("stick").firstElementChild!.setAttribute("style", "");
   document
@@ -99,7 +105,7 @@ play.onclick = () => {
   started = true;
   $("start").hidden = true;
   resume();
-  if (!previous) notice("Autopilot on  ·  Steer to take control");
+  if (!previous) notice("Steer to take control");
 };
 const button = (id: string, label: string, main = false, disabled = false) =>
   '<button data-act="' +
@@ -166,14 +172,23 @@ function open(kind: string) {
       button("guide", "Controls") +
       button("sound", muted ? "Sound off" : "Sound on") +
       button("recover", "Rescue") +
-      button("quality","Graphics · "+["Mobile","High","Ultra"][quality])+
-      button("sensitivity","Steer · "+(f.sensitivity===1?"Normal":f.sensitivity<1?"Soft":"Fast"))+
-      button("assist","Pilot assist · "+(f.assist?"On":"Off"))+
+      button("quality", "Graphics · " + ["Mobile", "High", "Ultra"][quality]) +
+      button(
+        "sensitivity",
+        "Steer · " +
+          (f.sensitivity === 1
+            ? "Normal"
+            : f.sensitivity < 1
+              ? "Soft"
+              : "Fast"),
+      ) +
+      button("assist", "Pilot assist · " + (f.assist ? "On" : "Off")) +
+      button("camera", freeLook ? "Drag · Look" : "Drag · Aim") +
       "</div>";
   } else if (kind === "guide") {
     title = "Flight controls";
     body =
-      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Drag the sky to aim or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the chart. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
+      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the chart. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
     actions = back;
   } else if (kind === "map") {
     title = "Navigation";
@@ -324,12 +339,27 @@ panel.onclick = (e) => {
       draw(0);
       open("dock");
     }
-  }else if(["quality","sensitivity","assist"].includes(id)){
-    if(id==="quality"){quality=(quality+1)%3;profile(quality)}
-    if(id==="sensitivity")f.sensitivity=f.sensitivity===1?1.35:f.sensitivity>1?.65:1
-    if(id==="assist")f.assist=!f.assist
-    try{localStorage.setItem(settingsKey,JSON.stringify({quality,sensitivity:f.sensitivity,assist:f.assist}))}catch{}
-    open("pause")
+  } else if (["quality", "sensitivity", "assist", "camera"].includes(id)) {
+    if (id === "quality") {
+      quality = (quality + 1) % 3;
+      profile(quality);
+    }
+    if (id === "sensitivity")
+      f.sensitivity = f.sensitivity === 1 ? 1.35 : f.sensitivity > 1 ? 0.65 : 1;
+    if (id === "camera") freeLook = !freeLook;
+    if (id === "assist") f.assist = !f.assist;
+    try {
+      localStorage.setItem(
+        settingsKey,
+        JSON.stringify({
+          quality,
+          sensitivity: f.sensitivity,
+          assist: f.assist,
+          freeLook,
+        }),
+      );
+    } catch {}
+    open("pause");
   } else if (id === "sound") {
     muted = !muted;
     mix(!muted, !muted);
@@ -380,7 +410,8 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
- if(e.code==="ArrowLeft"||e.code==="ArrowRight")tapSide(e.code==="ArrowLeft"?-1:1)
+  if (e.code === "ArrowLeft" || e.code === "ArrowRight")
+    tapSide(e.code === "ArrowLeft" ? -1 : 1);
   if (e.code === "Escape") open("pause");
   if (e.code === "F1") open("guide");
   if (e.code === "KeyA") open("map");
@@ -407,12 +438,15 @@ for (const id of ["thrust", "boost", "brake", "fire"] as const) {
         e.classList.remove("active");
       };
 }
-let lastTap=-1000,lastSide=0
-function tapSide(side:number){
- const now=performance.now()
- if(side===lastSide&&now-lastTap<285){f.evade(side);lastTap=-1000}
- else lastTap=now
- lastSide=side
+let lastTap = -1000,
+  lastSide = 0;
+function tapSide(side: number) {
+  const now = performance.now();
+  if (side === lastSide && now - lastTap < 285) {
+    f.evade(side);
+    lastTap = -1000;
+  } else lastTap = now;
+  lastSide = side;
 }
 let stick = -1;
 const pad = $("stick");
@@ -422,10 +456,13 @@ function move(ev: PointerEvent) {
     x = ev.clientX - r.x - r.width / 2,
     y = ev.clientY - r.y - r.height / 2,
     k = Math.max(r.width * 0.32, Math.hypot(x, y));
-  const magnitude=Math.hypot(x,y)/k
-  const gain=magnitude<.13?0:Math.pow((magnitude-.13)/.87,1.45)/magnitude
-  input.x = x / k*gain;
-  input.y = y / k*gain;
+  const magnitude = Math.hypot(x, y) / k;
+  const gain =
+    magnitude < 0.13
+      ? 0
+      : Math.pow((magnitude - 0.13) / 0.87, 1.45) / magnitude;
+  input.x = (x / k) * gain;
+  input.y = (y / k) * gain;
   (pad.firstElementChild as HTMLElement).style.transform =
     "translate(" +
     input.x * r.width * 0.31 +
@@ -435,9 +472,11 @@ function move(ev: PointerEvent) {
 }
 pad.onpointerdown = (e) => {
   e.preventDefault();
-  if(stick!==-1)return;stick = e.pointerId;
+  if (stick !== -1) return;
+  stick = e.pointerId;
   pad.setPointerCapture(stick);
-  move(e);if(Math.abs(input.x)>.45)tapSide(Math.sign(input.x));
+  move(e);
+  if (Math.abs(input.x) > 0.45) tapSide(Math.sign(input.x));
 };
 pad.onpointermove = move;
 pad.onlostpointercapture = () => {
@@ -450,7 +489,8 @@ let drag = -1,
   y = 0,
   dragged = false;
 $("flight").onpointerdown = (e) => {
-  if ((e.target as HTMLElement).closest("button") || !active) return;
+  if (drag !== -1 || (e.target as HTMLElement).closest("button") || !active)
+    return;
   dragged = false;
   drag = e.pointerId;
   $("flight").setPointerCapture(drag);
@@ -461,9 +501,26 @@ $("flight").onpointermove = (e) => {
   if (drag !== e.pointerId || !active) return;
   if (!dragged && Math.hypot(e.clientX - x, e.clientY - y) < 6) return;
   dragged = true;
+  if (freeLook) {
+    orbit.held = true;
+    orbit.yaw -= ((e.clientX - x) * 4) / innerWidth;
+    orbit.pitch = Math.max(
+      -1.1,
+      Math.min(1.1, orbit.pitch - ((e.clientY - y) * 2) / innerHeight),
+    );
+    x = e.clientX;
+    y = e.clientY;
+    return;
+  }
   s.auto = false;
-  s.yaw -= (e.clientX - x) * f.sensitivity*1.52/innerWidth;
-  s.pitch = Math.max(-1.54, Math.min(1.54, s.pitch - (e.clientY - y)*f.sensitivity*.89/innerHeight));
+  s.yaw -= ((e.clientX - x) * f.sensitivity * 1.52) / innerWidth;
+  s.pitch = Math.max(
+    -1.54,
+    Math.min(
+      1.54,
+      s.pitch - ((e.clientY - y) * f.sensitivity * 0.89) / innerHeight,
+    ),
+  );
   x = e.clientX;
   y = e.clientY;
 };
@@ -487,7 +544,10 @@ $("flight").onpointerup = (e) => {
   f.shoot(hit?.point ?? origin.addScaledVector(dir, 70));
 };
 $("flight").onlostpointercapture = (e) => {
-  if (e.pointerId === drag) drag = -1;
+  if (e.pointerId === drag) {
+    drag = -1;
+    orbit.held = false;
+  }
 };
 addEventListener("pointerdown", (e) => {
   if (e.pointerType === "touch") document.body.classList.add("touch");
@@ -587,6 +647,7 @@ function hud() {
     );
   }
   if (!s.auto && !home) set("place", "FREE FLIGHT");
+  if (f.p.z > -85 && s.auto && n === 0) set("place", "HAVEN  /  DEPARTURE");
   if (f.p.z < valleyStart && f.p.z > valleyExit) set("place", "HONEYFALL PASS");
   if (weather(f.p.z) > 0.2) set("place", "ION STORM  /  BOOST RECHARGE");
   for (const [id, b] of f.bodies)
@@ -598,6 +659,11 @@ function hud() {
       set("place", "WRECK  /  SHOOT GOLD CACHE");
       break;
     }
+  const raid = f.raid();
+  if (raid?.attackers.length && !mining) {
+    set("place", "DISTRESS SIGNAL");
+    set("info", "Tap pink raiders  ·  " + raid.attackers.length + " left");
+  }
   set("hp", String(s.shield));
   set("hold", qty + "/" + f.capacity);
   $("shield").style.width = s.shield + "%";
@@ -631,9 +697,9 @@ function hud() {
         ? "Storage unavailable · Progress will not save"
         : !s.auto && n < 5 && !home
           ? ""
-          : s.clock < 15
+          : s.clock < 6
             ? "Find Iron to power Haven"
-            : s.clock < 24
+            : s.clock < 10
               ? "Hold the crosshair or Space to mine"
               : "",
     );
@@ -650,6 +716,8 @@ function hud() {
     aim.copy(f.focus);
   else aim.set(0, 0, -36).applyQuaternion(f.q).add(f.p);
   aim.project(view.camera);
+  $("reticle").hidden =
+    orbit.held || Math.abs(orbit.yaw) > 0.33 || Math.abs(orbit.pitch) > 0.33;
   $("reticle").style.top = 50 - aim.y * 50 + "%";
   $("reticle").style.left = 50 + aim.x * 50 + "%";
   $("reticle").style.color = mining ? "#fff79a" : "white";
@@ -698,7 +766,7 @@ function frame(now: number) {
 draw(0, true);
 play.disabled = false;
 play.textContent = previous ? "Continue" : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V41  ·  SAVE 2");
+if (alternate) set("edition", "GENESIS  /  V41  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

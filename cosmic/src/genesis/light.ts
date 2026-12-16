@@ -4,18 +4,29 @@ export const atmosphere = `
    vec3 ray=normalize(d);
    vec3 v=ray+cameraPosition*.000045;
    vec2 uv=v.xy+v.z*vec2(.43,.72);
+   vec3 weights=ray*ray;
+   weights*=weights;
+   weights/=dot(weights,vec3(1.));
    float storm=frontierLight.x, port=smoothstep(2.,3.,zone);
-   float sun=distance(ray,normalize(vec3(41.,41.,-211.)-cameraPosition));
-   float field=noise(uv*3.8)*.5+noise(uv*10.)*.25+noise(uv*23.)*.15+noise(uv*64.)*.07+noise(uv*164.)*.03;
+   float sun=distance(ray,normalize(vec3(41.,32.,-211.)-cameraPosition));
+   float field=0.;
+   for(int axis=0;axis<3;axis++){
+     vec2 coord=axis==0?v.zy:axis==1?v.xz:v.xy;
+     float weight=axis==0?weights.x:axis==1?weights.y:weights.z;
+     if(weight>.001){
+       coord+=vec2(-.43,-.72);
+       field+=weight*(noise(coord*3.8)*.5+noise(coord*10.)*.25+noise(coord*23.)*.15+noise(coord*64.)*.07+noise(coord*164.)*.03);
+     }
+   }
    float band=abs(dot(ray,vec3(-.28,.82,.12))+.29*(field-.5));
    float cloud=smoothstep(.38,.81,field)*exp(-band*4.);
    float glow=exp(-abs(ray.y+.12)*4.);
    vec3 sky=vec3(.009,.022,.165)+vec3(.0,.22,.63)*glow;
    sky+=vec3(.27,.09,.68)*cloud+vec3(.045,.13,.35)*field*field;
    sky+=vec3(.06,.28,.54)*exp(-band*18.)*field*field;
-   float dusk=exp(-abs(ray.y-.04)*6.);
-   vec3 west=vec3(.04,.074,.49)+vec3(.81,.23,.17)*dusk;
-   west+=vec3(.74,.15,.26)*smoothstep(.43,.82,field*.6+.4*noise(uv*vec2(6.,42.)))*dusk;
+   float dusk=exp(-abs(ray.y-.04)*9.);
+   vec3 west=vec3(.04,.074,.49)+vec3(.62,.18,.12)*dusk;
+   west+=vec3(.54,.19,.22)*smoothstep(.43,.82,field*.6+.4*noise(uv*vec2(6.,42.)))*dusk;
    west+=vec3(1.,.63,.06)*exp(-sun*5.3);
    sky=mix(sky,west,port);
    float curtain=ray.y-.16+.12*sin(5.*ray.x+ray.z+time*.12)+.17*(field-.5);
@@ -77,8 +88,8 @@ export const surface = `
      if(albedo.g>.64&&albedo.b<.26)paint*=vec3(.93,1.13,.72);
    }else if(col.w<1.5){
      float clearCoat=smoothstep(.43,.84,facing);
-     paint+=albedo*(.08+.15*st.y)+(.28*clearCoat+.18*rim)*env;
-     paint+=gloss*.66*exposure+bevel*.13;
+     paint+=albedo*(.02+.095*st.y)+(.28*clearCoat+.18*rim)*env;
+     paint+=gloss*.43*exposure+bevel*.13;
      if(albedo.b>.84&&albedo.r<.08){
        paint+=vec3(.08,.47,.74)*smoothstep(.52,.88,st.y);
        paint+=vec3(.66,.9,1.)*exp(-abs(st.y-.72-.24*st.x)*24.);
@@ -133,12 +144,23 @@ export const surface = `
      float bounced=max(0.,dot(N,normalize(delta+vec3(.0001))));
      paint+=vec3(1.,.43,.032)*blast.w*exp(-radius*.17)*(.44+.66*bounced+exp(-branch*5.));
    }
-   paint+=vec3(.02,.32,.44)*exp(-length(eye-vec3(0.,2.,-8.))*.72);
-   float haze=smoothstep(58.,340.,dist)*(col.w>2.5?.12:.48);
-   if(col.w>2.5)paint=albedo*(.6+.35*exposure+.22*N.y)+vec3(.14,.09,.19)*rim;
+
+   // Compress bright paint before it reaches the 8-bit framebuffer.
+   if(col.w<1.5){
+     vec3 over=max(paint-.71,vec3(0.));
+     paint=min(paint,vec3(.71))+.28*(1.-exp(-over*3.4));
+     paint*=.88+.13*ao;
+     if(albedo.r>.78&&albedo.g<.13)paint.gb*=.64;
+   }
+   float haze=smoothstep(38.,330.,dist)*(col.w>2.5?.37:.63);
+   if(col.w>2.5){
+     paint=albedo*(.47+.36*exposure+.28*N.y)+vec3(.15,.09,.22)*rim;
+     paint+=vec3(.19,.12,.08)*sunlit;
+     paint=mix(paint,vec3(.22,.12,.72),.23*(1.-N.y));
+   }
    paint=pow(max(paint,vec3(0.)),vec3(1.08,1.045,1.03));
    paint=mix(paint,mix(vec3(.23,.32,1.),vec3(1.,.52,.55),sunset),haze);
-   if(distance(w,vec3(41.,41.,-211.))<24.)paint=vec3(1.,.83+.13*N.y,.31+.12*N.y);
+   if(distance(w,vec3(41.,32.,-211.))<24.)paint=vec3(1.,.83+.13*N.y,.31+.12*N.y);
    gl_FragColor=vec4(paint,1.);
    return;
  }`;

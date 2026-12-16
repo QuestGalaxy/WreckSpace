@@ -176,3 +176,41 @@ test("storm recharge, flock motion and looted wrecks survive the trip", () => {
   assert.ok(!loaded.bodies.get("ruin0")!.cells.has(key(0, 2, 3)));
   assert.equal(loaded.loot.length, f.loot.length);
 });
+test("V41 evasive impulse spends boost once and the pilot assist brakes before impact", () => {
+  const f = new Flight();
+  f.p.set(0, 0, -130);
+  f.evade(1);
+  f.evade(1);
+  assert.equal(f.s.boost, 85);
+  for (let i = 0; i < 30; i++) f.step(1 / 60, idle);
+  assert.ok(f.p.x > 5);
+  assert.equal(f.dodge, 0);
+  const wall = new Body(f.p.clone().add(new V(0, 0, -8)));
+  wall.box(-6, -6, 0, 13, 13, 1, "deep");
+  f.bodies.set("testWall", wall);
+  for (let i = 0; i < 180; i++) f.step(1 / 60, { ...idle, thrust: true });
+  assert.equal(f.s.shield, 100);
+  assert.ok(f.p.z > -136 && f.p.z < -133);
+});
+test("V41 meteor cut persists without gifting salvage", () => {
+  const f = new Flight();
+  f.p.set(0, 0, -551);
+  const rock = f.bodies.get("outcrop0")!,
+    before = rock.cells.size;
+  for (let i = 0; i < 180; i++) f.animate(1 / 60);
+  assert.ok(rock.cells.size < before);
+  assert.equal(f.loot.length, 0);
+  assert.equal(reload(f).bodies.get("meteor0")!.cells.size, 0);
+});
+test("V41 rescue requires two different intercepts and cannot repeat after reload", () => {
+  const f = new Flight();
+  f.p.set(0, 0, -675);
+  f.s.shield = 25;
+  for (const id of [0, 1]) {
+    const b = f.bodies.get("raider" + id)!;
+    const c = b.cells.get(key(0, 1, 0))!;
+    f.mine(b, c, b.world(c));
+    assert.equal(f.s.shield, id ? 100 : 25);
+  }
+  assert.deepEqual(reload(f).raid()?.attackers, []);
+});

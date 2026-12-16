@@ -1,3 +1,4 @@
+import { garden, seedLife, migration } from "./ecology";
 import { Vector3 as V, Quaternion } from "three";
 import { Body, tree, rng, key, type M } from "../vox";
 import { crystal, house, island, tower } from "../world";
@@ -238,13 +239,21 @@ function canyon(side: number, j: number) {
           rand() > 0.5 ? "mint" : "rose",
         );
     }
+  garden(b, side, j);
   const m: M = j === 1 && side < 0 ? "orange" : "aqua";
   for (let z = -1; z <= 1; z++) {
     if (side === 1) b.box(-11 * side, 6 + j, z, 14, 1, 1, m);
     if (side === -1) b.box(-2, 6 + j, z, 14, 1, 1, m);
     b.box(-11 * side, -14, z, 1, 21 + j, 1, m);
   }
-  for (let i = 0; i < 6; i++) b.box((-10 - i) * side, -15, -2, 1, 2, 5, m);
+  for (let x = -4; x <= 4; x++)
+    for (let z = -4; z <= 4; z++) {
+      const r = Math.hypot(x, z);
+      if (r > 4.3) continue;
+      const u = (-11 + x) * side;
+      b.box(u, -21 + Math.floor(r), z, 1, 6 - Math.floor(r), 1, "deep");
+      b.put(u, -15, z, r > 3.3 ? "rock" : m);
+    }
   return b;
 }
 function arch() {
@@ -285,6 +294,7 @@ export function populate(list: Map<string, Body>) {
   for (let j = 0; j < 3; j++)
     for (const side of [-1, 1])
       list.set("cliff" + side + ":" + j, canyon(side, j));
+  seedLife(list);
   list.set("arch", arch());
   for (let i = 0; i < 25; i++) list.set("ray" + i, glider(i));
   for (let i = 0; i < 2; i++) list.set("moon" + i, moon(i));
@@ -295,6 +305,7 @@ export function populate(list: Map<string, Body>) {
 const up = new V(0, 1, 0),
   bank = new V(0, 0, 1);
 export function traffic(id: string, b: Body, t: number) {
+  if (migration(id, b, t)) return true;
   if (id.startsWith("cargo")) {
     const i = Number(id.slice(5)),
       group = Math.floor(i / 3),

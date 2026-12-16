@@ -116,6 +116,41 @@ export function haven(level: number) {
     for (const x of [29, 39]) b.box(x, 2, -13, 1, 1, 27, "aqua");
   }
   terraces(b);
+  for (const sign of [-1, 1]) {
+    for (let z = 24; z <= 42; z += 4)
+      for (let k = 0; k < 4; k++)
+        b.put(k * sign, 2, z + k, k === 3 ? "steel" : "aqua");
+    for (let z = 15; z <= 39; z += 4) {
+      b.box(sign * 8, 2, z, 1, 1, 2, "jet");
+      b.put(sign * 8, 2, z + 2, "night");
+    }
+    for (let x = 18; x <= 31; x += 4)
+      crystal(b, x * sign, 0, 22, 3 + (x % 4), "aqua");
+  }
+  // Raised launch canopy and inset runway lights.
+  for (const sign of [-1, 1]) {
+    for (let x = 0; x < 16; x++) {
+      const y = 24 - Math.max(0, x - 5);
+      b.box(sign * x, y - 3, 10, 1, 4, 2, "white");
+      b.put(sign * x, y, 12, "red");
+      if (x > 8) b.box(sign * x, y - 4, 12, 1, 4, 1, "red");
+      if (x <= 3) b.box(sign * x, 21, 12, 1, 2, 1, "ice");
+    }
+    for (let z = 14; z <= 44; z++) {
+      b.put(sign * 7, 2, z, z % 4 ? "aqua" : "night");
+      if (z % 6 === 0) {
+        b.box(sign * 9, 3, z, 1, 2, 1, "gold");
+        b.put(sign * 9, 5, z, "hot");
+      }
+    }
+    for (let x = 11; x < 27; x++)
+      for (let z = 22; z <= 29; z++) {
+        if (Math.hypot(x - 17, z - 22) > 7) continue;
+        b.box(sign * x, -5, z, 1, 7, 1, "rock");
+        b.put(sign * x, 2, z, x % 3 ? "grass" : "leaf");
+        if ((x * 7 + z) % 13 === 1) b.box(sign * x, 3, z, 1, 2, 1, "mint");
+      }
+  }
   return b;
 }
 function vein(b: Body, id: number, x: number, y: number, z: number) {
@@ -371,7 +406,7 @@ export function generate(level: number, cycle: number) {
   bodies.set("Honeycore", planet());
   for (let i = 0; i < 2; i++) bodies.set("belt" + i, lode(i, cycle));
   for (let i = 0; i < 5; i++) bodies.set("mite" + i, mite(i));
-  const sun = new Body(new V(41, 41, -211), 1.55);
+  const sun = new Body(new V(41, 32, -211), 1.55);
   for (let x = -13; x <= 13; x++)
     for (let y = -13; y <= 13; y++)
       for (let z = -13; z <= 13; z++) {
@@ -379,7 +414,12 @@ export function generate(level: number, cycle: number) {
           sun.put(x, y, z, y % 4 ? "hot" : "amber");
       }
   bodies.set("Dawn", sun);
-  bodies.set("Saturn", orbit(new V(-96, 28, -179)));
+  bodies.set("Saturn", orbit(new V(-99, 19, -188)));
+  for (let i = 0; i < 4; i++) {
+    const giant = orbit(new V(i % 2 ? 114 : -108, 28, -725 - i * 612));
+    giant.s = 1.95;
+    bodies.set("giant" + i, giant);
+  }
   const rand = rng(286);
   for (let i = 0; i < 19; i++) {
     const a = i * 2.39996,
@@ -440,7 +480,12 @@ export function relay(i: number) {
   for (let x = -17; x <= 17; x++)
     for (let y = -17; y <= 17; y++) {
       const d = Math.hypot(x, y);
-      if (d >= 14 && d < 17)
+      if (
+        d >= 14 &&
+        d < 17 &&
+        (i % 4 === 0 ||
+          (i % 4 === 1 ? Math.abs(x) > 11 : i % 4 === 2 ? y < -10 : false))
+      )
         b.box(
           x,
           y,

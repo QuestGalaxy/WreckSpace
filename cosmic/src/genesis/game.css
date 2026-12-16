@@ -597,3 +597,40 @@ dialog[data-kind="dock"]::backdrop {
     top: 29%;
   }
 }
+#toast:not(:empty) {
+  top: 19%;
+  font: 650 clamp(11px, 2.65dvh, 16px) system-ui;
+  width: max-content;
+  max-width: 60%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #081232b3 18% 82%,
+    transparent
+  );
+  padding: 3px 2em;
+}
+#action:not(.gold) {
+  background: #09183b85;
+  border-color: #bdfcff63;
+  font: 650 clamp(11px, 2.35dvh, 15px) system-ui;
+}
+@media (orientation: portrait) {
+  #toast:not(:empty) {
+    top: 26%;
+    max-width: 90%;
+  }
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  #toast:not(:empty) {
+    top: 22%;
+  }
+  dialog[data-kind="pause"] {
+    width: min(650px, 94vw);
+    padding: 12px 20px;
+  }
+  dialog[data-kind="pause"] .split {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

@@ -1,3 +1,4 @@
+import { Wildlife, vault, secrets, atmosphere } from "./reborn";
 import { Vector3 as V, Quaternion } from "three";
 import { Body, key, rng, tree, type M } from "../vox";
 import { crystal, house } from "../world";
@@ -6,6 +7,8 @@ import type { Flight } from "./sim";
 import type { View } from "../render";
 
 export const expedition = () => ({
+  echoes: 0,
+  tracking: false,
   enabled: false,
   task: -1,
   launch: false,
@@ -98,6 +101,7 @@ export function guide(f: Flight, i: number) {
   e.enabled = true;
   e.task = -1;
   e.launch = false;
+  e.tracking = false;
   e.target = i;
   e.parked = false;
   const p = sites[i].stop;
@@ -120,13 +124,30 @@ export function guide(f: Flight, i: number) {
 export function autopilot(f: Flight) {
   const e = f.s.expedition,
     site = sites[e.target];
-  f.focus.copy(site.p);
+  const echo = f.bodies.get("exp/vault" + e.target);
+  f.focus.copy(e.tracking && echo ? echo.p : site.p);
   f.approach.copy(site.stop);
   if (e.path.length && f.routePoint.fromArray(e.path[0]).distanceTo(f.p) < 3)
     e.path.shift();
   if (e.path.length) f.routePoint.fromArray(e.path[0]);
   else f.routePoint.copy(site.stop);
   f.arrived = !e.path.length && site.stop.distanceToSquared(f.p) < 6.25;
+}
+export function trace(f: Flight) {
+  const e = f.s.expedition,
+    i = e.target;
+  if (
+    !(e.cleared & (1 << i)) ||
+    e.echoes & (1 << i) ||
+    !f.s.crown.tour ||
+    f.inbound
+  )
+    return;
+  guide(f, i);
+  e.tracking = true;
+  e.scan = 7;
+  f.navigate();
+  f.notice("PIP-01  ·  " + secrets[i] + " detected");
 }
 export function scan(f: Flight) {
   const e = f.s.expedition;
@@ -136,6 +157,7 @@ export function scan(f: Flight) {
     .filter(({ i }) => !(e.cleared & (1 << i)))
     .sort((a, b) => a.d - b.d)[0];
   if (next && (!f.s.auto || e.cleared & (1 << e.target)) && f.s.crown.tour) {
+    e.tracking = false;
     f.s.auto = false;
     e.task = -1;
     e.target = next.i;
@@ -168,6 +190,7 @@ export function award(f: Flight, site: number, grade: number) {
     e.cleared |= 1 << site;
     e.task = -1;
   }
+  f.pilot.celebrate = 1.05;
   e.items[grade]++;
   e.earned += values[grade];
   f.s.galaxy.credits += values[grade];
@@ -190,7 +213,17 @@ function cache(i: number) {
   for (let x = -6; x <= 6; x++)
     for (let y = -6; y <= 6; y++)
       for (let z = -5; z <= 5; z++) {
-        const r = Math.hypot(x, y, z);
+        const r =
+          i === 2 || i === 9
+            ? 0.85 * (Math.abs(x) + Math.abs(y) * 0.7 + Math.abs(z) * 0.8)
+            : i === 6 || i === 3
+              ? Math.max(Math.abs(x) * 1.3, Math.abs(y) * 1.45, Math.abs(z))
+              : Math.hypot(
+                  x * (1 + 0.15 * Math.sin(i)),
+                  y * (1 + 0.15 * Math.cos(i)),
+                  z,
+                ) +
+                0.45 * Math.sin(x + y * i);
         if (r > 5.7) continue;
         b.put(
           x,
@@ -220,7 +253,10 @@ function region(i: number) {
       const d = Math.hypot(x, z * 0.87);
       if (d > 29 + rand() * 2) continue;
       const shelf = Math.max(0, w - 8);
-      const peak = Math.sin(x * 0.56 + z * 0.13) * 2.3 + Math.cos(z * 0.28) * 2;
+      const peak =
+        Math.sin(x * 0.56 + z * 0.13 + i) * 2.3 +
+        Math.cos(z * 0.28 - i * 0.8) * 2 +
+        Math.sin(z * 0.35 + x * 0.25) * Math.min(4, shelf * 0.7);
       let h = Math.floor(-10 + peak + shelf * (i === 5 ? 1.28 : 0.63));
       if (i === 7 && d > 10 && w < 15) continue;
       if (i === 3 && side < 15) h = -8;
@@ -255,11 +291,46 @@ function region(i: number) {
                 ? "deep"
                 : "rock",
         );
-      if (w < 11) continue;
+      if (w < 10) continue;
+      if (side > 12 && rand() < 0.12 && i !== 8) {
+        b.box(x, h + 1, z, 1, 2, 1, "leaf");
+        b.put(x, h + 3, z, rand() < 0.5 ? "pink" : "hot");
+      }
+      if (i === 2 || i === 5 || i === 8 || i === 9) {
+        const lip = Math.floor(
+          15 + Math.sin(z * 0.31 + i) * 3 + Math.sin(z * 0.18) * 2,
+        );
+        if (side === lip)
+          for (let a = 0; a < 6; a++) {
+            const height = Math.round(
+              3 + Math.sin(z * 0.37 + i) * 3 - a * 0.41,
+            );
+            b.box(
+              x - Math.sign(x) * a,
+              height - 2,
+              z,
+              1,
+              3,
+              1,
+              a === 5 ? "dusk" : "deep",
+            );
+            if (a === 0)
+              b.box(
+                x,
+                Math.min(h, height),
+                z,
+                1,
+                Math.abs(h - height) + 1,
+                1,
+                "rock",
+              );
+          }
+      }
+
       if (i === 1 && rand() < 0.031)
         tree(b, x, h, z, 5 + Math.floor(rand() * 8), true);
       if (i === 7 && rand() < 0.02) tree(b, x, h, z, 5, false);
-      if ((i === 2 || i === 5 || i === 9) && rand() < 0.066)
+      if ((i === 2 || i === 5 || i === 9) && rand() < 0.042)
         crystal(
           b,
           x,
@@ -281,15 +352,18 @@ function region(i: number) {
       }
     }
   if (i === 2 || i === 6 || i === 8) {
-    for (let z = -9; z < 25; z += 8)
+    for (let z = -12; z < 23; z += 13)
       for (let x = -16; x <= 16; x++) {
-        const y = Math.round(13 - x * x * 0.045);
+        const y = Math.round(
+          14 - x * x * 0.045 + (i === 6 ? 0 : Math.sin(x * 0.45 + z) * 2),
+        );
         b.box(x, y, z, 1, 3, 3, i === 6 ? "cream" : "deep");
-        if (x % 3 === 0)
+        if (x % 3 === 0 && i !== 6)
           b.box(x, y - 2, z, 1, 3, 1, i === 8 ? "orange" : "aqua");
       }
   }
   for (const sign of [-1, 1]) {
+    if (sign !== (i % 2 ? 1 : -1) && i !== 8) continue;
     b.box(sign === 1 ? 10 : -15, -12, -2, 6, 16, 5, "deep");
     b.box(
       sign === 1 ? 10 : -15,
@@ -301,20 +375,21 @@ function region(i: number) {
       i === 8 || i === 3 ? "orange" : i === 9 ? "pink" : "aqua",
     );
   }
-  for (let y = -17; y <= -5; y++) {
-    const r = Math.round((y + 17) * 0.43);
-    b.box(
-      -r,
-      y,
-      -r,
-      2 * r + 1,
-      1,
-      2 * r + 1,
-      y === -5 ? tints[s.tier] : y % 4 ? "slate" : "light",
-    );
-  }
-  for (let j = -4; j <= 4; j++)
-    if (j % 2 === 0) b.box(j, -9, 4, 1, 4, 1, tints[s.tier]);
+  // Each landmark has a different silhouette, with a clear firing lane.
+  for (let x = -6; x <= 6; x++)
+    for (let z = -6; z <= 5; z++) {
+      const d = Math.hypot(x, z) + Math.sin(x * 0.6 + z * 0.85 + i);
+      if (d > 5) continue;
+      const h = Math.round(-4 - d * 0.73);
+      b.box(x, -14, z, 1, h + 14, 1, i === 1 ? "wood" : "deep");
+      b.put(x, h, z, d > 3 ? "slate" : tints[s.tier]);
+    }
+  if (i === 4 || i === 1)
+    for (let k = -7; k <= 7; k++) {
+      const y = 6 + Math.floor(Math.sin(k * 0.72) * 2);
+      b.box(k, y, -8, 1, 2, 2, i === 4 ? "amber" : "wood");
+      if (k % 3 === 0) b.box(k, y - 4, -8, 1, 4, 1, i === 4 ? "hot" : "leaf");
+    }
   return b;
 }
 function hangar() {
@@ -362,6 +437,14 @@ function bot(rank: number) {
   return b;
 }
 export class Pilot {
+  reduced = false;
+  wild = new Wildlife();
+  celebrate = 0;
+  blink = false;
+  repairing = false;
+  get alarm() {
+    return this.wild.alarm;
+  }
   drone = bot(1);
   level = 1;
   loaded = false;
@@ -377,6 +460,24 @@ export class Pilot {
       this.drone = bot(e.rank);
     }
     const active = f.habitat.active;
+    this.celebrate = Math.max(0, this.celebrate - dt);
+    const i = active ? localSite(f.p) : -1;
+    this.wild.tick(f, i, sites[i], dt);
+    if (
+      i >= 0 &&
+      (!f.inbound || i !== 0) &&
+      e.cleared & (1 << i) &&
+      !(e.echoes & (1 << i)) &&
+      !f.bodies.has("exp/vault" + i)
+    ) {
+      f.bodies.set("exp/vault" + i, vault(sites[i], i));
+    }
+    const blink = t % 4.3 < 0.16 || this.celebrate > 0.69;
+    if (blink !== this.blink) {
+      this.blink = blink;
+      for (const d of [-1, 1])
+        this.drone.put(2 * d, 0, 4, blink ? "night" : "jet");
+    }
     if (active !== this.loaded) {
       this.loaded = active;
       if (!active) {
@@ -394,6 +495,7 @@ export class Pilot {
     if (!f.s.crown.tour) {
       e.launch = false;
       e.parked = false;
+      e.tracking = false;
       e.task = -1;
     }
     if (f.s.auto) e.parked = false;
@@ -469,6 +571,7 @@ export class Pilot {
           ship.distanceToSquared(sites[nearby].p) < 85 ** 2
         ) {
           e.task = -1;
+          e.tracking = false;
           e.target = nearby;
           e.path = [];
           f.navigate();
@@ -507,7 +610,10 @@ export class Pilot {
             target.p.clone().sub(this.drone.p).normalize(),
             40,
           );
-          if (hit?.body === target) {
+          if (hit?.body !== target) {
+            e.task = -1;
+            f.notice("PIP-01  ·  Path blocked. Clear the way");
+          } else {
             f.mine(target, cell, target.world(cell));
             this.cooldown = 1;
             e.task = -1;
@@ -515,16 +621,36 @@ export class Pilot {
         }
       }
     }
-    if (e.assist && f.s.shield > 0 && f.s.shield < 100 && !f.bump) {
+    this.repairing =
+      !cargo &&
+      e.task < 0 &&
+      !e.tracking &&
+      e.assist &&
+      f.s.shield > 0 &&
+      f.s.shield < 100 &&
+      !f.bump;
+    if (this.repairing) {
+      home.lerp(ship, 0.42);
       f.s.shield = Math.min(
         100,
         f.s.shield + dt * (0.45 + e.rank * 0.45 + e.items[4] * 0.25),
       );
     }
+    if (this.danger && e.assist && f.speed > 5)
+      home.copy(new V(2.65, 0.4, 1.5).applyQuaternion(f.q).add(ship));
+    else if (e.tracking && !cargo && f.arrived && e.assist)
+      home.lerp(f.focus, 0.33);
     if (home.distanceToSquared(this.drone.p) > 140 ** 2)
       this.drone.p.copy(home);
     else this.drone.p.lerp(home, 1 - Math.exp(-dt * 9));
     this.drone.q.copy(f.q);
+    if (this.celebrate > 0 && !this.reduced)
+      this.drone.q.multiply(
+        new Quaternion().setFromAxisAngle(
+          new V(0, 0, 1),
+          (2 * Math.PI * this.celebrate) / 1.05,
+        ),
+      );
     if (this.cooldown < 0 && e.assist && f.speed > 5 && !f.s.auto) {
       this.danger = !!f.ray(
         ship,
@@ -539,6 +665,47 @@ export class Pilot {
     const e = f.s.expedition;
     if (!e.enabled) return;
     list.push(this.drone);
+    atmosphere(f, view, t);
+    for (const [id, b] of f.bodies) {
+      if (
+        !id.startsWith("exp/wild/") ||
+        !b.cells.size ||
+        b.p.distanceToSquared(f.p) > 130 ** 2
+      )
+        continue;
+      if (id.includes("worm")) view.lights.addOne(b.p, "aqua", 4, 0, 0.66);
+      if (id.includes("guard") && this.alarm > 0)
+        view.lights.addOne(b.p, "orange", 5, 0, 0.93);
+    }
+    if (this.repairing)
+      for (let j = 0; j < 6; j++)
+        view.cubes.addOne(
+          this.drone.p.clone().lerp(f.p, (t * 1.6 + j / 6) % 1),
+          "mint",
+          0.12,
+          t,
+        );
+    if (e.tracking && f.arrived)
+      for (let j = 0; j < 14; j++) {
+        const a = (j * Math.PI) / 7 + t;
+        view.cubes.addOne(
+          new V(8 * Math.cos(a), 8 * Math.sin(a), 0)
+            .applyQuaternion(sites[e.target].q)
+            .add(f.focus),
+          "pink",
+          0.34,
+          t,
+        );
+      }
+    for (const x of f.s.crown.chain) {
+      const body = f.bodies.get("crown/vein");
+      if (body)
+        for (let n = -3; n <= 3; n++) {
+          const point = body.world(new V(x + Math.sin(n) * 0.7, n, 4));
+          view.cubes.addOne(point, "hot", 0.68, t, 1.6);
+          if (n === 0) view.lights.addOne(point, "orange", 12, 0, 1.2);
+        }
+    }
     const p = this.drone.p;
     view.lights.addOne(
       this.drone.world(new V(0, -3, 0)),
@@ -598,7 +765,7 @@ export class Pilot {
               .applyQuaternion(s.q)
               .add(s.p);
             const hue =
-              biome === 8 || biome === 3
+              biome === 8 || biome === 3 || biome === 1 || biome === 4
                 ? "orange"
                 : biome === 9
                   ? "pink"

@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V70 Alpha
+# WreckSpace Universe · Genesis V75 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -93,4 +93,13 @@ Open /?slot=9 to start in the orbital bay. The installed Universe app uses /?res
 - Open hangar, then steer manually or select Guide to hive. Hold fire on the seam to recover eleven gold. Steer to leave guidance. R parks, P opens the companion menu. High speed in dense air adds heat and limits thrust until the hull cools.
 - Surface routes covers ten landmarks on one voxel planet. Scan highlights the closest unfinished site. Recover a cache by firing at the colored core or sending PIP within 85 m with a clear line of sight. Return to Haven from Surface routes to build with gold.
 - Each discovery earns 4 CR. Each site grants its relic once. Six grades grant credits and permanent stacking effects. Recovering all ten grants 150 additional CR once. The four drone upgrades cost 12, 24, 36 and 48 CR. Assist adds nearby salvage collection, terrain warnings, shield repair and commanded extraction.
-- Run node genesis-expedition.mjs with Vite on port 5187. Set IOS=1 for WebKit or GENESIS_URL to the deployed slot 9 link. This test uses a fresh browser context, follows real-time routes, fires at the seam, commands extraction, upgrades PIP, reloads the save and builds at Haven.
+- Run node genesis-expedition.mjs with Vite on port 5187. Set IOS=1 for WebKit or GENESIS_URL to the deployed slot 10 link. This test uses a fresh browser context, follows real-time routes, fires at the seam, commands extraction, upgrades PIP, reloads the save and builds at Haven.
+
+## V71–V75 · Honeycore Reborn
+
+Open /?slot=10 to start a fresh expedition. The V70 slot at /?slot=9 keeps its cargo, edits, route and PIP rank. Saved voxel edits take priority over new terrain. An installed app follows the last slot played in the same storage partition.
+
+- Crown Valley has eroded ledges, leaning crowns, crystal banks and a tapered, breakable seam. Sun direction drives the shadow pass near landmarks. Daylight, emissive plants, aurora, cube clouds, meteor showers, mineral light and blast highlights share the existing renderer. Mobile reduces the effects budget. Auto adapts resolution and shadow quality to frame times.
+- Each local population runs in the active landmark. Workers forage and react to damage, butterflies scatter, crawlers and worms follow cliff faces, whales migrate, guardians close in and golems stir. These are local reactions, not a persistent offscreen population simulation.
+- After securing a primary relic, open Surface routes and select Trace echo. Hold fire on the marked pink seam. The shell splits into editable fragments. PIP collects nearby drops with assist enabled. Each of the first nine echoes grants 30 CR and the last one grants 300 CR. Progress is visible in PIP and Surface routes. The echo is optional and returning to Haven remains available.
+- Run npm test for checkpoint migration, PIP task arbitration, all ten buried cores and reward checks. With Vite running on 5187, run node genesis-expedition.mjs and IOS=1 node genesis-expedition.mjs to exercise the mobile layout, echo recovery, two primary sites, PIP rank, reload and Haven. Mobile browser emulation does not measure physical phone performance.

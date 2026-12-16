@@ -6,7 +6,7 @@ const ios = !!process.env.IOS,
     ? await webkit.launch()
     : await chromium.launch({ channel: "chrome", args: ["--enable-gpu"] });
 const dir =
-  "artifacts/v70/" +
+  "artifacts/v75/" +
   (process.env.GENESIS_URL ? "prod-" : "") +
   (ios ? "webkit" : "chrome");
 mkdirSync(dir, { recursive: true });
@@ -39,7 +39,7 @@ const until = (id, match) =>
   );
 try {
   await p.goto(
-    process.env.GENESIS_URL || "http://127.0.0.1:5187/genesis.html?slot=9",
+    process.env.GENESIS_URL || "http://127.0.0.1:5187/genesis.html?slot=10",
   );
   await p.waitForSelector("#play:enabled");
   await wait(670);
@@ -85,6 +85,16 @@ try {
   );
   await p.tap("#action");
   await snap("routes");
+  await tap("trace");
+  await until("goal", "excavate");
+  await wait(650);
+  await snap("vault");
+  await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  await p.mouse.down();
+  await until("info", "Choose another".toLowerCase());
+  await p.mouse.up();
+  await snap("echo");
+  await p.tap("#action");
   await tap("zone2");
   await until("action", "send pip");
   await wait(950);
@@ -94,6 +104,7 @@ try {
   await snap("recovered");
   await p.tap("#pip");
   await snap("inventory");
+  assert.match(await p.innerText("#sheet"), /Echoes 1\/10/i);
   await tap("upgradePip");
   assert.match(await p.innerText("#sheet"), /Level 2/i);
   await tap("park");

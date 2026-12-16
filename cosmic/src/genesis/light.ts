@@ -105,6 +105,11 @@ export const atmosphere = `
      vec3 aurora=biome==19.?vec3(.36,.045,.82):biome==18.?vec3(.91,.15,.016):biome==11.?vec3(1.,.42,.06):biome==12.?vec3(.04,.87,.92):biome==15.?vec3(.45,.7,1.):vec3(.47,.2,.9);
      float ribbon=exp(-abs(ray.y-.18+.13*sin(ray.x*4.+ray.z*3.+time*.15)+.25*(field-.54))*12.);
      sky=mix(sky,sky*.5+aurora*(.09+.54*ribbon+.24*cloud),.63);
+     vec2 curtain=vec2(atan(ray.z,ray.x),ray.y);
+     float wave=.23+.08*sin(4.*curtain.x+time*.19)+.04*cos(9.*curtain.x+field*3.);
+     float silk=exp(-abs(ray.y-wave)*23.)*(.55+.45*noise(vec2(curtain.x*90.,time*.43)));
+     sky+=vec3(.02,.79,.67)*silk*(.62-.3*sin(.026*time+.28));
+     sky+=vec3(.23,.15,.47)*exp(-abs(ray.y+.09)*13.);
      if(biome>18.5)sky*=vec3(.66,.54,.85);
    }
    gl_FragColor=vec4(sky,1.);
@@ -271,11 +276,11 @@ export const surface = `
      }
    }
    // Two engines and four nearby, surviving ore deposits. Bound work to their radii.
-   if(dist<75.){
+   if(dist<(biome>9.5?125.:75.)){
      for(int j=0;j<6;j++){
        vec4 source=emitters[j];
        vec3 toLight=source.xyz-w;
-       float r2=dot(toLight,toLight)*(j<2?1.6:.012);
+       float r2=dot(toLight,toLight)*(j<2?1.6:(biome>9.5?.003:.012));
        if(r2<1.&&source.w!=0.){
          vec3 hue=j<2?vec3(.0,.74,1.):source.w<0.?vec3(1.,.09,.55):vec3(.02,1.,.93);
          float diffuse=max(0.,dot(N,normalize(toLight+vec3(.0001))));
@@ -343,8 +348,20 @@ export const surface = `
      float water=step(.54,albedo.g)*step(.6,albedo.b)*step(albedo.r,.28);
      float vein=step(.8,albedo.r)*step(albedo.b,.2);
      float shimmer=sin(.53*w.x+.4*w.z+time*1.5+sin(w.x*.9-time));
-     paint*=1.-.23*shadow;
-     paint+=flora*vec3(.29,.38,.012)*(.28+.28*strand+.48*max(0.,N.y));
+     // Cooler indirect skylight in occluded crevices, warm directional highlights.
+     float shadeMix=clamp(.47*(1.-ao)+.48*shadow+.36*max(0.,-N.y),0.,.86);
+     paint*=mix(vec3(.91,.94,.99),vec3(.37,.33,.72),shadeMix);
+     paint+=vec3(1.,.63,.21)*sunlit*day*exposure*(.07+.18*bevel);
+     paint+=vec3(.14,.18,.45)*rim*(.26+.65*ao);
+     float moss=step(.26,albedo.g)*step(albedo.b,.14)*step(albedo.r,.68);
+     paint+=moss*vec3(.055,.61,.48)*(1.-day)*(.54+.41*strand);
+     if(biome==10.){
+       vec3 local=w-vec3(1450.,0.,-3060.);
+       float core=exp(-length(vec3(max(abs(local.x)-18.,0.),local.y,local.z))*.089);
+       paint+=vec3(1.,.30,.018)*core*(.63+.32*sin(time*2.4+local.x*.32))*(.6+.52*rim);
+       paint+=vec3(.015,.23,.48)*exp(-abs(local.y+29.)*.1)*max(0.,-N.y);
+     }
+     paint+=flora*vec3(.16,.19,.012)*(.28+.28*strand+.48*max(0.,N.y));
      paint+=water*vec3(.02,.27,.38)*(.22+.22*shimmer+.49*gloss);
      if(biome==13.||biome==18.){
        paint=mix(paint,vec3(.97,.19+.17*shimmer,.018)+vec3(.39,.37,.009)*pow(.5+.5*strand,4.)+gloss*.48,vein*.8);
@@ -356,7 +373,10 @@ export const surface = `
      vec3 r=normalize(-eye);
      float lightBeam=pow(.5+.5*sin((r.x+.34*r.y)*36.+sin(r.y*2.+time*.1)*.55),6.);
      float scatter=smoothstep(21.,108.,dist)*(.38+.51*lightBeam);
-     paint+=mix(vec3(.21,.14,.33),vec3(.71,.39,.17),vein*.7)*scatter*.58;
+     float shaft=lightBeam*day*max(0.,dot(r,solar))*smoothstep(22.,132.,dist);
+     paint+=vec3(.19,.12,.021)*shaft*(.36+.64*ao);
+     paint=mix(paint,vec3(.19,.24,.86),.44*smoothstep(87.,320.,dist));
+     paint+=mix(vec3(.13,.09,.27),vec3(.71,.39,.17),vein*.7)*scatter*.58;
    }
    gl_FragColor=vec4(paint,1.);
    return;

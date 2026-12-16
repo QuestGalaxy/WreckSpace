@@ -143,8 +143,8 @@ function mesa(j: number) {
   const side = j % 2 ? 1 : -1,
     z = [-4, -7, 54, 67, -106, -135, 178, 190, -37, -104, 32, 11][j];
   const b = new Body(
-    at(side * (j < 2 ? 38 : j < 8 ? 98 : 155), j < 2 ? -7 : -24, z),
-    j < 2 ? 1.34 : 2.35,
+    at(side * (j < 2 ? 36 : j < 8 ? 98 : 155), j < 2 ? -4 : -24, z),
+    j < 2 ? 1.49 : 2.35,
   );
   const rand = rng(700 + j);
   for (let x = -16; x <= 16; x++)
@@ -153,7 +153,7 @@ function mesa(j: number) {
         Math.hypot(x, k * 1.16) +
         Math.sin(k * 0.52) * 1.6 +
         Math.sin(x * 0.67 + k);
-      if (d > 14.5) continue;
+      if (d > 16.5) continue;
       const h = Math.floor(
         6 +
           0.27 * (13 - d) +
@@ -163,6 +163,11 @@ function mesa(j: number) {
       );
       for (let y = -Math.floor(24 - d * 0.55); y <= h; y++) {
         if (
+          d >
+            13.2 +
+              1.6 * Math.sin(y * 0.49 + x * 0.2) +
+              1.2 * Math.cos(k * 0.45 - y * 0.37) +
+              Math.min(0, (y + 7) * 0.52) ||
           Math.hypot(
             y + 4 + 2 * Math.sin(k * 0.21),
             x + 2 * Math.cos(k * 0.4),
@@ -170,7 +175,7 @@ function mesa(j: number) {
         )
           continue;
         const vein =
-          Math.abs(y - 4 - 2 * Math.sin(x * 0.25 + k * 0.12)) < 3.2 &&
+          Math.abs(y - 3 - 2 * Math.sin(x * 0.25 + k * 0.12)) < 2.1 &&
           x * side < -4;
         b.put(
           x,
@@ -195,8 +200,9 @@ function mesa(j: number) {
                       : "slate",
         );
       }
-      if (rand() < 0.0035) tree(b, x, h, k, 4 + Math.floor(rand() * 4));
-      else if (rand() < 0.012)
+      if (!b.cells.has(key(x, h, k))) continue;
+      if (rand() < 0.008) tree(b, x, h, k, 4 + Math.floor(rand() * 4));
+      else if (rand() < 0.024)
         crystal(
           b,
           x,
@@ -208,7 +214,22 @@ function mesa(j: number) {
       else if (rand() < 0.11)
         b.put(x, h + 1, k, rand() < 0.5 ? "nova" : "lime");
     }
-  tree(b, side * 2, 9, 0, 6, false);
+  if (j < 2) {
+    // A leaning crown tree, with stepped branches and hanging blossoms.
+    const x = side * 4;
+    b.box(x - 1, 4, 0, 3, 13, 3, "wood");
+    for (let a = -7; a <= 7; a++)
+      for (let z = -6; z <= 6; z++) {
+        const d = Math.hypot(a, z * 1.24) + Math.sin(z + a * 0.6);
+        if (d > 6.8) continue;
+        const y = 17 + Math.floor(4 - d * 0.57 + Math.sin(a * 0.64 + side));
+        b.box(x + a, y - 2, z, 1, 3, 1, "leaf");
+        b.put(x + a, y + 1, z, rand() > 0.48 ? "lime" : "grass");
+        if (d > 5 && rand() < 0.19) b.box(x + a, y - 4, z, 1, 2, 1, "haze");
+      }
+    for (const a of [-1, 1])
+      b.box(x + (a < 0 ? -4 : 1), 14, 1, 4, 2, 1, "wood");
+  }
   return b;
 }
 function meadow() {
@@ -216,9 +237,10 @@ function meadow() {
   for (let x = -23; x <= 23; x++)
     for (let z = -30; z < 52; z++) {
       const h = Math.round(
-        Math.sin(z * 0.23 + x * 0.35) * 2 +
+        -7 +
+          Math.sin(z * 0.23 + x * 0.35) * 2 +
           Math.sin(z * 0.5) +
-          Math.abs(x) * 0.28 -
+          Math.pow(Math.abs(x) * 0.21, 1.65) -
           z * z * 0.004,
       );
       b.box(x, h - 7, z, 1, 7, 1, "deep");
@@ -232,24 +254,54 @@ function meadow() {
             ? "mint"
             : "grass",
       );
-      if (Math.abs(x) > 15 && Math.sin(x * 67 + z * 12) > 0.989)
-        tree(b, x, h, z, 5);
+      if (Math.abs(x) > 12 && Math.sin(x * 67 + z * 12) > 0.97) {
+        if (z % 3 === 0) tree(b, x, h, z, 5);
+        else
+          crystal(
+            b,
+            x,
+            h,
+            z,
+            3 + (Math.abs(z) % 5),
+            (x * z) % 3 ? "aqua" : "pink",
+          );
+      }
     }
   return b;
 }
 function seam() {
   const b = new Body(summit.clone(), 1.08);
   for (let x = -22; x <= 22; x++)
-    for (let y = -4; y <= 4; y++)
+    for (let y = -9; y <= 9; y++)
       for (let z = -4; z <= 4; z++) {
-        const r = Math.hypot(y, z);
-        if (r > 3.6 + 0.9 * Math.cos(0.6 * x + y * 0.54)) continue;
+        const r = Math.hypot(
+          (y + 0.95 * Math.sin(0.48 * x)) / (0.67 + Math.abs(x) * 0.103),
+          z,
+        );
+        if (
+          r > 3.2 + 0.95 * Math.cos(0.6 * x + y * 0.54) &&
+          !(y === 0 && z === 2)
+        )
+          continue;
         const charge = x % 4 === 0 && y === 0 && z === 2;
         b.put(
           x,
           y,
           z,
-          charge ? "hot" : r < 2 ? "hot" : (x + y + z) % 6 ? "orange" : "amber",
+          charge
+            ? "hot"
+            : Math.abs(y) > 3 &&
+                Math.abs(y) > Math.abs(x) * 0.23 + Math.cos(x * 0.85 + z)
+              ? y > 6
+                ? "lime"
+                : y % 2
+                  ? "rock"
+                  : "deep"
+              : r < 2
+                ? "hot"
+                : (x + y + z) % 6
+                  ? "orange"
+                  : "amber",
         );
         if (charge) b.cells.get(key(x, y, z))!.oreId = 601;
       }
@@ -413,6 +465,17 @@ export class Habitat {
           c.nectar = Math.min(12, c.nectar + 1);
           f.dirty = true;
         }
+      }
+      if (f.pilot.alarm > 0 && i) {
+        const defend = f.pilot.alarm / 5;
+        b.p.lerp(
+          at(
+            Math.sign(b.p.x - summit.x || 1) * (9 + i),
+            6 + Math.sin(a * 3) * 3,
+            18 + i * 1.5,
+          ),
+          Math.min(1, defend * 2),
+        );
       }
       const d = b.p.distanceTo(f.p);
       if (d < 24) b.p.y += (24 - d) * (f.boostOn ? 1 : 0.54);

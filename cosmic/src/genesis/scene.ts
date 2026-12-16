@@ -67,6 +67,19 @@ export function createScene(f: Flight) {
         b.p.distanceToSquared(p) < 72 ** 2
       )
         active.push(b);
+    if (f.s.expedition.enabled && f.habitat.active) {
+      const i = localSite(p);
+      if (i >= 0)
+        for (const id of ["exp/cache" + i, "exp/vault" + i]) {
+          const b = f.bodies.get(id);
+          if (
+            b &&
+            (b.cells.get(key(0, 0, 5))?.oreId ||
+              b.cells.get(key(0, 0, 0))?.oreId)
+          )
+            active.push(b);
+        }
+    }
     active.sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p));
     for (let i = 0; i < 4; i++) {
       const b = active[i],
@@ -75,9 +88,9 @@ export function createScene(f: Flight) {
         lamp.w = 0;
         continue;
       }
-      const core = b.cells.get(key(0, 1, 1))!;
+      const core = b.cells.get(key(0, 0, 0)) ?? b.cells.get(key(0, 1, 1));
       const intensity =
-        (core.m === "pink" ? -1 : 1) *
+        (core?.m === "pink" || core?.m === "nova" ? -1 : 1) *
         (0.76 + 0.08 * Math.sin(time.value * 2 + b.p.z));
       lamp.set(b.p.x, b.p.y, b.p.z, intensity);
     }
@@ -148,6 +161,20 @@ export function createScene(f: Flight) {
     view.sparks.material.uniforms.power.value = big ? 2.1 : 1.12;
     fracture(big);
     if (big && s >= 3) slow = 0.58;
+    if (
+      cells.some(
+        (c) =>
+          c.oreId !== undefined &&
+          ((c.oreId >= 720 && c.oreId < 730) ||
+            c.oreId === 708 ||
+            c.oreId === 704 ||
+            c.oreId === 709),
+      )
+    ) {
+      slow = 0.58;
+      note(520, 1560, 0.43, 0.058, "sine");
+      note(780, 2340, 0.52, 0.03, "triangle");
+    }
     const crystal = cells.some((c) => ["ice", "aqua", "pink"].includes(c.m));
     if (crystal) note(1210, 1950, 0.22, 0.042, "sine");
     else if (s > 2) note(105, 29, 0.29, 0.08, "triangle");
@@ -540,9 +567,11 @@ export function createScene(f: Flight) {
     }
     for (const l of f.loot) {
       const m =
-        l.id >= 700 && l.id < 710
-          ? tints[fieldSites[l.id - 700].tier]
-          : colors[l.id % 100];
+        l.id >= 720 && l.id < 730
+          ? "nova"
+          : l.id >= 700 && l.id < 710
+            ? tints[fieldSites[l.id - 700].tier]
+            : colors[l.id % 100];
       if (
         !reduced.matches &&
         l.age > 0.34 &&
@@ -730,6 +759,12 @@ export function createScene(f: Flight) {
     // previous mesh visible until every chunk of the replacement is ready.
     const drawList: Body[] = [];
     for (const b of f.nearby) {
+      if (
+        b.s < 0.5 &&
+        b.cells.size < 450 &&
+        b.p.distanceToSquared(camera.position) > 190 ** 2
+      )
+        continue;
       const mesh =
         b === f.bodies.get("crown/planet") ? b : meshAt(b, camera.position);
       const previous = displayed.get(b);
@@ -745,6 +780,7 @@ export function createScene(f: Flight) {
     }
     ambient(f, view, dt);
     crownEffects(f, view, t);
+    f.pilot.reduced = reduced.matches;
     f.pilot.draw(f, view, t, drawList);
     view.sync(drawList);
     view.draw();

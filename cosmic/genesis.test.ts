@@ -552,3 +552,57 @@ test("Honeycore expedition | manual and PIP recovery, bonuses and save continuit
   assert.equal(g.s.galaxy.credits, before - 120);
   assert.equal(g.s.expedition.cleared, 1023);
 });
+
+import { trace } from "./src/genesis/expedition";
+test("V75 | all ten buried cores survive travel and only pay once", () => {
+  let f = new Flight();
+  f.s.expedition.enabled = true;
+  f.descend();
+  for (const [i, site] of surveySites.entries()) {
+    guide(f, i);
+    for (let j = 0; j < 4500 && (!f.arrived || j < 2) && !f.blocked; j++)
+      f.step(1 / 60, idle);
+    assert.ok(f.arrived, site.name);
+    for (let j = 0; j < 360; j++)
+      f.step(1 / 60, { ...idle, fire: !(f.s.expedition.cleared & (1 << i)) });
+    trace(f);
+    assert.ok(f.s.expedition.tracking, site.name);
+    const before = f.s.galaxy.credits;
+    for (let j = 0; j < 360; j++) {
+      f.step(1 / 60, { ...idle, fire: j > 35 && f.s.expedition.tracking });
+      if (i === 0 && j === 122) f = reload(f);
+    }
+    assert.ok(f.s.expedition.echoes & (1 << i), site.name);
+    assert.equal(f.s.galaxy.credits - before, i === 9 ? 300 : 30);
+    trace(f);
+    assert.ok(!f.s.expedition.tracking);
+  }
+  assert.equal(reload(f).s.expedition.echoes, 1023);
+});
+test("V75 | V70 checkpoint migration retains cargo and drone rank", () => {
+  const f = new Flight();
+  f.s.expedition.enabled = true;
+  f.s.expedition.rank = 3;
+  f.s.cargo[1] = 11;
+  const snapshot = JSON.parse(JSON.stringify(f.save()));
+  delete snapshot.state.expedition.echoes;
+  delete snapshot.state.expedition.tracking;
+  const g = new Flight(snapshot);
+  assert.equal(g.s.expedition.echoes, 0);
+  assert.equal(g.s.expedition.tracking, false);
+  assert.equal(g.s.expedition.rank, 3);
+  assert.equal(g.s.cargo[1], 11);
+});
+test("V75 | PIP can mine while the shield is damaged and resume repairs", () => {
+  const f = new Flight();
+  f.s.expedition.enabled = true;
+  f.descend();
+  guide(f, 2);
+  for (let j = 0; j < 4500 && !f.arrived && !f.blocked; j++)
+    f.step(1 / 60, idle);
+  f.s.shield = 58;
+  f.s.expedition.task = 2;
+  for (let j = 0; j < 260; j++) f.step(1 / 60, idle);
+  assert.ok(f.s.expedition.cleared & 4);
+  assert.ok(f.s.shield > 58);
+});

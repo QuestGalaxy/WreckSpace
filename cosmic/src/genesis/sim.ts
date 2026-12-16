@@ -1,3 +1,4 @@
+import { cleaveCore, secrets } from "./reborn";
 import {
   expedition,
   autopilot,
@@ -183,6 +184,7 @@ export class Flight {
   descend(reset = true) {
     if (this.s.fault) return false;
     if (reset) {
+      this.s.expedition.tracking = false;
       this.s.expedition.target = 0;
       this.s.expedition.path = [];
       this.s.expedition.parked = false;
@@ -207,7 +209,11 @@ export class Flight {
   constructor(save?: Save) {
     if (save) {
       if (save.version !== 1) throw Error("Unknown save");
-      this.s = { ...init(), ...save.state };
+      this.s = {
+        ...init(),
+        ...save.state,
+        expedition: { ...expedition(), ...save.state.expedition },
+      };
       this.p.fromArray(save.pos);
       this.loot = save.loot.map((l) => ({
         ...l,
@@ -264,7 +270,9 @@ export class Flight {
     return (
       this.s.crown.chain.length > 0 ||
       this.loot.some(
-        (l) => l.id === 601 && l.p.distanceToSquared(this.p) < 108 ** 2,
+        (l) =>
+          (l.id === 601 || (l.id >= 700 && l.id < 730)) &&
+          l.p.distanceToSquared(this.p) < 108 ** 2,
       )
     );
   }
@@ -764,6 +772,8 @@ export class Flight {
   mine(b: Body, cell: Cell, at: V) {
     const id = [...this.bodies].find(([, v]) => v === b)?.[0];
     if (!id) return;
+    if (id.startsWith("exp/") || id.startsWith("crown/"))
+      this.pilot.wild.alarm = 5;
     const interception =
       id.startsWith("raider") &&
       !this.changes.has(id) &&
@@ -783,10 +793,10 @@ export class Flight {
       id === "crown/vein" ? 3.55 : b.s > 100 ? 0.99 : r,
     );
     if (
-      id.startsWith("exp/cache") &&
+      (id.startsWith("exp/cache") || id.startsWith("exp/vault")) &&
       removed.some((c) => c.oreId !== undefined)
     ) {
-      for (const k of b.cells.keys()) removed.push(b.erase(k)!);
+      cleaveCore(b, removed);
     }
     if (id === "crown/vein") {
       for (const ore of removed) {
@@ -885,8 +895,18 @@ export class Flight {
         .sort((a, b) => b.z - a.z);
       for (const c of front.slice(0, 2)) pieces.push(...cleave(b, c));
     }
+    const released = removed.some(
+      (c) => c.oreId !== undefined && c.oreId >= 700 && c.oreId < 730,
+    );
+    if (released)
+      for (const part of pieces) {
+        part.v.copy(part.p).sub(b.p).normalize().multiplyScalar(12);
+        part.spin *= 3;
+      }
     const big =
-      id.startsWith("outcrop") || pieces.some((a) => a.cells.size > 75);
+      released ||
+      id.startsWith("outcrop") ||
+      pieces.some((a) => a.cells.size > 75);
     if (id === "crown/vein")
       for (const part of pieces) {
         part.v.y -= 9;
@@ -974,6 +994,23 @@ export class Flight {
       const d = l.p.distanceTo(this.p);
       l.p.addScaledVector(l.v, dt);
       l.v.multiplyScalar(Math.exp(-dt * 4));
+      if (l.id >= 720 && l.id < 730) {
+        if (l.age > 0.35 && d < 115) l.p.lerp(this.p, 1 - Math.exp(-dt * 3));
+        if (d > 1.65) return true;
+        const i = l.id - 720,
+          e = s.expedition;
+        if (!(e.echoes & (1 << i))) {
+          e.echoes |= 1 << i;
+          if (i === e.target) e.tracking = false;
+          const credits = e.echoes === 1023 ? 300 : 30;
+          s.galaxy.credits += credits;
+          this.pilot.celebrate = 1.05;
+          this.ping(4);
+          this.notice(secrets[i] + "  ·  +" + credits + " CR");
+          this.dirty = true;
+        }
+        return false;
+      }
       if (l.id >= 700 && l.id < 710) {
         if (l.age > 0.32 && d < (s.expedition.assist ? 125 : 95))
           l.p.lerp(this.p, 1 - Math.exp(-dt * 3.2));

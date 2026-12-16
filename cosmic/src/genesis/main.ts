@@ -1,5 +1,7 @@
+import { secrets } from "./reborn";
 import {
   guide,
+  trace,
   scan,
   upgradePip,
   sites as zones,
@@ -40,7 +42,7 @@ if (slot === null && query.has("resume")) {
   try {
     slot =
       localStorage.getItem(recentSlot) ??
-      (localStorage.getItem("wreckspace.universe.genesis.v1") ? null : "9");
+      (localStorage.getItem("wreckspace.universe.genesis.v1") ? null : "10");
   } catch {}
 }
 const alternate =
@@ -51,7 +53,8 @@ const alternate =
   slot === "6" ||
   slot === "7" ||
   slot === "8" ||
-  slot === "9";
+  slot === "9" ||
+  slot === "10";
 const saveKey =
   "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
@@ -67,7 +70,7 @@ await prepareTerrain();
 const f = new Flight(previous),
   s = f.s;
 const ex = s.expedition;
-if (slot === "9" && !previous) {
+if ((slot === "9" || slot === "10") && !previous) {
   ex.enabled = ex.launch = true;
   ex.gate = 1;
   f.descend();
@@ -247,9 +250,7 @@ function open(kind: string) {
       button(
         "quality",
         "Graphics · " +
-          ["Balanced", "High", "Ultra", "Performance", "Desktop Ultra"][
-            quality
-          ],
+          ["Auto", "High", "Ultra", "Mobile", "Desktop Ultra"][quality],
       ) +
       button(
         "sensitivity",
@@ -290,7 +291,9 @@ function open(kind: string) {
                 z.name +
                 "<small>" +
                 (ex.cleared & (1 << i)
-                  ? "Recovered"
+                  ? ex.echoes & (1 << i)
+                    ? secrets[i]
+                    : "Echo available"
                   : ex.seen & (1 << i)
                     ? items[z.tier]
                     : i === 0
@@ -306,13 +309,19 @@ function open(kind: string) {
           .join("") +
         "</div>";
       actions =
-        button("pip", "PIP-01 · Lv " + ex.rank) +
+        (s.crown.tour &&
+        ex.cleared & (1 << ex.target) &&
+        !(ex.echoes & (1 << ex.target))
+          ? button("trace", "Trace echo", true, f.inbound)
+          : button("pip", "PIP-01 · Lv " + ex.rank)) +
         button("base", "Return to Haven", false, !!s.fault || f.inbound) +
         back;
     } else {
       title = "PIP-01  ·  Level " + ex.rank;
       body =
-        '<p>Scan, then fly or use Guide. Relic bonuses stack. Recover all ten for 150 CR.</p><div class="relics">' +
+        "<p>Echoes " +
+        zones.filter((_, i) => ex.echoes & (1 << i)).length +
+        '/10 · Trace buried loot in Surface routes after recovery. Relic bonuses stack.</p><div class="relics">' +
         items
           .map(
             (name, i) =>
@@ -578,6 +587,11 @@ panel.onclick = (e) => {
     if (id === "upgradePip") upgradePip(f);
     else ex.assist = !ex.assist;
     open("pip");
+    return;
+  }
+  if (id === "trace") {
+    trace(f);
+    resume();
     return;
   }
   if (id === "scan") {
@@ -1264,7 +1278,9 @@ function hud() {
         : f.blocked
           ? "Path blocked · Steer clear"
           : ready
-            ? "Choose your next route or return home"
+            ? ex.echoes & (1 << i)
+              ? "Choose another route or return home"
+              : "PIP found a signal · Surface routes → Trace echo"
             : ex.parked
               ? "Steer to launch"
               : f.inbound
@@ -1291,6 +1307,20 @@ function hud() {
               ? "Free flight"
               : "Autopilot ✓",
     );
+    if (ex.tracking && !s.auto && !f.inbound)
+      set("info", "Steer freely or select Trace echo to resume");
+    if (ex.tracking && !f.inbound && s.auto) {
+      set(
+        "goal",
+        secrets[i] + " · " + (f.arrived ? "Hold fire to excavate" : range(d)),
+      );
+      set(
+        "info",
+        f.arrived
+          ? "Break the pink seam · Recover the hidden core"
+          : "PIP-01  ·  Following the echo",
+      );
+    }
     $("action").classList.toggle("gold", ready || !s.auto);
     if (!s.auto && !ready && d > 55) {
       const delta = z.p
@@ -1381,7 +1411,7 @@ play.textContent = previous
     : s.crown.tour
       ? "Descend to Honeycore"
       : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V70 ALPHA  ·  SAVE " + slot);
+if (alternate) set("edition", "GENESIS  /  V75 ALPHA  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

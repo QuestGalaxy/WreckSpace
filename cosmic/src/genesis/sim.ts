@@ -1,3 +1,5 @@
+import { globeCenter } from "./horizon";
+import { solve } from "./wilds";
 import { cleaveCore, secrets } from "./reborn";
 import {
   expedition,
@@ -184,6 +186,9 @@ export class Flight {
   descend(reset = true) {
     if (this.s.fault) return false;
     if (reset) {
+      this.s.expedition.orbiting = false;
+      this.s.expedition.lastDiscovery = -1;
+      this.s.expedition.signal = -1;
       this.s.expedition.tracking = false;
       this.s.expedition.target = 0;
       this.s.expedition.path = [];
@@ -271,7 +276,7 @@ export class Flight {
       this.s.crown.chain.length > 0 ||
       this.loot.some(
         (l) =>
-          (l.id === 601 || (l.id >= 700 && l.id < 730)) &&
+          (l.id === 601 || (l.id >= 700 && l.id < 750)) &&
           l.p.distanceToSquared(this.p) < 108 ** 2,
       )
     );
@@ -718,27 +723,33 @@ export class Flight {
       }
       if (
         b.p.distanceToSquared(this.p) <
-        (id.startsWith("exp/")
-          ? 940
-          : id.startsWith("crown/")
-            ? id.endsWith("planet") ||
-              id.endsWith("moon") ||
-              id.startsWith("crown/ring")
-              ? 2300
-              : id.includes("bee")
-                ? 240
-                : 1600
-            : id.startsWith("globe")
-              ? b.s * 20 + 7000
-              : id.includes("/continent")
-                ? 4800
-                : id.startsWith("sys")
-                  ? 650
-                  : id.startsWith("horizon")
-                    ? 4500
-                    : id === "Honeycore" || id.startsWith("giant")
-                      ? 455
-                      : 255) **
+        (id.startsWith("land/")
+          ? 1730
+          : id.startsWith("wild/")
+            ? 870
+            : id === "crown/planet" && this.s.expedition.expanded
+              ? 9300
+              : id.startsWith("exp/")
+                ? 940
+                : id.startsWith("crown/")
+                  ? id.endsWith("planet") ||
+                    id.endsWith("moon") ||
+                    id.startsWith("crown/ring")
+                    ? 2300
+                    : id.includes("bee")
+                      ? 240
+                      : 1600
+                  : id.startsWith("globe")
+                    ? b.s * 20 + 7000
+                    : id.includes("/continent")
+                      ? 4800
+                      : id.startsWith("sys")
+                        ? 650
+                        : id.startsWith("horizon")
+                          ? 4500
+                          : id === "Honeycore" || id.startsWith("giant")
+                            ? 455
+                            : 255) **
           2
       )
         this.nearby.push(b);
@@ -772,6 +783,11 @@ export class Flight {
   mine(b: Body, cell: Cell, at: V) {
     const id = [...this.bodies].find(([, v]) => v === b)?.[0];
     if (!id) return;
+    if (
+      this.s.expedition.expanded &&
+      ["grass", "leaf", "wood", "lime"].includes(cell.m)
+    )
+      this.s.expedition.bloom = Math.max(0, this.s.expedition.bloom - 1);
     if (id.startsWith("exp/") || id.startsWith("crown/"))
       this.pilot.wild.alarm = 5;
     const interception =
@@ -793,7 +809,9 @@ export class Flight {
       id === "crown/vein" ? 3.55 : b.s > 100 ? 0.99 : r,
     );
     if (
-      (id.startsWith("exp/cache") || id.startsWith("exp/vault")) &&
+      (id.startsWith("wild/") ||
+        id.startsWith("exp/cache") ||
+        id.startsWith("exp/vault")) &&
       removed.some((c) => c.oreId !== undefined)
     ) {
       cleaveCore(b, removed);
@@ -920,6 +938,8 @@ export class Flight {
       }
     }
     if (
+      id.startsWith("wild/") ||
+      id.startsWith("land/") ||
       id === "Haven" ||
       id.startsWith("exp/") ||
       id.startsWith("crown/") ||
@@ -994,6 +1014,12 @@ export class Flight {
       const d = l.p.distanceTo(this.p);
       l.p.addScaledVector(l.v, dt);
       l.v.multiplyScalar(Math.exp(-dt * 4));
+      if (l.id >= 740 && l.id < 750) {
+        if (l.age > 0.3 && d < 145) l.p.lerp(this.p, 1 - Math.exp(-dt * 3.4));
+        if (d > 1.65) return true;
+        solve(this, l.id - 740);
+        return false;
+      }
       if (l.id >= 720 && l.id < 730) {
         if (l.age > 0.35 && d < 115) l.p.lerp(this.p, 1 - Math.exp(-dt * 3));
         if (d > 1.65) return true;
@@ -1135,6 +1161,17 @@ export class Flight {
         .clone()
         .sub(this.p)
         .normalize();
+      // Keep the limb in frame while the autopilot follows its tangent.
+      if (
+        s.expedition.orbiting &&
+        s.expedition.path.length > 1 &&
+        s.expedition.path.length < 42
+      ) {
+        a.addScaledVector(
+          globeCenter.clone().sub(this.p).normalize(),
+          1.04,
+        ).normalize();
+      }
       const pitch = Math.asin(a.y);
       const angle =
         s.expedition.enabled && s.crown.tour && Math.abs(a.y) > 0.98
@@ -1220,7 +1257,12 @@ export class Flight {
                 : 78)
             : 0)
         : s.auto && s.crown.tour
-          ? Math.min(128, 17 + dist * 0.29)
+          ? s.expedition.orbiting
+            ? 305
+            : Math.min(
+                s.expedition.signal >= 0 ? 280 : 128,
+                17 + dist * (s.expedition.signal >= 0 ? 0.57 : 0.29),
+              )
           : (this.boostOn ? 16 : 10) +
             (transit
               ? range * (this.boostOn ? 195 + this.charge ** 3 * 165 : 116)
@@ -1307,7 +1349,12 @@ export class Flight {
         this.notice("Impact  ·  Shield " + s.shield);
       }
       this.speed = 0;
-    } else this.p.addScaledVector(direction, travel);
+    } else {
+      this.p.addScaledVector(direction, travel);
+      // Smooth PIP's offset in the moving ship frame even during warp.
+      if (s.expedition.enabled)
+        this.pilot.drone.p.addScaledVector(direction, travel);
+    }
     if (this.p.distanceToSquared(systems[9].p) < 140 ** 2 || ridge < 120)
       s.visited = true;
     this.orient();

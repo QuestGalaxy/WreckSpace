@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V75 Alpha
+# WreckSpace Universe · Genesis V79 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -103,3 +103,12 @@ Open /?slot=10 to start a fresh expedition. The V70 slot at /?slot=9 keeps its c
 - Each local population runs in the active landmark. Workers forage and react to damage, butterflies scatter, crawlers and worms follow cliff faces, whales migrate, guardians close in and golems stir. These are local reactions, not a persistent offscreen population simulation.
 - After securing a primary relic, open Surface routes and select Trace echo. Hold fire on the marked pink seam. The shell splits into editable fragments. PIP collects nearby drops with assist enabled. Each of the first nine echoes grants 30 CR and the last one grants 300 CR. Progress is visible in PIP and Surface routes. The echo is optional and returning to Haven remains available.
 - Run npm test for checkpoint migration, PIP task arbitration, all ten buried cores and reward checks. With Vite running on 5187, run node genesis-expedition.mjs and IOS=1 node genesis-expedition.mjs to exercise the mobile layout, echo recovery, two primary sites, PIP rank, reload and Haven. Mobile browser emulation does not measure physical phone performance.
+
+## V76–V79 · Honeycore Wilds
+
+Use /?slot=11 for the new world. Existing V70 and V75 slots keep their old terrain scale. Concept art in ../docs/v79 is for art direction and is excluded from the game bundle.
+
+- Open hangar and use Guide to hive or fly manually. Recover the seam, then visit Golden Forest and Crystal Caverns via Surface routes. The forest and cave have new voxel terrain, water shading, plant and crystal forms. HDR is capability dependent. The mobile preset retains the lower cost fallback.
+- Open PIP → Wild signals to follow a clue. Two are visible initially. Resolving one reveals another. Fly close to other sites to discover them independently. Encounter types include mining, a colony power restoration, flying through structures, and a rune puzzle. The portal selects a previously unvisited system when available. Each site pays one relic and credits once.
+- Orbit planet follows a polar circuit and returns to Crown Valley. Steering cancels guidance. A coarse global voxel shell underlies streamed 288 m terrain tiles in the northern region. Edited bodies are retained on save. The other hemisphere has lower detail. Population counts update every 30 seconds of game time. Individual animals run locally.
+- With Vite on port 5187 run node genesis-honeycore.mjs or IOS=1 node genesis-honeycore.mjs. Set GENESIS_URL to the deployed slot 11 link to test production. The browser test visits Crown Valley, Sunken hive, Crystal Caverns and the meteor crater, reloads, upgrades PIP and builds at Haven. Run npm test for all ten encounters, state persistence and a full orbit.

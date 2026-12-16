@@ -1,11 +1,12 @@
+import { globe, isle, summit } from "./horizon";
 import { Vector3 as V, Quaternion } from "three";
 import { Body, key, rng, tree, type M } from "../vox";
 import { crystal, house } from "../world";
 import type { Flight } from "./sim";
 import type { View } from "../render";
 
-export const summit = new V(1450, 0, -3060),
-  center = summit.clone().add(new V(0, -468, 0)),
+export { summit };
+export const center = summit.clone().add(new V(0, -468, 0)),
   entry = summit.clone().add(new V(0, 360, 1240)),
   landing = summit.clone().add(new V(0, 6, 82));
 const at = (x: number, y: number, z: number) =>
@@ -393,7 +394,9 @@ export class Habitat {
   tick(f: Flight, dt: number) {
     const c = f.s.crown,
       t = f.s.clock,
-      near = f.p.distanceToSquared(center) < 2150 ** 2;
+      near =
+        (f.s.crown.tour && f.s.expedition.expanded) ||
+        f.p.distanceToSquared(center) < 2150 ** 2;
     if (near !== this.active) {
       this.active = near;
       if (!near) {
@@ -405,7 +408,9 @@ export class Habitat {
           const id = "crown/" + name;
           if (!f.bodies.has(id)) f.bodies.set(id, create());
         };
-        add("planet", planet);
+        add("planet", f.s.expedition.expanded ? globe : planet);
+        if (f.s.expedition.expanded)
+          for (let j = 0; j < 14; j++) add("isle" + j, () => isle(j));
         for (let i = 0; i < 44; i++) add("ring" + i, () => ringRock(i));
         for (let i = 0; i < 22; i++) add("peak" + i, () => spire(i));
         add("moon", satellite);

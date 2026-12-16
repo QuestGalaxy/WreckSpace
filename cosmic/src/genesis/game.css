@@ -830,7 +830,7 @@ dialog[data-kind="works"] {
   color: #83fff9;
   border-color: #72ffddab;
 }
-dialog:is([data-kind="survey"], [data-kind="pip"]) {
+dialog:is([data-kind="survey"], [data-kind="wild"], [data-kind="pip"]) {
   width: min(94vw, 760px);
   background:
     radial-gradient(at 8% 10%, #123854, transparent 62%),
@@ -902,14 +902,14 @@ dialog:is([data-kind="survey"], [data-kind="pip"]) {
 .relics div:nth-child(6) small {
   color: #ff88ac;
 }
-dialog:is([data-kind="survey"], [data-kind="pip"]) .rows {
+dialog:is([data-kind="survey"], [data-kind="wild"], [data-kind="pip"]) .rows {
   grid-template-columns: repeat(3, 1fr);
 }
 @media (max-height: 480px) {
-  dialog:is([data-kind="survey"], [data-kind="pip"]) {
+  dialog:is([data-kind="survey"], [data-kind="wild"], [data-kind="pip"]) {
     padding: 10px 15px;
   }
-  dialog:is([data-kind="survey"], [data-kind="pip"]) h2 {
+  dialog:is([data-kind="survey"], [data-kind="wild"], [data-kind="pip"]) h2 {
     font-size: 1.2em;
     margin: 4px 0 7px;
   }
@@ -931,7 +931,7 @@ dialog:is([data-kind="survey"], [data-kind="pip"]) .rows {
   .relics {
     grid-template-columns: 1fr 1fr;
   }
-  dialog:is([data-kind="survey"], [data-kind="pip"]) .rows {
+  dialog:is([data-kind="survey"], [data-kind="wild"], [data-kind="pip"]) .rows {
     grid-template-columns: 1fr 1fr;
   }
   nav {

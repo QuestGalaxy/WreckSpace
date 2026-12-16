@@ -24,8 +24,8 @@ export const atmosphere = `
    vec3 sky=vec3(.005,.014,.103)+vec3(.0,.18,.58)*glow;
    sky+=vec3(.48,.105,.79)*cloud+vec3(.045,.13,.35)*field*field;
    sky+=vec3(.06,.28,.54)*exp(-band*18.)*field*field;
-   float dusk=exp(-abs(ray.y-.04)*12.);
-   vec3 west=vec3(.03,.075,.55)+vec3(.6,.17,.08)*dusk;
+   float dusk=exp(-abs(ray.y-.04)*10.);
+   vec3 west=vec3(.02,.065,.56)+vec3(.57,.12,.07)*dusk;
    west+=vec3(.54,.19,.22)*smoothstep(.43,.82,field*.6+.4*noise(uv*vec2(6.,42.)))*dusk;
    west+=vec3(1.,.63,.06)*exp(-sun*5.3);
    float filament=pow(max(0.,1.-abs(field-.57)*11.),3.);
@@ -38,6 +38,9 @@ export const atmosphere = `
    sky+=vec3(.51,.17,.5)*billows;
    sky+=vec3(.025,.038,.25)*smoothstep(.03,.45,-ray.y);
    west=mix(west,sky+.1*billows,smoothstep(.0,.45,-ray.y));
+   float streak=noise(uv*vec2(13.,64.)+field*.46+vec2(.0,time*.003));
+   west+=vec3(.95,.42,.21)*smoothstep(.61,.88,streak)*exp(-abs(ray.y-.17)*6.);
+   west*=1.-.41*smoothstep(.09,.39,ray.y);
    sky=mix(sky,west,port);
    // Approximate scattering along each view ray through a thin dust layer.
    if(port>.02&&sun<.75&&detail>.5){
@@ -60,6 +63,12 @@ export const atmosphere = `
    sky=mix(sky,vec3(.014,.005,.058)+cloud*vec3(.46,.02,.48),abyss);
    float curtain=ray.y-.16+.12*sin(5.*ray.x+ray.z+time*.12)+.17*(field-.5);
    float shafts=.23+noise(uv*vec2(98.,3.)+time*.23);
+   float dustBelt=exp(-abs(ray.y+.19+.12*sin(ray.x*4.8)+.28*(field-.5))*14.);
+   sky+=vec3(.44,.19,.52)*dustBelt*smoothstep(.21,.74,field);
+   float neon=1.-smoothstep(20.,159.,abs(cameraPosition.z+1880.));
+   float ancient=1.-smoothstep(28.,147.,abs(cameraPosition.z+2460.));
+   sky+=vec3(.62,.02,.43)*neon*(cloud+.39*shafts);
+   sky+=vec3(.56,.31,.09)*ancient*filament*glow;
    sky=mix(sky,sky*.4,storm);
    sky+=vec3(.025,.91,.74)*exp(-abs(curtain)*14.)*shafts*(storm+.32*frontierLight.w+reef*.95);
    sky+=vec3(.47,.05,.96)*exp(-abs(curtain+.12)*8.)*storm;
@@ -84,7 +93,7 @@ export const surface = `
    float afterglow=frontierLight.z;
    float shadow=sunEnabled>.5?shadeAt(w,N):0.;
    float ao=smoothstep(.24,1.,shade);
-   float exposure=mix(.19,1.,ao)*(1.-shadow*.61);
+   float exposure=mix(.105,1.,ao)*(1.-shadow*.61);
    vec3 warm=vec3(1.,.42,.086);
    vec3 bounce=vec3(.056,.135,.36)*(1.-ao)*(.5+.5*N.y);
    float damp=1.-smoothstep(3.,14.,abs(abs(w.x)-11.)+max(0.,abs(w.z+2830.)-32.));
@@ -106,7 +115,7 @@ export const surface = `
    vec3 env=mix(vec3(.09,.05,.3),vec3(.29,.78,1.),facing);
    float sunlit=max(0.,dot(N,normalize(vec3(.745,1.,.412))));
    vec3 albedo=col.rgb;
-   vec3 paint=albedo*(vec3(.34,.29,.54)+vec3(.98,.88,.64)*sunlit+max(.0,N.y)*.13);
+   vec3 paint=albedo*(vec3(.29,.24,.48)+vec3(.98,.88,.64)*sunlit+max(.0,N.y)*.13);
    paint+=albedo*vec3(.28,.20,.31)*max(0.,dot(N,normalize(vec3(-.72,.2,.8))));
    paint=paint*exposure+vec3(.03,.015,.069);
    paint+=vec3(.11,.15,.4)*rim*shade;
@@ -162,10 +171,13 @@ export const surface = `
      float cut=abs(fract(.74*st.x+.54*st.y+.22*ref.y)-.5);
      float internal=pow(max(0.,1.-cut*2.),6.);
      paint*=.74+.22*ao+.15*internal;
+     vec3 through=refract(-E,N,.68);
+     vec3 facetSky=mix(vec3(.05,.18,.65),vec3(.3,.97,1.),smoothstep(-.8,.3,through.y+.25*st.x));
+     paint=mix(paint,facetSky*albedo,.31*near);
      paint+=vec3(.36,.61,.71)*internal*(.15+.26*near);
      if(albedo.b>.83&&albedo.r>.29&&albedo.r<.55)
        paint+=.22*near*exp(-48.*abs(st.x-st.y*.43-.25+.04*sin(19.*st.y)));
-     paint+=.21*line+.18*bevel+.105*exp(-shard*35.)+.08*exp(-facet*18.)*near;
+     paint+=.16*line+.18*bevel+.105*exp(-shard*35.)+.08*exp(-facet*18.)*near;
    }else paint=albedo*(.88+.32*N.y+.22*N.x)*shade+rim*.17;
    paint+=vec3(.78,.25,.04)*sunset*(.22*sunlit+.14*rim);
    paint+=frontierLight.x*vec3(.02,.51,.51)*(.19+.48*rim+.19*max(N.y,.0));
@@ -211,9 +223,12 @@ export const surface = `
      float heat=exp(-length(w.xy*vec2(.044,.058)));
      float magma=.55+.26*sin(.91*w.y+time*2.+sin(w.z))+.13*sin(w.z+w.x);
      paint=mix(paint,vec3(1.,.08+.42*magma+.22*albedo.g,.009)+bevel*.14+gloss*.34+albedo*.1,gold*.92);
-     paint+=vec3(1.,.31,.024)*heat*(.16+.29*abs(N.x)+gold*.31+afterglow*.47)*(1.-.73*step(.64,albedo.b));
+     paint+=vec3(1.,.31,.024)*heat*(.05+.12*abs(N.x)+gold*.27+afterglow*.33)*(1.-.73*step(.64,albedo.b));
      paint+=gold*(.19*line+.115*rim+.18*max(0.,N.y)+.1*gloss);
-     paint.gb*=1.-gold*(.23+.17*sin(w.z*1.2+w.x*.6));
+     float honey=clamp(.27+.36*st.y+.17*st.x+.2*step(st.x,st.y)+.13*N.y,0.,1.);
+     paint.gb*=1.-gold*(.12+.08*sin(w.z*.63+w.x*.26));
+     paint+=gold*vec3(1.,.69,.12)*(.24*honey+.41*gloss+.21*fault);
+     paint*=1.-.14*gold*(1.-honey);
      paint*=1.-gold*(.33*(1.-ao)+.24*shadow+.12*max(-N.y,0.));
      paint+=gold*vec3(.55,.34,.09)*pow(max(0.,dot(ref,normalize(vec3(.2,.49,.87)))),11.);
      if(fault>0.){
@@ -236,9 +251,18 @@ export const surface = `
        }
      }
    }
+   if(volume.w>0.){
+     vec3 cell=(w-volume.xyz)/volume.w+N*.88;
+     float fade=1.-smoothstep(11.,15.,max(abs(cell.x),max(abs(cell.y),abs(cell.z))));
+     if(fade>0.){
+       vec3 flux=texture(bounceMap,(cell+16.5)/32.).rgb;
+       vec3 bounced=flux.x*vec3(.98,.41,.045)+flux.y*vec3(.015,.76,1.)+flux.z*vec3(.89,.09,.63);
+       paint+=bounced*fade*(.245+.23*(1.-ao))*(col.w>1.5?.13:1.);
+     }
+   }
    float heatRange=length((w-vec3(0.,0.,-2976.))*vec3(.014,.014,.010));
    float hot=1.-smoothstep(.12,1.4,heatRange);
-   paint+=warm*hot*(.18+.32*abs(N.x)+fault*.53+afterglow*.42)*(.56+.44*ao)*(1.-.85*step(.7,albedo.b));
+   paint+=warm*hot*(.035+.09*abs(N.x)+fault*.31+afterglow*.26)*(.56+.44*ao)*(1.-.85*step(.7,albedo.b));
    vec3 delta=blast.xyz-w;
    float radius=length(delta);
    if(blast.w>.01&&radius<32.){

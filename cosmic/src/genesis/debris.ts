@@ -67,3 +67,43 @@ export function collide(piece: Body, nearby: Body[], dt: number) {
       return contact;
   }
 }
+
+// Subdivide one excavated cell into coarse Voronoi shards. Only the source
+// cell pays out ore. Every shard retains its own smaller collision lattice.
+export function cleave(parent: Body, cell: Cell) {
+  const seeds = [
+    new V(-1, -1, 0),
+    new V(1, 1, 1),
+    new V(1, -1, -1),
+    new V(-1, 1, -1),
+  ];
+  const pieces = seeds.map((seed, i) => {
+    const b = new Body(parent.world(cell), parent.s / 5);
+    b.q.copy(parent.q);
+    b.v
+      .copy(seed)
+      .normalize()
+      .applyQuaternion(parent.q)
+      .multiplyScalar(5 + i);
+    b.v.z += 8;
+    b.spin = (i % 2 ? 1 : -1) * (0.64 + 0.23 * i);
+    return b;
+  });
+  const pos = new V();
+  for (let x = -2; x <= 2; x++)
+    for (let y = -2; y <= 2; y++)
+      for (let z = -2; z <= 2; z++) {
+        pos.set(x, y, z);
+        let best = 0;
+        for (let j = 1; j < seeds.length; j++)
+          if (
+            pos.distanceToSquared(seeds[j]) < pos.distanceToSquared(seeds[best])
+          )
+            best = j;
+        const shard = pieces[best];
+        shard.put(x, y, z, cell.m);
+        shard.pivot.add(pos);
+      }
+  for (const b of pieces) b.pivot.multiplyScalar(b.s / b.cells.size);
+  return pieces;
+}

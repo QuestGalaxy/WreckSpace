@@ -1,8 +1,12 @@
+import { makeLightGrid } from "./radiance";
 import { airframe } from "./ship";
 import { Euler, Vector3 as V, Quaternion, MathUtils } from "three";
 import {
   View,
+  distant,
   frontierLight,
+  bounceMap,
+  volume,
   emitters,
   translucentBodies,
   panoramic,
@@ -26,9 +30,11 @@ export function createScene(f: Flight) {
     canvas = view.renderer.domElement;
   camera.far = 5500;
   view.bg.scale.setScalar(10.5);
+  const grid = makeLightGrid();
+  bounceMap.value = grid.map;
   const coarse = matchMedia("(pointer: coarse)").matches;
   const random = rng(817);
-  const meshAt = distanceMeshes();
+  const meshAt = distanceMeshes(distant);
   const displayed = new WeakMap<Body, Body>();
   const trail: Chip[] = [],
     chips: Chip[] = [];
@@ -142,15 +148,20 @@ export function createScene(f: Flight) {
     for (let i = 0; i < count; i++) {
       const v = new V().randomDirection();
       const a = cells[i % cells.length];
-      const gold = a.oreId !== undefined || (!crystal && i % 5 === 0);
+      const metal = ["steel", "gold", "white"].includes(a.m);
+      const gold = a.oreId !== undefined || a.m === "gold" || a.m === "amber";
+      const scale = crystal ? 0.68 : metal ? 0.85 : 1.2;
       chips.push(
         Object.assign(pool.pop() ?? {}, {
           p: p.clone().addScaledVector(v, s * 0.63),
-          v: v.multiplyScalar((big ? 24 : 16) * (0.2 + 0.8 * Math.random())),
+          v: v.multiplyScalar(
+            (big ? 24 : crystal ? 23 : metal ? 12 : 10) *
+              (0.2 + 0.8 * Math.random()),
+          ),
           life: 0.55 + Math.random() * (big ? 2.5 : 1.2),
-          r: (0.09 + Math.random() * 0.39) * Math.min(1.3, s),
+          r: scale * (0.09 + Math.random() * 0.39) * Math.min(1.3, s),
           m: gold ? "amber" : crystal && i % 3 === 0 ? "aqua" : a.m,
-          spin: Math.random() * 12 - 6,
+          spin: (Math.random() - 0.5) * (crystal ? 19 : metal ? 14 : 6),
         }),
       );
     }
@@ -192,6 +203,16 @@ export function createScene(f: Flight) {
       lastPing = f.s.clock;
     }
   };
+  const metrics = {
+    meanMs: 0,
+    peakMs: 0,
+    geometries: 0,
+    textures: 0,
+    triangles: 0,
+    pixelScale: 1,
+  };
+  if (import.meta.env.DEV) Object.assign(window, { frameStats: metrics });
+  let peak = 0;
   let frames = 0,
     spent = 0,
     trailDelay = 0,
@@ -201,6 +222,7 @@ export function createScene(f: Flight) {
     if (dt > 0 && dt < 0.15) {
       frames++;
       spent += wall;
+      peak = Math.max(peak, wall);
       if (frames >= 90) {
         if (spent / frames < 0.018 && view.quality === 2 && mode !== 3)
           view.quality = 0;
@@ -211,7 +233,15 @@ export function createScene(f: Flight) {
           scale *= 0.84;
           resize();
         } else if (spent / frames > 0.034) view.quality = 2;
-        frames = spent = 0;
+        Object.assign(metrics, {
+          meanMs: (spent * 1000) / frames,
+          peakMs: peak * 1000,
+          geometries: view.renderer.info.memory.geometries,
+          textures: view.renderer.info.memory.textures,
+          triangles: view.renderer.info.render.triangles,
+          pixelScale: scale,
+        });
+        peak = frames = spent = 0;
       }
     }
     time.value += dt * (reduced.matches ? 0.35 : 1);
@@ -223,10 +253,17 @@ export function createScene(f: Flight) {
     );
     const t = time.value;
     illumination(p);
+    const spacing = grid.update(p, t, f.nearby);
+    if (spacing)
+      volume.value.set(grid.origin.x, grid.origin.y, grid.origin.z, spacing);
     zone.value =
       1 + 2 * (1 - MathUtils.smoothstep(Math.abs(p.z + 40), 40, 210));
     const fast = f.boostOn && f.speed > 2 && !reduced.matches;
-    const next = baseFov + (fast ? 3 : 0);
+    const reveal =
+      !reduced.matches && s.done[4] === 16
+        ? Math.sin((Math.PI * f.departure) / 3)
+        : 0;
+    const next = baseFov + (fast ? 2.4 : 0) + reveal * 3;
     camera.fov += (next - camera.fov) * (1 - Math.exp(-dt * 6));
     camera.updateProjectionMatrix();
     if (!dt || reduced.matches || follow.angleTo(q) > 0.78) follow.copy(q);
@@ -254,10 +291,15 @@ export function createScene(f: Flight) {
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
     camera.position
-      .set(0, d * (title ? 0.198 : 0.282) + pull * 0.55, d + pull * 1.85)
+      .set(
+        0,
+        d * (title ? 0.198 : 0.282) + pull * 0.55,
+        d + pull * 0.85 + (fast ? 0.34 : 0),
+      )
       .applyQuaternion(look)
       .add(p);
     camera.quaternion.copy(look).multiply(roll);
+    if (!reduced.matches) camera.rotateZ(f.bankAngle * 0.11);
     camera.position.x += shake * Math.sin(t * 171);
     camera.position.y += shake * Math.cos(t * 123);
     shake *= Math.exp(-dt * 11);

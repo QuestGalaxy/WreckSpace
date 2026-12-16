@@ -1,4 +1,4 @@
-import { surface as cutTiles } from "./genesis/bevel";
+import { cube, surface as cutTiles } from "./genesis/bevel";
 import { atmosphere, surface } from "./genesis/light";
 import { sparks } from "./sparks";
 import { Lens } from "./lens";
@@ -21,7 +21,11 @@ const detail = { value: 0 };
 export const emitters = {
   value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0)),
 };
+export const bounceMap = { value: null as T.Data3DTexture | null };
+export const volume = { value: new T.Vector4(0, 0, 0, 0) };
 const uniforms = {
+  bounceMap,
+  volume,
   emitters,
   frontierLight,
   panoramic,
@@ -122,7 +126,7 @@ export const material = new T.ShaderMaterial({
  eye=cameraPosition-p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;}`,
   fragmentShader: `varying vec2 st;varying vec4 col;varying vec3 n,eye;varying float shade;uniform vec4 frontierLight;uniform float time,zone,biome,panoramic;uniform vec4 blast,fissure,ember;
- uniform vec4 emitters[6];
+ uniform vec4 emitters[6];uniform highp sampler3D bounceMap;uniform vec4 volume;
  uniform highp sampler2D sunDepth;
  uniform mat4 sunSpace;
  uniform float sunEnabled,detail;
@@ -366,9 +370,12 @@ const axes = [
   [0, 1, 0],
   [0, 0, 1],
 ];
+export const distant = new WeakSet<Body>();
 export function geometry(b: Body, keys: Iterable<number>) {
   // Count exposed faces once, including occlusion from adjacent chunks.
   const visible: number[] = [];
+  const chamfered: number[] = [];
+  const mineral = panoramic.value > 0 && b.s === 4 && !distant.has(b);
   let faces = 0;
   for (const k of keys) {
     let mask = 0;
@@ -378,17 +385,35 @@ export function geometry(b: Body, keys: Iterable<number>) {
         faces++;
       }
     }
-    if (mask) visible.push(k, mask);
+    // Keep occluded faces culled on large planes. Only salient corners
+    // of the full-resolution rock use the cut-cube mesh.
+    if (
+      mask &&
+      mineral &&
+      mask & 3 &&
+      mask & 12 &&
+      mask & 48 &&
+      chamfered.length < 26
+    ) {
+      chamfered.push(k);
+    } else if (mask) visible.push(k, mask);
   }
-  const pos = new Float32Array(faces * 12),
-    norm = new Float32Array(faces * 12),
-    uv = new Float32Array(faces * 8),
-    col = new Float32Array(faces * 16),
-    ao = new Float32Array(faces * 4),
+  // Only coalesce faces on distance proxies. Near geometry retains per-corner AO.
+  const greedy = distant.has(b);
+  const masks = greedy ? new Map<number, number>() : undefined;
+  if (masks)
+    for (let h = 0; h < visible.length; h += 2)
+      masks.set(visible[h], visible[h + 1]);
+  const extra = (chamfered.length * cube.vertices.length) / 3;
+  const pos = new Float32Array(faces * 12 + extra * 3),
+    norm = new Float32Array(faces * 12 + extra * 3),
+    uv = new Float32Array(faces * 8 + extra * 2),
+    col = new Float32Array(faces * 16 + extra * 4),
+    ao = new Float32Array(faces * 4 + extra),
     idx =
-      faces * 4 >= 65536
-        ? new Uint32Array(faces * 6)
-        : new Uint16Array(faces * 6);
+      faces * 4 + extra >= 65536
+        ? new Uint32Array(faces * 6 + extra)
+        : new Uint16Array(faces * 6 + extra);
   let vertex = 0,
     index = 0;
   for (let h = 0; h < visible.length; h += 2) {
@@ -405,7 +430,26 @@ export function geometry(b: Body, keys: Iterable<number>) {
             : 0;
     for (let d = 0; d < 6; d++) {
       const j = k + dirs[d];
-      if (!(visible[h + 1] & (1 << d))) continue;
+      if (!((masks?.get(k) ?? visible[h + 1]) & (1 << d))) continue;
+      let width = 1,
+        height = 1;
+      if (masks) {
+        const u = dirs[2 * (((d >> 1) + 1) % 3)],
+          v = dirs[2 * (((d >> 1) + 2) % 3)];
+        const matches = (i: number) =>
+          (masks.get(i) ?? 0) & (1 << d) && b.cells.get(i)?.m === m;
+        while (matches(k + u * width)) width++;
+        rows: while (height < 16) {
+          for (let i = 0; i < width; i++)
+            if (!matches(k + v * height + u * i)) break rows;
+          height++;
+        }
+        for (let i = 0; i < width; i++)
+          for (let j = 0; j < height; j++) {
+            const q = k + u * i + v * j;
+            masks.set(q, masks.get(q)! & ~(1 << d));
+          }
+      }
       const shadow =
         b.cells.has(j + 512 + 1) ||
         b.cells.has(j + 1024 + 2) ||
@@ -432,7 +476,12 @@ export function geometry(b: Body, keys: Iterable<number>) {
           for (let f = 0; f < 3; f++) {
             const coord = f === 0 ? x : f === 1 ? y : z;
             pos[vertex * 3 + f] =
-              (coord + 0.5 * (sg * N[f] + a * U[f] + e * W[f])) * b.s;
+              (coord +
+                0.5 *
+                  (sg * N[f] +
+                    (a < 0 ? -1 : 2 * width - 1) * U[f] +
+                    (e < 0 ? -1 : 2 * height - 1) * W[f])) *
+              b.s;
             norm[vertex * 3 + f] = sg * N[f];
           }
           uv[vertex * 2] = (a + 1) * 0.5;
@@ -451,6 +500,24 @@ export function geometry(b: Body, keys: Iterable<number>) {
       idx[index++] = i + (sg > 0 ? 3 : 2);
     }
   }
+  for (const k of chamfered) {
+    const { x, y, z, m } = b.cells.get(k)!,
+      rgb = palette[m];
+    norm.set(cube.normals, 3 * vertex);
+    uv.set(cube.uv, 2 * vertex);
+    for (let j = 0; j < cube.vertices.length; j += 3) {
+      pos[vertex * 3] = (cube.vertices[j] + x) * b.s;
+      pos[vertex * 3 + 1] = (cube.vertices[j + 1] + y) * b.s;
+      pos[vertex * 3 + 2] = (cube.vertices[j + 2] + z) * b.s;
+      col[vertex * 4] = (rgb >> 16) / 255;
+      col[vertex * 4 + 1] = ((rgb >> 8) & 255) / 255;
+      col[vertex * 4 + 2] = (rgb & 255) / 255;
+      col[vertex * 4 + 3] =
+        m === "amber" || m === "aqua" || m === "ice" ? 2 : m === "gold" ? 1 : 0;
+      ao[vertex] = 0.94;
+      idx[index++] = vertex++;
+    }
+  }
   const g = new T.BufferGeometry();
   for (const [name, arr, size] of [
     ["position", pos, 3],
@@ -459,8 +526,11 @@ export function geometry(b: Body, keys: Iterable<number>) {
     ["uv", uv, 2],
     ["ao", ao, 1],
   ] as const)
-    g.setAttribute(name, new T.BufferAttribute(arr, size));
-  g.setIndex(new T.BufferAttribute(idx, 1));
+    g.setAttribute(
+      name,
+      new T.BufferAttribute(arr.subarray(0, vertex * size), size),
+    );
+  g.setIndex(new T.BufferAttribute(idx.subarray(0, index), 1));
   return g;
 }
 export function solid(b: Body) {
@@ -620,12 +690,14 @@ export class View {
         }
         const keys = b.chunks.get(k);
         if (!keys?.size) continue;
-        const g = translucentBodies.has(b)
-          ? cutTiles(
-              Array.from(keys, (k) => b.cells.get(k)!),
-              b.s,
-            )
-          : geometry(b, keys);
+        const g =
+          translucentBodies.has(b) ||
+          (panoramic.value > 0 && b.s < 1 && b.cells.size < 96 && b.spin !== 0)
+            ? cutTiles(
+                Array.from(keys, (k) => b.cells.get(k)!),
+                b.s,
+              )
+            : geometry(b, keys);
         if (!(g.index?.count ?? g.getAttribute("position")?.count)) {
           g.dispose();
           continue;

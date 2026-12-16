@@ -12,6 +12,7 @@ export class Lens {
   material = new T.ShaderMaterial({
     uniforms: {
       frame: { value: this.rt.texture },
+      depthImage: { value: null as T.DepthTexture | null },
       sunUV: { value: new T.Vector3() },
       velocity: { value: 0 },
       scatter: { value: 1 },
@@ -22,7 +23,7 @@ export class Lens {
     depthTest: false,
     vertexShader: `varying vec2 st;
       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `uniform sampler2D frame;uniform vec3 sunUV;
+    fragmentShader: `uniform sampler2D frame;uniform highp sampler2D depthImage;uniform vec3 sunUV;
     varying vec2 st;uniform float velocity,hit,scatter,grade;
     vec3 glow(float level){
       vec3 c=textureLod(frame,st,level).rgb;
@@ -38,6 +39,22 @@ export class Lens {
         c=.62*c+.23*texture2D(frame,st+dv).rgb+.15*texture2D(frame,st+dv*2.).rgb;
       }
       if(grade>.5){
+        // Short-range screen-space occlusion. Opposite samples avoid shading
+        // a flat ramp. Reject discontinuities across the sky and hull silhouette.
+        if(grade>1.5){
+          float z=texture2D(depthImage,st).x;
+          float occ=0.;
+          vec2 pixel=1./vec2(textureSize(frame,0));
+          float range=max(.000008,(1.-z)*.15);
+          for(int k=0;k<4;k++){
+            float angle=.785398*float(k);
+            vec2 d=vec2(cos(angle),sin(angle))*pixel*(k%2==0?5.:9.);
+            vec2 dz=(z-vec2(texture2D(depthImage,st+d).x,texture2D(depthImage,st-d).x))/range;
+            occ+=clamp(dz.x+dz.y-.035,0.,.8)*(1.-smoothstep(.8,2.,max(abs(dz.x),abs(dz.y))));
+          }
+          c*=1.-.098*occ;
+          c+=clamp(c-textureLod(frame,st,1.).rgb,vec3(-.09),vec3(.09))*.17;
+        }
         vec3 glowLight=glow(1.)*.06+glow(2.)*.14+glow(3.5)*.18+glow(5.)*.19;
         c=max(vec3(0.),(c-.05)*1.075);
         c+=min(glowLight,vec3(.36))*(1.-clamp(c,0.,1.)*.88);
@@ -90,6 +107,9 @@ export class Lens {
       minFilter: T.LinearMipmapLinearFilter,
       samples: aa || (!hdr ? 2 : 0),
     });
+    if (mode > 0)
+      this.rt.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
+    this.material.uniforms.depthImage.value = this.rt.depthTexture;
     this.material.uniforms.frame.value = this.rt.texture;
   }
   constructor() {

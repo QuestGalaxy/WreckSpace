@@ -53,7 +53,7 @@ function cutCube() {
         ]);
   return { vertices, normals, uv };
 }
-const cube = cutCube();
+export const cube = cutCube();
 type Tile = { x: number; y: number; z: number; m: M };
 export function surface(cells: Tile[], size: number) {
   const count = (cells.length * cube.vertices.length) / 3;

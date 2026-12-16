@@ -326,6 +326,28 @@ const up = new V(0, 1, 0),
   bank = new V(0, 0, 1);
 export function traffic(id: string, b: Body, t: number) {
   if (migration(id, b, t)) return true;
+  if (id === "hoist") {
+    b.p.set(21 + 2 * Math.sin(0.43 * t), 5 + 0.9 * Math.sin(0.8 * t), -28);
+    return true;
+  }
+  if (id.startsWith("crew")) {
+    const i = +id.slice(4),
+      side = i % 2 ? -1 : 1,
+      bot = i % 3 === 0;
+    const phase = t * 0.51 + i * 2;
+    b.p.set(
+      side * (bot ? 6.7 : 4.17),
+      bot
+        ? -2.4 + 0.32 * Math.sin(phase * 4)
+        : -4.13 + 0.031 * Math.sin(t * 11 + i),
+      -22 - i * 1.41 + 3.2 * Math.sin(phase),
+    );
+    b.q.setFromAxisAngle(
+      up,
+      Math.PI * (0.5 + 0.5 * Math.tanh(5 * Math.cos(phase))),
+    );
+    return true;
+  }
   if (id.startsWith("sprite")) {
     const i = Number(id.slice(6)),
       side = i < 12 ? -1 : 1;

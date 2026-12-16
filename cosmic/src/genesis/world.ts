@@ -1,3 +1,5 @@
+import { habitats } from "./details";
+import { indexAt, terrain } from "./strata";
 import { landmarks, harbor } from "./regions";
 import { populate, terraces, radiusScale, planetZ } from "./frontier";
 import { Vector3 as V } from "three";
@@ -256,31 +258,35 @@ function lode(id: number, cycle: number) {
 function planet() {
   const b = new Body(new V(0, 0, honeyZ), radiusScale);
   const rand = rng(891);
-  for (let x = -29; x <= 29; x++)
-    for (let z = -22; z <= 22; z++) {
+  const density = terrain();
+  for (let x = -30; x <= 30; x++)
+    for (let z = -23; z <= 23; z++) {
       const u = Math.abs(x);
-      const radius =
-        26 +
-        0.68 * Math.sin(x * 1.8 + z) +
-        0.84 * Math.sin(z * 0.41 + x * 0.33);
-      const ridge = Math.max(
-        0,
-        7 - Math.hypot(u - 9, z + 6) * 1.3,
-        5 - Math.hypot(u - 16, z - 4) * 1.45,
-      );
-      const h = Math.floor(
-        Math.sqrt(Math.max(0, radius ** 2 - x * x - 1.61 * z * z)) + ridge,
-      );
-      if (!h) continue;
-      for (let y = -h; y <= h; y++) {
+      let h = 30;
+      while (h > -30 && density[indexAt(x, h, z)] < 0) h--;
+      if (h <= -30) continue;
+      for (let y = -30; y <= h; y++) {
+        const d = density[indexAt(x, y, z)];
+        if (d < 0) continue;
         const r = Math.hypot(x, y, z);
+        // Open jaws above the resonator. A ragged spine at the rear carries
+        // the two lobes until the last wave, including on a resumed save.
+        const ridge = Math.abs(
+          x + 0.22 * y + 1.5 * Math.sin(0.55 * y + z * 0.2),
+        );
         if (
-          z > 6 &&
-          Math.abs(x) <
-            2 + 0.15 * (z - 6) + 1.2 * Math.sin(0.43 * y + z * 0.33) &&
-          Math.abs(y) < 5 + (z - 6) * 0.96
+          z > 0 &&
+          Math.abs(y) > 3 &&
+          ridge < Math.abs(y) * 0.48 + z * 0.24 + Math.sin(z * 0.66) * 1.5
         )
           continue;
+        if (
+          z > 7 &&
+          u < 4 + Math.max(0, z - 7) * 0.58 + Math.sin(0.68 * y + z) * 1.5 &&
+          Math.abs(y) < 13
+        )
+          continue;
+        if (z < 0 && y > 8 && ridge < (y - 8) * 0.46) continue;
         if (x === 0 && z > 6 && Math.abs(y) < 6) continue;
         if (z > 7 && u < 1.2 + Math.max(0, z - 9) * 0.21 && Math.abs(y) < 5)
           continue;
@@ -333,7 +339,7 @@ function planet() {
                   : "rock",
         );
       }
-      if (u > 6 && h > 8) {
+      if (u > 6 && h > 8 && b.cells.has(key(x, h, z))) {
         if (
           (u === 11 && z === 3) ||
           (u === 15 && z === -7) ||
@@ -368,33 +374,32 @@ function planet() {
           );
       }
     }
-  // Terraced ledges follow the outer shell and leave both mine entrances open.
+  // Each terrace grows from an actual exposed rock face.
   for (const sign of [-1, 1])
-    for (let j = 0; j < 5; j++) {
-      const x = sign * [6, 14, 9, 16, 6][j],
-        y = [9, 5, -6, -9, 14][j];
-      const z = Math.floor(Math.sqrt((676 - x * x - y * y) / 1.61));
+    for (let i = 0; i < 7; i++) {
+      const x = sign * [8, 14, 19, 22, 13, 17, 7][i],
+        y = [11, 6, -5, 2, 13, -10, -8][i] + sign * 2;
+      let z = 21;
+      while (z > 1 && !b.cells.has(key(x, y, z))) z--;
+      if (z < 2) continue;
       for (let a = -3; a <= 3; a++)
-        for (let k = -2; k <= 2; k++) {
-          const h = 2 + Math.round(rand() * 2);
-          b.box(x + a, y - h, z + k, 1, h, 1, rand() > 0.55 ? "rock" : "deep");
-          b.put(x + a, y, z + k, rand() < 0.55 ? "grass" : "lime");
+        for (let k = 0; k <= 4; k++) {
+          const depth = Math.floor(5 - Math.hypot(a, k) + rand() * 1.4);
+          if (depth < 1) continue;
+          b.box(
+            x + a,
+            y - depth,
+            z + k,
+            1,
+            depth,
+            1,
+            rand() < 0.35 ? "deep" : "rock",
+          );
+          b.put(x + a, y, z + k, rand() < 0.6 ? "grass" : "lime");
+          if (rand() < 0.2) b.put(x + a, y + 1, z + k, "mint");
         }
-      for (let k = 1; k < 4; k++) b.put(x, y + k, z + 1, "wood");
-      for (let a = -2; a <= 2; a++)
-        for (let k = -2; k <= 2; k++)
-          if (a * a + k * k < 6)
-            b.box(
-              x + a,
-              y + 4,
-              z + k,
-              1,
-              Math.abs(a) + Math.abs(k) < 2 ? 2 : 1,
-              1,
-              rand() < 0.5 ? "grass" : "leaf",
-            );
-      b.box(x - 2, y + 1, z + 2, 1, 2, 1, "mint");
-      b.box(x + 2, y + 1, z + 2, 1, 1, 1, "pink");
+      if (i % 2 === 0) tree(b, x, y, z + 1, 3 + (i % 3), true);
+      else crystal(b, x, y, z + 1, 3, "ice");
     }
   // Eroded lips expose a stepped honeycomb, leaving the side seams intact.
   for (const [k, c] of b.cells) {
@@ -413,17 +418,23 @@ function planet() {
       c.m = rand() < 0.36 ? "orange" : rand() < 0.52 ? "amber" : "gold";
     }
   }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const x = side * (6 + Math.floor(rand() * 3)),
-        z = 11 + 2 * i,
-        y = -8 + Math.floor(rand() * 4);
-      const h = 1 + Math.floor(rand() * 4);
-      b.box(x - 1, y - 2, z - 1, 3, 3, 3, "rock");
-      b.box(x, y + 1, z, 1, h, 1, i % 2 ? "amber" : "mint");
-      b.put(x, y + h + 1, z, i % 2 ? "hot" : "aqua");
+  // Tapered basalt hanging from the lower lip.
+  for (const side of [-1, 1])
+    for (let i = 0; i < 6; i++) {
+      const x = side * (5 + i),
+        z = 6 + Math.floor(rand() * 6),
+        y = -7 - Math.floor(rand() * 3);
+      b.box(x, y - 2, 2, 1, 3, z - 1, "deep");
+      b.box(
+        x,
+        y + 1,
+        z,
+        1,
+        1 + Math.floor(rand() * 3),
+        1,
+        i % 2 ? "amber" : "gold",
+      );
     }
-  }
   b.box(-5, -2, -2, 11, 5, 6, "orange");
   b.box(-4, -1, 3, 9, 3, 2, "amber");
   // Erode the crown around the central seam. Keep a solid spine up to the
@@ -433,8 +444,8 @@ function planet() {
     if (Math.abs(x) > 7 || z < 0 || z > 10 || Math.abs(y) > 14) continue;
     const spine = Math.abs(x + 0.23 * y + 1.34 * Math.sin(0.65 * y));
     const cut =
-      1.3 +
-      spine * 0.83 +
+      -1.5 +
+      spine * 0.95 +
       2.2 * Math.cos(0.71 * y + x * 0.48) +
       Math.sin(x * 3 + y * 2);
     if (z > cut && (Math.abs(y) > 2 || Math.abs(x) > 2)) b.erase(k);
@@ -456,6 +467,9 @@ function planet() {
         if (dx !== 0) b.put(dx, y, z + 3, "deep");
       }
   }
+  // Retain a buried structural keel outside the excavated grotto.
+  b.box(-7, -12, -5, 15, 3, 3, "deep");
+  b.box(-4, -4, -10, 9, 8, 9, "amber");
   // Recesses give the three geodes a visible opening from the approach plane.
   for (const a of [...b.cells.values()])
     if (a.z > 12 && Math.hypot(Math.abs(a.x) - 11, a.y + 1) < 3.1)
@@ -541,6 +555,7 @@ export function generate(level: number, cycle: number) {
   }
   populate(bodies);
   landmarks(bodies);
+  habitats(bodies);
   return bodies;
 }
 export function drift(i: number) {

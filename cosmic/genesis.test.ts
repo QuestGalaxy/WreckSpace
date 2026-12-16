@@ -275,3 +275,75 @@ test("V51 five distant silhouettes have real, mineable voxel surfaces", () => {
     assert.ok(b.cells.has(key(c.cell.x, c.cell.y, c.cell.z)));
   }
 });
+
+import { cleave } from "./src/genesis/debris";
+import { makeLightGrid } from "./src/genesis/radiance";
+import { strata } from "./src/genesis/strata";
+import { geometry, distant } from "./src/render";
+
+test("V52 a drilled opening admits only the remaining source channels", () => {
+  const grid = makeLightGrid(),
+    pos = new V(0, 0, -3000),
+    wall = new Body(new V(0, 0, -3020), 4);
+  wall.box(0, -8, -8, 1, 17, 17, "rock");
+  wall.put(-1, 0, 0, "amber");
+  wall.put(-1, 1, 0, "aqua");
+  const light = () =>
+    Array.from(
+      (grid.map.image.data as Uint8Array).slice(
+        4 * (17 + 32 * 16 + 1024 * 16),
+        4 * (17 + 32 * 16 + 1024 * 16) + 3,
+      ),
+    );
+  grid.update(pos, 0, [wall]);
+  assert.deepEqual(light(), [0, 0, 0]);
+  wall.erase(key(0, 0, 0));
+  grid.update(pos, 0.2, [wall]);
+  // The amber voxel itself occludes the cyan source until a second gap opens.
+  assert.deepEqual(light(), [185, 0, 0]);
+  wall.erase(key(0, 1, 0));
+  grid.update(pos, 0.31, [wall]);
+  assert.deepEqual(light(), [185, 150, 0]);
+  wall.erase(key(-1, 0, 0));
+  grid.update(pos, 0.51, [wall]);
+  assert.deepEqual(light(), [0, 150, 0]);
+});
+test("V52 Voronoi shards conserve excavated volume and cannot pay ore twice", () => {
+  const b = new Body(new V(4, 3, 2), 4);
+  b.put(-2, 1, 0, "gold");
+  const cell = b.cells.get(key(-2, 1, 0))!;
+  cell.oreId = 401;
+  const shards = cleave(b, cell);
+  assert.equal(shards.length, 4);
+  const visited = new Set<number>();
+  for (const part of shards) {
+    assert.ok(part.cells.size > 0);
+    for (const [k, c] of part.cells) {
+      assert.ok(!visited.has(k));
+      visited.add(k);
+      assert.equal(c.oreId, undefined);
+    }
+  }
+  assert.equal(visited.size, 125);
+  assert.ok(Math.abs(visited.size * shards[0].s ** 3 - b.s ** 3) < 1e-6);
+});
+test("V52 density generation repeats independently of game random numbers", () => {
+  const a = strata(),
+    b = strata();
+  assert.deepEqual(a, b);
+  assert.ok(a.some((n) => n < 0) && a.some((n) => n > 0));
+});
+test("V52 distant faces merge across a slab without closing a hole", () => {
+  const b = new Body();
+  b.box(0, 0, 0, 8, 1, 8, "rock");
+  distant.add(b);
+  const build = () => geometry(b, b.cells.keys());
+  const slab = build();
+  assert.equal(slab.index!.count, 36);
+  b.erase(key(3, 0, 3));
+  const perforated = build();
+  assert.ok(perforated.index!.count > 36);
+  assert.ok(perforated.index!.count < 6 * 8 * 8);
+  slab.dispose();
+  perforated.dispose();
+});

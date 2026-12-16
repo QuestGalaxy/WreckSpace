@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V51 Alpha
+# WreckSpace Universe · Genesis V52 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -52,3 +52,11 @@ Open /?slot=5 for a separate save. Earlier saves keep their modified bodies. Use
 Haven has a new customs tower and passing freighters. Prism Reef adds luminous shoals, uneven terraces, a domed observatory and smaller islands. The flight through Honeyfall Pass now leads to an eroded mineral seam. The five ringed bodies on the horizon are destructible scenery, not additional campaigns.
 
 The ship and free-standing crystal clusters use beveled geometry. Other rock surfaces use perturbed normals. Two thrusters and up to four nearby crystal cores contribute local shading. The sun shafts sample the rendered image and the soft shadow pass filters a depth map. Light bounce, reflections and caustics are approximations. Use real device measurements when tuning the quality budgets.
+
+## V52 Alpha
+
+Use /?slot=6 to try the new terrain independently. The seed produces the same 64³ density field in a module worker or its synchronous fallback. Modified V51 bodies load their saved grids. The route remains Haven, the belt and Honeycore. Small gardens and optional cave caches flank the main approach.
+
+The 32³ light volume tracks the ship and propagates three emissive channels into empty cells. This is a local approximation, not a path tracer. High and Ultra profiles also sample resolved depth for contact shadows. Cut corners are budgeted per full-resolution mineral chunk. Distance proxies merge exposed faces, leaving the collision lattice untouched. The main fault subdivides selected removed cubes into smaller physical fragments. Cosmetic dust has a separate particle budget.
+
+In development, window.frameStats samples mean and peak frame times, geometry and texture counts, triangles and render scale every 90 active frames. These counts are not a byte measurement of GPU memory. The browser flight script accelerates long transits only. For a real-time mobile-sized launch and offline reload, pass the production URL with the desired slot to genesis-smoke.mjs.

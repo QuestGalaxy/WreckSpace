@@ -2,7 +2,7 @@ import { Body } from "../vox";
 import type { Vector3 } from "three";
 
 // A rendering cache only. The flight solver and save file always see every voxel.
-export function distanceMeshes() {
+export function distanceMeshes(distant?: WeakSet<Body>) {
   const cache = new WeakMap<
     Body,
     { proxy: Body; count: number; far: boolean }
@@ -19,6 +19,7 @@ export function distanceMeshes() {
     if (!entry || entry.count !== b.cells.size) {
       const proxy = new Body(b.p, b.s * 2);
       proxy.q = b.q;
+      distant?.add(proxy);
       for (const c of b.cells.values())
         proxy.put(
           Math.round(c.x / 2),

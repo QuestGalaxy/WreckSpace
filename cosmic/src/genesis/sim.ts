@@ -1,4 +1,4 @@
-import { collide } from "./debris";
+import { collide, cleave } from "./debris";
 import { traffic, valleyExit, valleyStart, weather } from "./frontier";
 import { Vector3 as V, Quaternion, Euler } from "three";
 import { Body, key, type Cell, type M, palette } from "../vox";
@@ -604,7 +604,17 @@ export class Flight {
     if (stage % 15) return;
     const lost: Cell[] = [];
     for (const [k, c] of b.cells)
-      if (!c.x && (stage === 60 || Math.hypot(c.y, c.z) <= stage * 0.46))
+      if (
+        (Math.abs(c.x) <=
+          Math.floor(
+            0.83 +
+              0.65 * Math.sin(0.8 * c.y + 0.41 * c.z) +
+              0.61 * Math.cos(c.z * 1.7),
+          ) ||
+          c.x === 0) &&
+        (stage === 60 || Math.hypot(c.y, c.z) <= stage * 0.246) &&
+        (stage === 60 || c.y !== -12)
+      )
         lost.push(b.erase(k)!);
     if (lost.length)
       this.separate("Honeycore", b, b.world(new V(0, 0, 6)), lost);
@@ -613,11 +623,17 @@ export class Flight {
     const { pieces, dust } = b.split(128);
     for (const part of pieces)
       if (part.cells.size > 5000) {
-        part.v.multiplyScalar(9);
-        b.v.multiplyScalar(9);
+        part.v.multiplyScalar(12);
+        b.v.multiplyScalar(12);
         part.spin *= 1.18;
         b.spin *= 1.18;
       }
+    if (id === "Honeycore" && pieces.some((part) => part.cells.size > 5000)) {
+      const front = removed
+        .filter((c) => c.oreId === undefined)
+        .sort((a, b) => b.z - a.z);
+      for (const c of front.slice(0, 2)) pieces.push(...cleave(b, c));
+    }
     const big =
       id.startsWith("outcrop") || pieces.some((a) => a.cells.size > 75);
     if (id === "Haven") {

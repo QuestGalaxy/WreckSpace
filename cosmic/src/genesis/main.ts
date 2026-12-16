@@ -1,3 +1,4 @@
+import { prepareTerrain } from "./prepare";
 import { regionAt } from "./regions";
 import { Vector3 as V } from "three";
 import { weather, valleyStart, valleyExit } from "./frontier";
@@ -21,7 +22,8 @@ const $ = (id: string) => document.getElementById(id)!;
 const panel = $("panel") as HTMLDialogElement,
   play = $("play") as HTMLButtonElement;
 const slot = new URLSearchParams(location.search).get("slot");
-const alternate = slot === "2" || slot === "3" || slot === "4" || slot === "5";
+const alternate =
+  slot === "2" || slot === "3" || slot === "4" || slot === "5" || slot === "6";
 const saveKey =
   "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
@@ -33,6 +35,7 @@ try {
 } catch {
   failed = true;
 }
+await prepareTerrain();
 const f = new Flight(previous),
   s = f.s,
   { draw, view, canvas, profile, orbit, timeScale } = createScene(f);
@@ -774,9 +777,11 @@ function frame(now: number) {
   hud();
 }
 draw(0, true);
+// Include the normally hidden debris pass in shader warmup before the first hit.
+view.renderer.compile(view.scene, view.camera);
 play.disabled = false;
 play.textContent = previous ? "Continue" : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V51 ALPHA  ·  SAVE " + slot);
+if (alternate) set("edition", "GENESIS  /  V52 ALPHA  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

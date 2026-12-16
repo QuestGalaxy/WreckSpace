@@ -157,6 +157,9 @@ export function chart(
     button("course", "Fly there") +
     button("jump", "Jump", true, !!f.s.fault) +
     "</div>" +
+    (selected === 9
+      ? button("crown", "Descend to Crown Valley", false, !!f.s.fault)
+      : "") +
     (here === selected ? button("market", "Local exchange  ›") : "") +
     "</div></div>"
   );

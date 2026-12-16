@@ -1,3 +1,4 @@
+import { Habitat, season, install, entry, landing, summit } from "./crown";
 import {
   systems,
   systemState,
@@ -86,6 +87,7 @@ function unpack(r: Packed) {
 function init() {
   return {
     galaxy: systemState(),
+    crown: season(),
     fault: 0,
     level: 0,
     cargo: [0, 0, 0, 0],
@@ -166,6 +168,30 @@ export class Flight {
   impact = (p: V, cells: Cell[], scale: number, big: boolean) => {};
   ping = (id: number) => {};
   ecology = new Ecology();
+  habitat = new Habitat();
+  glide = new V();
+  charge = 0;
+  descend(reset = true) {
+    if (this.s.fault) return false;
+    if (reset) {
+      this.p.copy(entry);
+      this.s.yaw = 0;
+      this.s.pitch = -0.49;
+      this.shots.length = 0;
+    }
+    this.s.target = 5;
+    this.s.galaxy.dest = -1;
+    this.s.galaxy.cruise = false;
+    this.s.crown.tour = true;
+    this.s.auto = true;
+    this.speed = this.turnX = this.turnY = this.departure = 0;
+    this.glide.set(0, 0, 0);
+    this.orient();
+    this.animate(0);
+    this.navigate();
+    this.dirty = true;
+    return true;
+  }
   constructor(save?: Save) {
     if (save) {
       if (save.version !== 1) throw Error("Unknown save");
@@ -182,6 +208,7 @@ export class Flight {
     for (let j = 0; j < 16; j++) this.bodies.set("gate" + j, relay(j));
     this.ship = hull(this.s.level);
     populateGalaxy(this);
+    install(this);
     this.s.galaxy.beacons.forEach((point, i) =>
       this.bodies.set("beacon" + i, beacon(point)),
     );
@@ -221,8 +248,25 @@ export class Flight {
       })),
     };
   }
+  get inbound() {
+    return (
+      this.s.crown.chain.length > 0 ||
+      this.loot.some(
+        (l) => l.id === 601 && l.p.distanceToSquared(this.p) < 108 ** 2,
+      )
+    );
+  }
+  get canReturn() {
+    return (
+      (this.s.cargo[1] >= 4 && !this.inbound) ||
+      total(this.s.cargo) >= this.capacity
+    );
+  }
   get capacity() {
-    return this.s.level >= 5 ? 90 + this.s.cargoLevel * 10 : 80;
+    return (
+      (this.s.level >= 5 ? 90 + this.s.cargoLevel * 10 : 80) +
+      5 * this.s.crown.modules[0]
+    );
   }
   get home() {
     return this.p.distanceTo(dock) < 15 || this.p.length() < 17;
@@ -262,7 +306,10 @@ export class Flight {
     if (!systems[i] || this.s.fault) return false;
     this.speed = this.turnX = this.turnY = this.dodge = this.departure = 0;
     this.s.target = i === 0 ? -1 : 5;
+    this.s.crown.tour = false;
     g.dest = i;
+    this.charge = 0;
+    this.glide.set(0, 0, 0);
     g.cruise = false;
     g.via = [];
     if (!jump && this.p.distanceTo(systems[i].p) > 260) {
@@ -334,6 +381,7 @@ export class Flight {
     return true;
   }
   track(n: number) {
+    this.s.crown.tour = false;
     this.s.galaxy.dest = -1;
     this.s.galaxy.cruise = false;
     this.turnX = this.turnY = this.dodge = 0;
@@ -400,6 +448,7 @@ export class Flight {
     this.dirty = true;
   }
   recover() {
+    this.s.crown.tour = false;
     this.s.galaxy.dest = -1;
     this.s.galaxy.cruise = false;
     this.p.copy(dock);
@@ -440,6 +489,13 @@ export class Flight {
   navigate() {
     const s = this.s,
       n = s.target;
+    if (s.crown.tour) {
+      this.approach.copy(landing);
+      this.routePoint.copy(landing);
+      this.focus.copy(summit);
+      this.arrived = this.p.distanceToSquared(landing) < 2.5 ** 2;
+      return;
+    }
     const dest = s.galaxy.dest;
     if (dest >= 0) {
       this.approach.copy(systems[dest].p);
@@ -591,6 +647,7 @@ export class Flight {
   animate(dt: number) {
     this.stream();
     this.ecology.tick(this);
+    this.habitat.tick(this, dt);
     if (dt) this.meteorPass(dt);
     const t = this.s.clock;
     this.nearby = [];
@@ -635,17 +692,25 @@ export class Flight {
       }
       if (
         b.p.distanceToSquared(this.p) <
-        (id.startsWith("globe")
-          ? b.s * 20 + 7000
-          : id.includes("/continent")
-            ? 4800
-            : id.startsWith("sys")
-              ? 650
-              : id.startsWith("horizon")
-                ? 4500
-                : id === "Honeycore" || id.startsWith("giant")
-                  ? 455
-                  : 255) **
+        (id.startsWith("crown/")
+          ? id.endsWith("planet") ||
+            id.endsWith("moon") ||
+            id.startsWith("crown/ring")
+            ? 2300
+            : id.includes("bee")
+              ? 240
+              : 1600
+          : id.startsWith("globe")
+            ? b.s * 20 + 7000
+            : id.includes("/continent")
+              ? 4800
+              : id.startsWith("sys")
+                ? 650
+                : id.startsWith("horizon")
+                  ? 4500
+                  : id === "Honeycore" || id.startsWith("giant")
+                    ? 455
+                    : 255) **
           2
       )
         this.nearby.push(b);
@@ -658,7 +723,7 @@ export class Flight {
             const id = [...this.bodies].find(
               ([, candidate]) => candidate === hit.body,
             )?.[0];
-            if (id && /^(part|drift|outcrop)/.test(id)) {
+            if (id && /^(part|drift|outcrop|crown\/ring)/.test(id)) {
               this.nextCollision = t + 0.18;
               this.mine(hit.body, hit.cell, hit.point);
               break;
@@ -692,7 +757,31 @@ export class Flight {
         : fragile && !id.startsWith("belt")
           ? 2.37
           : 1.85;
-    const removed = b.dig(cell, b.s > 100 ? 0.99 : r);
+    const crown = this.s.crown;
+    const removed = b.dig(
+      cell,
+      id === "crown/vein" ? 3.55 : b.s > 100 ? 0.99 : r,
+    );
+    if (id === "crown/vein") {
+      for (const ore of removed) {
+        if (ore.oreId !== 601 || crown.spent.includes(ore.x)) continue;
+        crown.spent.push(ore.x);
+        for (const x of [ore.x - 4, ore.x + 4])
+          if (
+            Math.abs(x) <= 20 &&
+            !crown.spent.includes(x) &&
+            !crown.chain.includes(x)
+          )
+            crown.chain.push(x);
+      }
+      if (crown.spent.length === 11 && !crown.renewAt) {
+        crown.renewAt = this.s.clock + 36;
+        for (const [k, c] of b.cells)
+          if (Math.abs(c.x) < 10 + Math.sin(c.y * 2 + c.z) * 2)
+            removed.push(b.erase(k)!);
+        this.notice("Vein open  ·  Collect gold for Haven");
+      }
+    }
     if (id.endsWith("/ore") && removed.some((c) => c.oreId !== undefined))
       this.s.galaxy.harvest[id] ??= this.s.clock;
     // A mined resonator sends a fracture along its pre-formed fault.
@@ -745,7 +834,10 @@ export class Flight {
       this.separate("Honeycore", b, b.world(new V(0, 0, 6)), lost);
   }
   separate(id: string, b: Body, at: V, removed: Cell[]) {
-    const { pieces, dust } = b.split(128);
+    const { pieces, dust } =
+      id === "crown/vein" && this.s.crown.chain.length
+        ? { pieces: [], dust: [] }
+        : b.split(128);
     for (const part of pieces)
       if (part.cells.size > 5000) {
         part.v.multiplyScalar(12);
@@ -769,7 +861,19 @@ export class Flight {
     }
     const big =
       id.startsWith("outcrop") || pieces.some((a) => a.cells.size > 75);
-    if (id === "Haven") {
+    if (id === "crown/vein")
+      for (const part of pieces) {
+        part.v.y -= 9;
+        part.v.z -= 7;
+        part.spin *= 2;
+      }
+    if (id.startsWith("crown/mesa") || id === "crown/delta") {
+      for (const part of pieces) {
+        part.v.y -= 7;
+        part.spin *= 1.5;
+      }
+    }
+    if (id === "Haven" || id.startsWith("crown/") || id.startsWith("works")) {
       b.v.set(0, 0, 0);
       b.spin = 0;
     }
@@ -840,7 +944,10 @@ export class Flight {
       l.p.addScaledVector(l.v, dt);
       l.v.multiplyScalar(Math.exp(-dt * 4));
       if (total(s.cargo) >= this.capacity) return true;
-      if (l.age > 0.34 && d < 96 + this.s.magnet * 12) {
+      if (
+        l.age > 0.34 &&
+        d < 96 + this.s.magnet * 12 + this.s.crown.modules[3] * 12
+      ) {
         const side = l.v.x >= 0 ? 1 : -1;
         const lateral = l.p.clone().sub(this.p).cross(up);
         l.p.addScaledVector(
@@ -878,7 +985,12 @@ export class Flight {
       this.dirty = true;
       return false;
     });
-    if (total(s.cargo) >= this.capacity && s.target !== -1 && s.auto) {
+    if (
+      !s.crown.tour &&
+      total(s.cargo) >= this.capacity &&
+      s.target !== -1 &&
+      s.auto
+    ) {
       if (s.galaxy.dest > 0) this.course(0);
       else this.track(-1);
     }
@@ -909,11 +1021,21 @@ export class Flight {
       v: aim.clone().sub(start).normalize(),
       life: 1.42,
     });
-    this.cooldown = 0.145;
+    this.cooldown = 0.145 / (1 + Math.min(1, this.s.crown.modules[7] * 0.12));
   }
   step(dt: number, input: Input) {
     const s = this.s;
+    const mods = s.crown.modules;
+    const prev = s.clock;
     s.clock += dt;
+    if (Math.floor(prev / 30) !== Math.floor(s.clock / 30)) {
+      if (mods[5]) s.bank[0] += mods[5];
+      if (mods[1]) s.galaxy.credits += Math.min(mods[1], s.bank[1]);
+      this.dirty = true;
+    }
+    if (s.shield > 0 && mods[6])
+      s.shield = Math.min(100, s.shield + dt * mods[6] * 0.45);
+
     this.departure = Math.max(0, this.departure - dt);
     this.propagate();
     this.animate(dt);
@@ -949,10 +1071,8 @@ export class Flight {
       this.turnX = smooth(this.turnX, input.x);
       this.turnY = smooth(this.turnY, input.y);
       s.yaw -= this.turnX * dt * gain;
-      s.pitch = Math.max(
-        -1.49,
-        Math.min(1.49, s.pitch - this.turnY * dt * gain * 0.81),
-      );
+      s.pitch -= this.turnY * dt * gain * 0.81;
+      s.pitch = Math.atan2(Math.sin(s.pitch), Math.cos(s.pitch));
     }
     if (s.auto) this.turnX = this.turnY = 0;
     const slip = this.dodgeSide * Math.sin((this.dodge * Math.PI) / 0.4);
@@ -975,17 +1095,33 @@ export class Flight {
       Math.max(
         0,
         s.boost +
-          dt * (this.boostOn && !s.streak ? -10 : 4 + 9 * weather(this.p.z)),
+          dt *
+            (this.boostOn && !s.streak
+              ? -10
+              : 4 + mods[2] * 1.5 + 9 * weather(this.p.z)),
       ),
     );
     if (input.brake) s.galaxy.cruise = false;
     const far = this.p.distanceTo(systems[nearest(this.p)].p);
-    const range = Math.max(0, Math.min(1, (far - 95) / 370));
+    const ridge = this.p.distanceTo(summit);
+    const range = Math.max(0, Math.min(1, (Math.min(far, ridge) - 95) / 370));
+    this.charge = Math.max(
+      0,
+      Math.min(
+        1,
+        this.charge + dt * (this.boostOn && range > 0.6 ? 0.52 : -1.4),
+      ),
+    );
     const transit =
-      (s.auto && s.galaxy.dest >= 0) || (!s.auto && s.galaxy.cruise);
+      (s.auto && (s.galaxy.dest >= 0 || s.crown.tour)) ||
+      (!s.auto && s.galaxy.cruise);
     const cruise =
-      (this.boostOn ? 16 : 10) +
-      (transit ? range * (this.boostOn ? 195 : 116) : 0);
+      s.auto && s.crown.tour
+        ? Math.min(128, 17 + dist * 0.29)
+        : (this.boostOn ? 16 : 10) +
+          (transit
+            ? range * (this.boostOn ? 195 + this.charge ** 3 * 165 : 116)
+            : 0);
     let want =
       s.auto && (this.departure || s.fault)
         ? 0
@@ -999,7 +1135,7 @@ export class Flight {
     if (this.assist && !s.auto && want > 0) {
       const wall = this.ray(
         this.p,
-        front,
+        this.speed > 1 && this.glide.lengthSq() ? this.glide : front,
         Math.max(9, Math.abs(this.speed) * 0.85),
       );
       if (wall) want = Math.min(want, Math.max(0, (wall.t - 1.95) * 2.1));
@@ -1009,12 +1145,21 @@ export class Flight {
       (1 -
         Math.exp(
           -dt *
-            (s.auto ? 7.45 : input.brake ? 12 : want > this.speed ? 4.7 : 8),
+            (s.auto ? 7.45 : input.brake ? 12 : want > this.speed ? 4.7 : 3.35),
         ));
 
+    if (s.auto || this.speed < 1 || !this.glide.lengthSq())
+      this.glide.copy(front);
+    else
+      this.glide
+        .lerp(
+          front,
+          1 - Math.exp(-dt * (input.brake ? 25 : this.boostOn ? 6 : 10)),
+        )
+        .normalize();
     const direction = s.auto
       ? dir.normalize()
-      : front.clone().multiplyScalar(Math.sign(this.speed));
+      : this.glide.clone().multiplyScalar(Math.sign(this.speed));
     const travel = Math.min(
       Math.abs(this.speed) * dt,
       s.auto ? dist : Infinity,
@@ -1056,7 +1201,8 @@ export class Flight {
       }
       this.speed = 0;
     } else this.p.addScaledVector(direction, travel);
-    if (this.p.distanceToSquared(systems[9].p) < 140 ** 2) s.visited = true;
+    if (this.p.distanceToSquared(systems[9].p) < 140 ** 2 || ridge < 120)
+      s.visited = true;
     this.orient();
     this.cooldown -= dt;
     if (input.fire && this.cooldown <= 0 && !this.departure) {
@@ -1078,7 +1224,12 @@ export class Flight {
         front.dot(this.focus.clone().sub(this.p).normalize()) > 0.987
       )
         aim.copy(this.focus);
-      else if (s.auto && s.galaxy.dest > 0 && this.arrived && !this.blocked)
+      else if (
+        s.auto &&
+        (s.galaxy.dest > 0 || s.crown.tour) &&
+        this.arrived &&
+        !this.blocked
+      )
         aim.copy(this.focus);
       else if (s.auto && !this.blocked)
         for (const [id, b] of this.bodies) {

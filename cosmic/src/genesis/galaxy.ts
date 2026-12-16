@@ -96,6 +96,7 @@ export function price(f: Flight, i: number) {
   const g = f.s.galaxy;
   return (
     3 +
+    Math.min(3, f.s.crown.modules[4]) +
     Math.min(2, Math.floor(f.s.galaxy.reputation[systems[i].faction] / 5)) +
     ((occurrence(f.s.clock, i) * 17 + g.trades * 3) % 7) +
     g.rank[i]
@@ -231,6 +232,43 @@ function creature(i: number, j: number) {
       new V(),
       [0.13, 0.21, 0.36, 0.18, 0.17, 0.18, 0.55, 0.28, 1.05, 0.12][i],
     );
+  if (j % 2 === 0 && (i === 2 || i === 3 || i === 5 || i === 4)) {
+    if (i === 4) {
+      for (let x = -4; x <= 4; x++)
+        for (let z = -4; z <= 4; z++)
+          if (x * x + z * z <= 16)
+            b.box(
+              x,
+              0,
+              z,
+              1,
+              1 + Math.round((16 - x * x - z * z) * 0.16),
+              1,
+              "pink",
+            );
+      for (let n = -3; n <= 3; n += 2) b.box(n, -7, 0, 1, 8, 1, "jet");
+    } else if (i === 2) {
+      tree(b, 0, 0, 0, 9, true);
+      for (const side of [-1, 1]) {
+        b.box(2 * side, -4, 0, 2, 6, 2, "wood");
+        b.box(side * 3, 1, 0, 1, 4, 1, "leaf");
+        b.put(side, 4, -2, "amber");
+      }
+    } else {
+      const coat = i === 3 ? "ice" : "slate",
+        eyes = i === 3 ? "blue" : "orange";
+      b.box(-2, 0, -5, 5, 4, 11, coat);
+      b.box(-2, 2, -7, 5, 4, 4, coat);
+      b.box(-1, 2, -9, 3, 2, 3, "night");
+      b.box(0, 3, 6, 1, 3, 4, eyes);
+      for (const side of [-1, 1]) {
+        b.box(side * 2, 6, -5, 1, 3, 1, coat);
+        b.put(side, 4, -8, eyes);
+        for (const z of [-4, 3]) b.box(side * 2, -3, z, 1, 4, 2, eyes);
+      }
+    }
+    return b;
+  }
   const shell = i === 2 || i === 8,
     length = i === 7 ? 21 : i === 6 ? 15 : shell ? 9 : 4;
   for (let z = -length; z <= length; z++) {
@@ -468,6 +506,19 @@ export class Ecology {
         b.q.setFromAxisAngle(new V(0, 1, 0), angle - Math.PI / 2);
       }
       b.p.add(origin);
+      // Foragers visit neighbouring gardens. The larger hunters follow a shoal.
+      if (!ship && i > 0 && i < 9) {
+        const food = f.bodies.get(localPrefix(i) + "garden" + j);
+        const prey = this.movers.get(localPrefix(i) + "actor1")?.b;
+        const hunt = j === 0 && (i === 3 || i === 5 || i === 7);
+        const goal = hunt ? prey : food;
+        if (goal?.cells.size) {
+          const feed = 0.5 - 0.5 * Math.cos(t * 0.24 + j * 1.7);
+          const target = goal.p.clone();
+          target.y += hunt ? 4 : 8;
+          b.p.lerp(target, feed * (hunt ? 0.83 : 0.89));
+        }
+      }
       if (!ship && i !== 8) {
         b.q.multiply(
           new Quaternion().setFromAxisAngle(

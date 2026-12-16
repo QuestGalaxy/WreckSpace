@@ -774,3 +774,55 @@ dialog[data-kind="atlas"] .course .split {
 dialog[data-kind="market"] .split {
   grid-template-columns: repeat(3, 1fr);
 }
+dialog[data-kind="works"] {
+  width: min(94vw, 820px);
+}
+.district {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin: 10px 0;
+}
+.district button {
+  display: grid;
+  grid-template-columns: auto max-content;
+  text-align: left;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 12px;
+  font-size: 0.93em;
+}
+.district button:disabled {
+  opacity: 0.66;
+}
+.district span {
+  color: #ffe08b;
+  grid-area: 1/2;
+}
+.district small {
+  font: 500 0.89em system-ui;
+  letter-spacing: 0;
+  grid-column: 1/-1;
+  color: #c5e8ff;
+  text-transform: none;
+}
+@media (max-width: 570px) {
+  .district {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 445px) {
+  dialog[data-kind="works"] {
+    padding: 10px 14px;
+  }
+  .district button {
+    padding: 5px 9px;
+  }
+  .district {
+    gap: 5px;
+    margin: 6px 0;
+  }
+  dialog[data-kind="works"] .rows {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

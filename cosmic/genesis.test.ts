@@ -418,3 +418,97 @@ test("Mined remote deposits recover after ten minutes of active simulation", () 
   assert.equal(copy.bodies.get(id)!.cells.size, count);
   assert.ok(!copy.changes.has(id));
 });
+
+import { construct, landing, summit } from "./src/genesis/crown";
+test("Crown flight crosses the atmosphere, mines and restores a live cascade once", () => {
+  let f = new Flight();
+  assert.ok(f.descend());
+  for (let i = 0; i < 1250 && !f.arrived; i++) f.step(1 / 60, idle);
+  assert.ok(f.arrived && !f.blocked);
+  assert.ok(f.p.distanceTo(landing) < 3);
+  for (let i = 0; i < 210 && !f.s.crown.chain.length; i++)
+    f.step(1 / 60, { ...idle, fire: true });
+  assert.ok(f.s.crown.chain.length);
+  f = reload(f);
+  for (let i = 0; i < 290; i++) f.step(1 / 60, idle);
+  assert.equal(f.s.crown.spent.length, 11);
+  assert.equal(f.s.cargo[1], 11);
+  assert.ok(f.canReturn);
+  f.course(0, true);
+  assert.ok(f.unload());
+  assert.ok(construct(f, 0));
+  assert.ok(construct(f, 5));
+  assert.ok(!construct(f, 0));
+  assert.equal(f.s.bank[1], 3);
+  f = reload(f);
+  assert.ok(f.bodies.has("works5"));
+  assert.equal(f.capacity, 85);
+  f.s.clock += 50;
+  f.descend();
+  assert.equal(f.s.crown.cycles, 1);
+  assert.equal(f.s.crown.spent.length, 0);
+  assert.equal(f.s.cargo[1], 0);
+  assert.equal(
+    [...f.bodies.get("crown/vein")!.cells.values()].filter(
+      (c) => c.oreId === 601,
+    ).length,
+    11,
+  );
+});
+test("Old saves get an empty district plan without losing cargo", () => {
+  const f = new Flight();
+  f.s.cargo[1] = 3;
+  const data = JSON.parse(JSON.stringify(f.save()));
+  delete data.state.crown;
+  const g = new Flight(data);
+  assert.equal(g.s.cargo[1], 3);
+  assert.deepEqual(g.s.crown.modules, Array(8).fill(0));
+});
+test("Crown surface tunnels persist and damaged hive workers stay damaged", () => {
+  let f = new Flight();
+  f.descend();
+  f.p.copy(summit);
+  f.animate(0);
+  const id = "crown/mesa0",
+    b = f.bodies.get(id)!,
+    n = b.cells.size;
+  const c = b.cells.values().next().value!;
+  f.mine(b, c, b.world(c));
+  assert.ok(b.cells.size < n);
+  const bee = f.bodies.get("crown/bee1")!,
+    cell = bee.cells.values().next().value!;
+  f.mine(bee, cell, bee.world(cell));
+  const left = bee.cells.size;
+  f.course(0, true);
+  f = reload(f);
+  f.descend();
+  assert.equal(f.bodies.get(id)!.cells.size, b.cells.size);
+  assert.equal(f.bodies.get("crown/bee1")!.cells.size, left);
+});
+test("Free cruise can loop through vertical, charge and brake", () => {
+  const f = new Flight();
+  f.p.set(3100, 2800, 2000);
+  f.s.auto = false;
+  f.s.galaxy.cruise = true;
+  let inverted = false;
+  for (let i = 0; i < 180; i++) {
+    f.step(1 / 60, { ...idle, y: -1, boost: true });
+    if (Math.cos(f.s.pitch) < 0) inverted = true;
+  }
+  assert.ok(inverted && f.charge > 0.99 && f.speed > 200);
+  for (let i = 0; i < 60; i++) f.step(1 / 60, { ...idle, brake: true });
+  assert.ok(!f.s.galaxy.cruise && Math.abs(f.speed) < 6);
+});
+test("District upgrades only spend banked gold and unlock working services", () => {
+  const f = new Flight();
+  f.s.bank[1] = 60;
+  f.descend();
+  assert.equal(construct(f, 0), false);
+  f.course(0, true);
+  for (let i = 0; i < 8; i++) assert.ok(construct(f, i));
+  assert.equal(f.s.bank[1], 28);
+  f.s.shield = 60;
+  f.s.clock = 29.999;
+  f.step(1 / 60, idle);
+  assert.ok(f.s.shield > 60 && f.s.bank[0] === 1 && f.s.galaxy.credits === 1);
+});

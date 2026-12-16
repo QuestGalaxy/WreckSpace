@@ -1,4 +1,4 @@
-# WreckSpace Universe · Genesis V60 Alpha
+# WreckSpace Universe · Genesis V65 Alpha
 
 The Universe preview has a dedicated entry page, build output, origin and save key. The existing Arcade build still starts at index.html. Run the following from cosmic/.
 
@@ -72,3 +72,16 @@ Use /?slot=7 for an independent save. Earlier slots use their existing checkpoin
 - V59 and V60 save survey progress, reputation, port levels, beacons and mining changes in the current local slot. Remote deposits renew after ten active minutes. The original campaign veins have independent progression. There is no online synchronization or background simulation.
 
 With the dev server running, node genesis-atlas.mjs checks the chart, Prism Reef mining, trading, settlement growth, reload, Honeycore and cruise. Set GENESIS_URL to test the deployed preview in a fresh browser context.
+
+## V61–V65 Alpha · Crown Valley
+
+Use /?slot=8 in landscape to start a fresh save above Honeycore. Existing slots keep their current location, cargo, bodies and mission progression. From any save open Navigation, select Honeycore and choose Descend to Crown Valley. Jump still targets the original fault mission. Descent places the pilot in orbit and follows a continuous route to the hive. The regular app launch and installed PWA still use the main save.
+
+1. Let the ship approach the gold vein, or steer with the stick or arrows. Turn through vertical to loop. C or Free cruise holds thrust. Boost in open space to charge warp. S or reverse brakes. Q resumes guidance.
+2. Hold fire at the seam. The chain propagates through eleven charges. Wait for the gold to reach your hold. Return & build jumps to Haven and deposits cargo.
+3. Each district starts at four gold and costs three more per successive rank. Dry dock expands capacity. Drone works adds iron to storage and the smelter earns credits on stored gold every 30 seconds of active play. The other districts improve boost recharge, magnet range, sale values, shield recovery and fire rate. Towers have a visual height limit.
+4. Revisit the valley. The colony renews a depleted vein once pollination completes, while the ship is clear of the seam and no gold is outstanding nearby. Damaged terrain and workers retain their edits. The colony runs locally with a timed recovery for returning pilots.
+
+Crown Valley is a focused region on a layered voxel shell. The highest detail is concentrated around the valley. Surface lighting follows a stylized solar cycle. Detached pieces use bounded collision checks. There is no full planetary gravity or global fluid solver.
+
+From cosmic, run node genesis-crown.mjs or IOS=1 node genesis-crown.mjs against the local dev server. GENESIS_URL may point to the deployed /?slot=8 link. The test uses a fresh browser context, flies the descent in real time, mines, builds two districts, reloads and takes manual control.

@@ -1,3 +1,4 @@
+import { works, cost, benefits, construct, summit, center } from "./crown";
 import { chart, market, initial, range } from "./atlas";
 import { systems, eventStatus, deliver, upgrade, nearest } from "./galaxy";
 import { prepareTerrain } from "./prepare";
@@ -30,7 +31,8 @@ const alternate =
   slot === "4" ||
   slot === "5" ||
   slot === "6" ||
-  slot === "7";
+  slot === "7" ||
+  slot === "8";
 const saveKey =
   "wreckspace.universe.genesis.v1" + (alternate ? "." + slot : "");
 let previous: Save | undefined,
@@ -44,8 +46,9 @@ try {
 }
 await prepareTerrain();
 const f = new Flight(previous),
-  s = f.s,
-  { draw, view, canvas, profile, orbit, timeScale } = createScene(f);
+  s = f.s;
+if (slot === "8" && !previous) f.descend();
+const { draw, view, canvas, profile, orbit, timeScale } = createScene(f);
 const input = { ...idle },
   keys = new Set<string>();
 let active = false,
@@ -116,7 +119,7 @@ play.onclick = () => {
   started = true;
   $("start").hidden = true;
   resume();
-  if (!previous) msgUntil = 3;
+  if (!previous) msgUntil = s.crown.tour ? 12 : 3;
 };
 const button = (id: string, label: string, main = false, disabled = false) =>
   '<button data-act="' +
@@ -163,6 +166,10 @@ function cruise() {
   f.dirty = true;
 }
 function follow() {
+  if (s.crown.tour) {
+    f.descend(false);
+    return;
+  }
   if (s.galaxy.dest >= 0) f.course(s.galaxy.dest);
   else f.track(s.target);
 }
@@ -221,7 +228,7 @@ function open(kind: string) {
   } else if (kind === "guide") {
     title = "Flight controls";
     body =
-      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the galaxy chart. C toggles free cruise. Brake to stop cruise. Jump to a system or fly there. Enter the glowing ring for credits and trade near the port. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
+      "<p>Arrows or left stick turn the ship. Hold the double arrow or E to fly, S to reverse and W to boost. Choose Drag · Look in Pause to look around without steering. In Aim, drag the sky to steer or tap a rock to fire. Space or the crosshair fires cubes.</p><p>Q toggles autopilot. A opens the galaxy chart. C toggles free cruise. Brake to stop cruise. Hold boost in deep space to charge warp. Choose Honeycore and Descend to reach Crown Valley. Jump to a system or fly there. Enter the glowing ring for credits and trade near the port. D uses the lower action. Esc pauses. Steering cancels autopilot. Double-tap left or right on the stick or arrows to dodge for 15 boost. Pilot assist slows before obstacles and helps aim at seams.</p><p>Break glowing seams. Nearby loot flies into your hold. Fire through the gold targets inside rings for overdrive. Collect 8 flux to unlock pink trails.</p>";
     actions = back;
   } else if (kind === "atlas") {
     title = "Galaxy chart";
@@ -325,6 +332,32 @@ function open(kind: string) {
           );
         })
         .join("") + button("dock", "Back to Haven");
+  } else if (kind === "works") {
+    title = "Build at Haven";
+    sub = "Station  /  " + s.bank[1] + " gold in storage";
+    body =
+      '<div class="district">' +
+      works
+        .map((name, i) =>
+          button(
+            "unit" + i,
+            "<b>" +
+              name +
+              " · " +
+              s.crown.modules[i] +
+              "</b><small>" +
+              benefits[i] +
+              "</small><span>" +
+              cost(f, i) +
+              " gold</span>",
+            false,
+            cost(f, i) > s.bank[1],
+          ),
+        )
+        .join("") +
+      "</div>";
+    actions =
+      button("dock", "Station") + button("crown", "Honeycore", true) + back;
   } else if (kind === "dock") {
     sub = "Haven  /  Station 01";
     const qty = total(s.cargo);
@@ -359,6 +392,12 @@ function open(kind: string) {
         button("refit", "Ship modules") + button("signals", "Lost signals");
     if (f.changes.has("Haven") || s.shield < 100)
       actions += button("repair", "Repair station & hull");
+    actions +=
+      button(
+        "works",
+        "Build districts  ·  " + s.bank[1] + " gold",
+        !qty && s.bank[1] >= 4,
+      ) + button("crown", "Honeycore surface");
     actions += button("back", "Close");
   } else {
     title = kind === "wreck" ? "Hull disabled" : "Rescue beacon";
@@ -391,6 +430,23 @@ panel.onclick = (e) => {
     .closest("[data-act]")
     ?.getAttribute("data-act");
   if (!id) return;
+  if (id === "crown") {
+    if (f.descend()) {
+      save();
+      resume();
+      draw(0);
+      hud();
+    }
+    return;
+  }
+  if (id === "works" || id.startsWith("unit")) {
+    if (id !== "works" && construct(f, Number(id.slice(4)))) {
+      f.animate(0);
+      draw(0);
+    }
+    open("works");
+    return;
+  }
   if (id === "atlas") {
     atlas();
     return;
@@ -504,6 +560,21 @@ panel.onclick = (e) => {
   }
 };
 function action() {
+  if (s.crown.tour) {
+    if (f.canReturn) {
+      if (f.course(0, true)) {
+        f.unload();
+        save();
+        draw(0);
+        open("works");
+      }
+    } else if (!s.auto) follow();
+    else if (f.arrived) {
+      s.auto = false;
+      notice("Free flight  ·  Steer to explore");
+    } else s.auto = false;
+    return;
+  }
   if (f.home && (s.target === -1 || !s.auto || total(s.cargo) > 0))
     open("dock");
   else if (s.target >= 6 && f.arrived && f.found(s.target - 6) === 3)
@@ -649,13 +720,9 @@ $("flight").onpointermove = (e) => {
   }
   s.auto = false;
   s.yaw -= ((e.clientX - x) * f.sensitivity * 1.52) / innerWidth;
-  s.pitch = Math.max(
-    -1.54,
-    Math.min(
-      1.54,
-      s.pitch - ((e.clientY - y) * f.sensitivity * 0.89) / innerHeight,
-    ),
-  );
+  const pitch =
+    s.pitch - ((e.clientY - y) * f.sensitivity * 0.89) / innerHeight;
+  s.pitch = Math.atan2(Math.sin(pitch), Math.cos(pitch));
   x = e.clientX;
   y = e.clientY;
 };
@@ -807,7 +874,10 @@ function hud() {
   $("load").style.width = (100 * qty) / f.capacity + "%";
   set(
     "speed",
-    Math.round(Math.abs(f.speed)) +
+    (f.charge > 0 && s.galaxy.cruise
+      ? "WARP " + Math.round(100 * f.charge) + "% · "
+      : "") +
+      Math.round(Math.abs(f.speed)) +
       " M/S   ·   BOOST " +
       Math.ceil(s.boost) +
       "%",
@@ -899,9 +969,68 @@ function hud() {
       );
     }
   }
+  if (s.crown.tour) {
+    compass.hidden = true;
+    const height = Math.max(0, f.p.distanceTo(center) - 444),
+      c = s.crown;
+    const gathering = f.inbound;
+    const ready = f.canReturn;
+    const drained = c.spent.length === 11 && !gathering;
+    set(
+      "place",
+      "HONEYCORE  /  " +
+        (height > 340 ? "ORBIT" : height > 105 ? "DESCENT" : "CROWN VALLEY"),
+    );
+    set(
+      "goal",
+      ready
+        ? total(s.cargo) >= f.capacity
+          ? "Cargo hold full"
+          : "Gold secured  ·  " + s.cargo[1]
+        : !s.auto
+          ? "Free flight  ·  " + range(f.p.distanceTo(summit))
+          : drained
+            ? "Hive regrowth  ·  " + c.nectar + "/12"
+            : c.spent.length
+              ? "Gold inbound  ·  " + s.cargo[1]
+              : f.arrived
+                ? "Hold fire on the gold seam"
+                : s.auto
+                  ? "Approach the hive  ·  " + range(f.p.distanceTo(summit))
+                  : "Free flight  ·  " + range(f.p.distanceTo(summit)),
+    );
+    set(
+      "info",
+      ready
+        ? "Return to expand your station"
+        : gathering
+          ? "Drawing gold into your hold"
+          : drained
+            ? c.nectar >= 12
+              ? "Leave the valley to renew the seam"
+              : "Bees are rebuilding the seam"
+            : f.arrived
+              ? "Break the vein to build at Haven"
+              : s.auto
+                ? "Steer to take control"
+                : "Boost to scatter the swarm",
+    );
+    set(
+      "action",
+      ready
+        ? "Return & build"
+        : !s.auto
+          ? "Resume course"
+          : f.arrived
+            ? "Free flight"
+            : "Autopilot ✓",
+    );
+    $("action").classList.toggle("gold", ready);
+    if (!failed && s.clock > msgUntil) set("toast", "");
+  }
   const aim = new V();
   if (
-    mining &&
+    (mining || (s.crown.tour && f.arrived)) &&
     s.auto &&
     f.focus
       .clone()
@@ -954,7 +1083,8 @@ function frame(now: number) {
     open("wreck");
     return;
   }
-  if (s.clock - lastSave >= 5 || (!failed && f.dirty)) save();
+  if (s.clock - lastSave >= 5 || (!failed && f.dirty && !s.crown.chain.length))
+    save();
   hum(f.speed);
   score(s.visited ? 1 : 3);
   draw(simulationDelta, false, dt);
@@ -964,8 +1094,12 @@ draw(0, true);
 // Include the normally hidden debris pass in shader warmup before the first hit.
 view.renderer.compile(view.scene, view.camera);
 play.disabled = false;
-play.textContent = previous ? "Continue" : "Start in Aurora";
-if (alternate) set("edition", "GENESIS  /  V60 ALPHA  ·  SAVE " + slot);
+play.textContent = previous
+  ? "Continue"
+  : s.crown.tour
+    ? "Descend to Honeycore"
+    : "Start in Aurora";
+if (alternate) set("edition", "GENESIS  /  V65 ALPHA  ·  SAVE " + slot);
 if (failed) set("edition", "Storage unavailable · Playing without saves");
 if (import.meta.env.DEV) Object.assign(window, { flight: f, view });
 requestAnimationFrame(frame);

@@ -1,3 +1,4 @@
+import { motes as crownEffects } from "./crown";
 import { occurrence } from "./galaxy";
 import { ambience } from "./ambient";
 import { biome } from "../render";
@@ -31,6 +32,7 @@ export function createScene(f: Flight) {
   const view = new View(),
     camera = view.camera,
     canvas = view.renderer.domElement;
+  canvas.setAttribute("aria-label", "WreckSpace Universe · Spaceflight");
   const ambient = ambience();
   camera.far = 192000;
   view.bg.scale.setScalar(390);
@@ -279,7 +281,7 @@ export function createScene(f: Flight) {
       !reduced.matches && s.done[4] === 16
         ? Math.sin((Math.PI * f.departure) / 3)
         : 0;
-    const next = baseFov + (fast ? 2.4 : 0) + reveal * 1.7;
+    const next = baseFov + (fast ? 3 + f.charge * 4 : 0) + reveal * 1.7;
     camera.fov += (next - camera.fov) * (1 - Math.exp(-dt * 6));
     camera.updateProjectionMatrix();
     if (!dt || reduced.matches || follow.angleTo(q) > 0.78) follow.copy(q);
@@ -368,7 +370,7 @@ export function createScene(f: Flight) {
       lastShot = f.firing;
     }
     view.lens.material.uniforms.velocity.value =
-      a && !reduced.matches ? 0.25 : 0;
+      a && !reduced.matches ? 0.25 + f.charge * 0.27 : 0;
     view.lens.material.uniforms.hit.value = f.bump;
     age += dt;
     blast.value.w =
@@ -720,7 +722,8 @@ export function createScene(f: Flight) {
     // previous mesh visible until every chunk of the replacement is ready.
     const drawList: Body[] = [];
     for (const b of f.nearby) {
-      const mesh = meshAt(b, camera.position);
+      const mesh =
+        b === f.bodies.get("crown/planet") ? b : meshAt(b, camera.position);
       const previous = displayed.get(b);
       const staging =
         !!previous &&
@@ -733,6 +736,7 @@ export function createScene(f: Flight) {
       drawList.push(mesh);
     }
     ambient(f, view, dt);
+    crownEffects(f, view, t);
     view.sync(drawList);
     view.draw();
   }

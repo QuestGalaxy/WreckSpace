@@ -87,6 +87,20 @@ export const atmosphere = `
      float bright=exp(-length(a)*18.)+step(.994,seed)*(.23*exp(-length(a)*5.)+exp(-min(a.x,a.y)*45.-max(a.x,a.y)*5.));
      sky+=vec3(.85,.9,1.)*bright*step(.919,seed)*(.73+.27*sin(seed*551.+time)) *smoothstep(.36,.9,abs(dir.z))*(1.-port*.48);
    }
+   float orbitBlend=1.-smoothstep(1580.,2140.,distance(cameraPosition,vec3(1450.,-468.,-3060.)));
+   sky=mix(sky,sky*vec3(.31,.46,.68)+vec3(.008,.045,.18),orbitBlend);
+   float air=1.-smoothstep(460.,930.,distance(cameraPosition,vec3(1450.,-468.,-3060.)));
+   if(air>.0){
+     vec3 solar=normalize(vec3(.45,sin(.026*time+.28),-.8));
+     float sunsetGlow=max(0.,1.-abs(solar.y)*3.);
+     float day=smoothstep(-.18,.35,solar.y);
+     float sd=distance(ray,solar);
+     float vapor=smoothstep(.37,.69,field)*exp(-abs(ray.y-.04)*6.);
+     vec3 clouds=mix(vec3(.32,.06,.6),vec3(1.,.44,.65),day)*vapor;
+     vec3 airlight=vec3(.006,.025,.17)+sky*vec3(.085,.17,.32)+clouds*.43+vec3(.006,.13,.62)*day+vec3(.77,.23,.08)*sunsetGlow*glow;
+     airlight+=vec3(.09,.28,.54)*exp(-abs(ray.y+.13)*18.)*field;
+     sky=mix(sky,airlight+vec3(1.,.69,.24)*(exp(-sd*6.)+1.-smoothstep(.061,.064,sd))*day,air);
+   }
    gl_FragColor=vec4(sky,1.);
    return;
  }`;
@@ -119,7 +133,10 @@ export const surface = `
    float gloss=pow(max(0.,dot(N,normalize(E+L))),25.);
    float facing=clamp(ref.y*.5+.5,0.,1.);
    vec3 env=mix(vec3(.09,.05,.3),vec3(.29,.78,1.),facing);
-   float sunlit=max(0.,dot(N,normalize(vec3(.745,1.,.412))));
+   float climate=1.-smoothstep(670.,1010.,distance(w,vec3(1450.,-468.,-3060.)));
+   vec3 solar=normalize(vec3(.45,sin(.026*time+.28),-.8));
+   float day=smoothstep(-.18,.35,solar.y);
+   float sunlit=max(0.,dot(N,mix(normalize(vec3(.745,1.,.412)),solar,climate)));
    vec3 albedo=col.rgb;
    vec3 paint=albedo*(vec3(.29,.24,.48)+vec3(.98,.88,.64)*sunlit+max(.0,N.y)*.13);
    paint+=albedo*vec3(.28,.20,.31)*max(0.,dot(N,normalize(vec3(-.72,.2,.8))));
@@ -298,6 +315,19 @@ export const surface = `
    paint=pow(max(paint,vec3(0.)),vec3(1.08,1.045,1.03));
    if(dist>500.)haze=.46+.25*smoothstep(4000.,28000.,dist);
    if(abs(w.z+3100.)<225.&&abs(w.x)<230.)haze*=.58;
+   if(climate>0.){
+      float ore=step(.71,albedo.r)*step(albedo.b,.26);
+      float warmth=exp(-length((w-vec3(1450.,0.,-3060.))*vec3(.018,.07,.053)));
+      paint*=mix(vec3(1.),vec3(.35,.37,.68)+vec3(.65,.52,.28)*day,climate);
+      if(ore>.5&&abs(w.x-1450.)<54.&&abs(w.z+3060.)<35.){
+       float seams=.5+.22*sin(w.y*2.+time*1.7)+.17*sin(w.x*1.5-w.z)+.19*st.y;
+       paint=vec3(.94,.12+.43*seams,.008)+vec3(.71,.39,.02)*(bevel+gloss+.36*line)+.18*rim;
+      }
+      if(dist>180.)paint*=.79+.26*max(dot(normalize(w-vec3(1450.,-468.,-3060.)),normalize(vec3(.68,.5,.37))),0.);
+
+      paint+=climate*(vec3(1.,.37,.018)*(.33*ore+warmth*(.28+.21*rim)) + vec3(.34,.54,1.)*rim*.18);
+      haze*=1.-climate*.68;
+   }
    paint=mix(paint,mix(vec3(.24,.33,.91),vec3(1.,.52,.55),sunset),haze);
    if(distance(w,vec3(41.,32.,-211.))<24.)paint=vec3(1.,.83+.13*N.y,.31+.12*N.y);
    gl_FragColor=vec4(paint,1.);

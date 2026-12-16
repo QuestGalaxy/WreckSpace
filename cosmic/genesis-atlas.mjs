@@ -1,7 +1,7 @@
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-mkdirSync("artifacts/v60", { recursive: true });
+mkdirSync("artifacts/v65", { recursive: true });
 const b = process.env.IOS
   ? await webkit.launch()
   : await chromium.launch({ channel: "chrome", args: ["--enable-gpu"] });
@@ -20,7 +20,7 @@ try {
   const wait = (ms) => p.waitForTimeout(ms);
   const snap = async (n) => {
     await wait(680);
-    await p.screenshot({ path: "artifacts/v60/" + n + ".png" });
+    await p.screenshot({ path: "artifacts/v65/" + n + ".png" });
   };
   const tap = async (s) => {
     await p.tap(s.startsWith("#") ? s : "[data-act=" + s + "]");
